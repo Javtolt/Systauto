@@ -4,6 +4,10 @@ Lo que se decidió y por qué. Al revisar, no se propone deshacerlo sin hablarlo
 
 | Fecha | Decisión | Por qué |
 | --- | --- | --- |
+| 2026-12-11 | **Mismo programa para autoalojado y alojado, siempre con varios usuarios** | Que el alojado no sea un caso especial y que ningún dato pueda llegar a otro usuario |
+| 2026-12-11 | **RGPD**: servidores en la UE, cifrado, exportar todo y borrar todo desde la app | Matrículas, bastidores, ubicaciones y documentos son datos personales |
+| 2026-12-11 | **Documentos en un almacén compatible con S3**: disco o MinIO en autoalojado, R2 en alojado | Un solo código para guardar archivos en cualquier sitio |
+| 2026-12-11 | **Tres planes**: gratis autoalojado; acceso remoto + copia cifrada (cuota baja); todo alojado con IA | Gratis de verdad para quien se lo monta; se paga por comodidad. Cifras por decidir |
 | 2026-12-11 | **Codex solo revisa las PR del mantenedor**, no las de todos | Decisión de Javier. Las PR externas las revisa él a mano |
 | 2026-12-11 | **Licencia AGPL-3.0 y CLA para las contribuciones** | La AGPL obliga a quien ofrezca el programa modificado como servicio a publicar sus cambios. El CLA permite mantener la versión alojada de pago y, si hace falta, otras licencias |
 | 2026-12-11 | **Repositorio público.** Las PR de forks no pasan por la revisión de IA automática (no reciben secretos) y nunca se usa `pull_request_target` | Usar `pull_request_target` daría las claves de las IA a código ajeno |
