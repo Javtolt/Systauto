@@ -1,0 +1,24 @@
+# Systauto
+
+Aplicación libre para llevar el mantenimiento de tus vehículos: revisiones, gastos, kilómetros y un almacén
+digital de facturas y tickets.
+
+> **Estado: en diseño.** Todavía no hay nada que instalar. El plan y lo que falta están en
+> [`docs/TRASPASO.md`](docs/TRASPASO.md).
+
+## Qué será
+
+- **Gratis y autoalojada**: en tu servidor con Docker o como add-on de Home Assistant.
+- **Alojada de pago** para quien no quiera mantener un servidor.
+- Facturas y tickets guardados y leídos con OCR.
+- Kilómetros y trayectos desde [Traccar](https://www.traccar.org/), si lo usas.
+
+## Licencia
+
+[GNU AGPL-3.0](LICENSE). Si ofreces Systauto modificado como servicio a otras personas, tienes que publicar tus
+cambios con la misma licencia.
+
+## Contribuir
+
+Lee [`CONTRIBUTING.md`](CONTRIBUTING.md). Para contribuir hay que firmar un acuerdo de licencia de colaborador
+(CLA). Para avisar de un fallo de seguridad, lee [`SECURITY.md`](SECURITY.md).
