@@ -91,16 +91,19 @@ def http(url, datos=None, cabeceras=None, metodo=None, espera=60):
 
 def archivos_cambiados():
     base, head = os.environ["BASE"], os.environ["HEAD"]
-    nombres = subprocess.run(["git", "diff", "--name-only", f"{base}...{head}"],
-                             capture_output=True, text=True, check=True).stdout.split()
-    return [n for n in nombres if not n.endswith(IGNORAR)]
+    # -z separa con NUL y deja los nombres tal cual: con espacios o acentos, split() o las comillas de Git los
+    # romperían y esos archivos no se revisarían.
+    nombres = subprocess.run(["git", "diff", "--name-only", "-z", f"{base}...{head}"],
+                             capture_output=True, text=True, check=True).stdout.split("\0")
+    return [n for n in nombres if n and not n.endswith(IGNORAR)]
 
 
 def diff(archivos, contexto=CONTEXTO):
     base, head = os.environ["BASE"], os.environ["HEAD"]
     if not archivos:
         return ""
-    return subprocess.run(["git", "diff", f"--unified={contexto}", f"{base}...{head}", "--", *archivos],
+    return subprocess.run(["git", "--literal-pathspecs", "diff", f"--unified={contexto}", f"{base}...{head}", "--",
+                           *archivos],
                           capture_output=True, text=True, check=True).stdout
 
 
