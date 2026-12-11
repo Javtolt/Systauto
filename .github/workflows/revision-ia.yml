@@ -1,0 +1,73 @@
+name: Revisión de IA
+
+# Gemini y DeepSeek revisan cada PR junto a Codex: mandan el diff con las pautas de AGENTS.md
+# (sección «Review guidelines», las mismas de Codex) y cada uno publica un comentario que se actualiza. Gemini (Neon,
+# Hydrogen o Flash) va con una clave de AI Studio; DeepSeek es de pago (céntimos por revisión). Groq,
+# opcional, solo de reserva si Gemini falla. Secretos y variables: ver la cabecera de revision-ia.py.
+
+on:
+  pull_request:
+    # Una vez por PR, no en cada push: DeepSeek es de pago (en un repositorio público los minutos de Actions no
+    # cuentan). Ver docs/ci.md. Para que vuelvan a revisar tras cambios grandes: añade la etiqueta «revisar» a la PR.
+    types: [opened, reopened, ready_for_review, labeled]
+    # Una PR que solo toca documentación no se revisa (ni gasta minutos).
+    paths-ignore: ["**.md", "docs/**", "LICENSE", ".gitignore"]
+
+concurrency:
+  group: revision-ia-${{ github.event.pull_request.number }}
+  # Sin cancelar: un push justo después de abrir la PR no debe tirar la revisión de DeepSeek (de pago).
+  cancel-in-progress: false
+
+# Comentar en una PR (aunque sea por la API de issues) pide pull-requests: write; sin él, GitHub
+# responde 403. El código que corre con este token sale de la rama base, no de la PR.
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  revisar:
+    # Repositorio público: las PR de forks no reciben secretos ni permiso para comentar, así que no se lanzan
+    # (se revisan a mano, ver CONTRIBUTING.md). Nunca cambiar esto a `pull_request_target`: daría las claves a código
+    # ajeno.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.draft == false &&
+      (github.event.action != 'labeled' || github.event.label.name == 'revisar')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # El script y las pautas salen de la rama base (main): lo que cambie una PR en ellos no se
+      # ejecuta con las claves hasta que se fusiona (en la primera PR, sin script en main, se usa el
+      # de la PR). No es una barrera completa: en `pull_request` el propio workflow se lee de la PR.
+      # Lo que protege las claves es que las PR de forks no reciben secretos y que solo quien tiene
+      # permiso de escritura puede abrir PR desde ramas del repositorio.
+      - name: Script de la rama base
+        run: |
+          mkdir -p "$RUNNER_TEMP/base"
+          git show "${{ github.event.pull_request.base.sha }}:.github/scripts/revision-ia.py" > "$RUNNER_TEMP/base/revision-ia.py" 2>/dev/null \
+            || cp .github/scripts/revision-ia.py "$RUNNER_TEMP/base/revision-ia.py"
+          git show "${{ github.event.pull_request.base.sha }}:AGENTS.md" > "$RUNNER_TEMP/base/AGENTS.md" 2>/dev/null \
+            || cp AGENTS.md "$RUNNER_TEMP/base/AGENTS.md"
+      - name: Revisión de IA
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODELO: ${{ vars.GEMINI_MODELO }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          DEEPSEEK_MODELO: ${{ vars.DEEPSEEK_MODELO }}
+          QWEN_API_KEY: ${{ secrets.QWEN_API_KEY }}
+          QWEN_URL: ${{ vars.QWEN_URL }}
+          QWEN_MODELO: ${{ vars.QWEN_MODELO }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_MODELO: ${{ vars.GROQ_MODELO }}
+          ACCION: ${{ github.event.action }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          PAUTAS: ${{ runner.temp }}/base/AGENTS.md
+        run: python3 "$RUNNER_TEMP/base/revision-ia.py"

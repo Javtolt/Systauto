@@ -1,0 +1,14 @@
+# Decisiones
+
+Lo que se decidió y por qué. Al revisar, no se propone deshacerlo sin hablarlo antes. Las más nuevas, arriba.
+
+| Fecha | Decisión | Por qué |
+| --- | --- | --- |
+| 2026-12-11 | **Codex solo revisa las PR del mantenedor**, no las de todos | Decisión de Javier. Las PR externas las revisa él a mano |
+| 2026-12-11 | **Licencia AGPL-3.0 y CLA para las contribuciones** | La AGPL obliga a quien ofrezca el programa modificado como servicio a publicar sus cambios. El CLA permite mantener la versión alojada de pago y, si hace falta, otras licencias |
+| 2026-12-11 | **Repositorio público.** Las PR de forks no pasan por la revisión de IA automática (no reciben secretos) y nunca se usa `pull_request_target` | Usar `pull_request_target` daría las claves de las IA a código ajeno |
+| 2026-12-11 | **Integración con Traccar por su API** para kilómetros y trayectos, en vez de rehacerlo | Traccar ya lo resuelve bien y hay usuarios que ya lo tienen |
+| 2026-12-11 | **Add-on de Home Assistant** con ingress como forma de autoalojarlo | Es donde mucha gente ya tiene su servidor de casa |
+| 2026-12-11 | **OCR en tres niveles**: en el dispositivo (gratis); autoalojado con la clave de API del usuario u Ollama; IA en la versión alojada | Que la versión gratis funcione sin depender de un servicio de pago |
+| 2026-12-11 | Revisión automática de cada PR con Codex, Gemini y DeepSeek (Groq de reserva); quien escribe el código no lo revisa | Varias opiniones independientes |
+| 2026-12-11 | Revisión a mano con IA de chat: dos revisores si la PR toca datos, uno si es pequeña, ninguno si es documentación | Segunda opinión solo donde compensa |
