@@ -1,0 +1,39 @@
+# Systauto autoalojado: el servidor y su Postgres.
+#   1. Copia .env.example a .env y pon una contraseña larga en POSTGRES_PASSWORD.
+#   2. docker compose up -d --build
+#   3. Abre http://localhost:8080/health
+# Postgres no publica ningún puerto: solo lo ve el servidor, por la red interna de compose.
+
+services:
+  servidor:
+    build: ./servidor
+    image: systauto:local
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SYSTAUTO_DATABASE_URL: postgres://systauto:${POSTGRES_PASSWORD:?Pon POSTGRES_PASSWORD en el archivo .env}@postgres:5432/systauto
+      SYSTAUTO_LOG: ${SYSTAUTO_LOG:-info}
+    ports:
+      # Por defecto solo desde este mismo equipo. Para abrirlo a tu red, pon SYSTAUTO_PUERTO=0.0.0.0:8080 en .env
+      # (todavía no hay cuentas ni contraseñas: no lo abras a internet).
+      - "${SYSTAUTO_PUERTO:-127.0.0.1:8080}:8080"
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: systauto
+      POSTGRES_DB: systauto
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Pon POSTGRES_PASSWORD en el archivo .env}
+    volumes:
+      - datos-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U systauto -d systauto"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  datos-postgres:
