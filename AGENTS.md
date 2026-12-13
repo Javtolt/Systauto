@@ -5,8 +5,8 @@ revisiones, gastos, kilómetros y un almacén digital de facturas y tickets. Se 
 add-on de Home Assistant) o usar alojada de pago.
 
 Producto en [`docs/producto.md`](docs/producto.md) y arquitectura en
-[`docs/arquitectura.md`](docs/arquitectura.md). Lenguaje del servidor, base de datos, web y apps: **por decidir**
-(opciones y recomendación al final de `arquitectura.md`). Las decisiones se anotan en [`docs/decisiones.md`](docs/decisiones.md) y el estado en
+[`docs/arquitectura.md`](docs/arquitectura.md). Tecnología (decidida el 13-dic): servidor en
+Rust (Axum + SQLx), Postgres, web en SvelteKit estática y apps nativas en Swift y Kotlin. Las decisiones se anotan en [`docs/decisiones.md`](docs/decisiones.md) y el estado en
 [`docs/TRASPASO.md`](docs/TRASPASO.md). **Antes de tocar nada, lee [`docs/mapa.md`](docs/mapa.md)** (dónde está
 cada cosa) y mantenlo al día.
 

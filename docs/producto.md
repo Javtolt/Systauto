@@ -1,7 +1,7 @@
 # Producto
 
 Qué es Systauto, para quién, qué hace y qué no. La parte técnica está en [arquitectura.md](arquitectura.md); lo
-ya decidido, en [decisiones.md](decisiones.md). Actualizado el **11-dic-2026**.
+ya decidido, en [decisiones.md](decisiones.md). Actualizado el **13-dic-2026**.
 
 ## En una frase
 
@@ -82,8 +82,8 @@ pide que la primera versión haga **muy bien** el OCR y los avisos, y que el res
 - **¿Quién paga?** El autoalojado no paga por definición. El plan de acceso remoto exige montar y mantener un túnel
   y copias para cada usuario por una cuota baja: es el plan que más trabajo de servidor da por euro. El alojado
   compite con apps gratis con anuncios. Sin una prueba con usuarios reales, los precios son suposiciones.
-- **Dos apps nativas y una web** para una sola persona es mucho mantenimiento. Por eso conviene empezar por una
-  plataforma móvil (ver decisiones pendientes en [arquitectura.md](arquitectura.md#decisiones-pendientes)).
+- **Dos apps nativas y una web** desde el principio (decidido el 13-dic) es mucho mantenimiento para una sola
+  persona. Cuanto más pequeño el alcance de la primera versión, menos se nota.
 - **OCR de tickets españoles**: los tickets de taller y gasolinera son muy distintos entre sí. Hay que probarlo con
   tickets reales (sin subirlos al repositorio) antes de prometerlo.
 - **Marca**: «Systauto» no está comprobado en la OEPM ni en la EUIPO (punto 6 del TRASPASO).

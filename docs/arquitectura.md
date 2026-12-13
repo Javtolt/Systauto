@@ -1,9 +1,11 @@
 # Arquitectura
 
 Cómo se monta Systauto por dentro. Qué hace el producto, en [producto.md](producto.md). Lo decidido, en
-[decisiones.md](decisiones.md). **El lenguaje, la base de datos, la web y las apps todavía no están decididos**:
-este documento describe las piezas y las reglas que valen elijamos lo que elijamos, y al final las decisiones
-pendientes con una recomendación. Actualizado el **11-dic-2026**.
+[decisiones.md](decisiones.md). Actualizado el **13-dic-2026**.
+
+**Tecnología decidida (13-dic):** servidor en **Rust** (Axum + SQLx), base de datos **Postgres** en todas las
+formas de instalarlo, web en **SvelteKit** compilada como archivos estáticos, y **dos apps nativas** (Swift en
+iPhone y Kotlin en Android) desde el principio. Sigue pendiente el alcance de la primera versión (al final).
 
 ## Las piezas
 
@@ -15,12 +17,13 @@ pendientes con una recomendación. Actualizado el **11-dic-2026**.
               Home Assistant (ingress y sensores, opcional)
 ```
 
-- **Un solo servidor**, un único contenedor Docker que sirve la API y la web. El mismo programa para autoalojado y
+- **Un solo servidor** en Rust, un único contenedor Docker que sirve la API y la web; Postgres va en su propio
+  contenedor (Docker Compose), salvo en Home Assistant (ver abajo). El mismo programa para autoalojado y
   alojado; lo que cambia es la configuración.
 - **API descrita en OpenAPI**: el archivo de la API es la fuente única. Los clientes de la web y de las apps se
   generan a partir de él, para que no se desincronicen.
-- **Web**: archivos estáticos que sirve el propio servidor. Sin un segundo servidor para la web.
-- **Apps móviles**: nativas, hablan con la misma API. Funcionan sin conexión para apuntar cosas (ver más abajo).
+- **Web**: SvelteKit compilado a archivos estáticos que sirve el propio servidor. Sin un segundo servidor para la web.
+- **Apps móviles**: nativas (Swift en iPhone, Kotlin en Android), hablan con la misma API. Funcionan sin conexión para apuntar cosas (ver más abajo).
 
 ## Mismo código para autoalojado y alojado
 
@@ -83,6 +86,8 @@ El texto del ticket nunca da órdenes al sistema (instrucciones escondidas en un
 
 - La app guarda en local lo que el usuario crea y lo sube cuando hay red, con el UUID ya puesto (subir dos veces no
   duplica).
+- Como hay dos apps sin código compartido, esta lógica se escribe dos veces: tiene que ser mínima y estar descrita
+  en la API, con tests iguales en las dos.
 - Primera versión: **el servidor manda**. Si alguien cambia el mismo registro en dos sitios, gana el último cambio
   y se guarda el anterior en el historial. Nada de fusiones complejas hasta que haga falta.
 
@@ -91,6 +96,9 @@ El texto del ticket nunca da órdenes al sistema (instrucciones escondidas en un
 - Desde la versión 2026.2, Home Assistant llama **«apps»** a lo que antes eran add-ons. Se publica como app con
   **ingress** (se abre dentro de Home Assistant sin abrir puertos).
 - Con ingress, la web vive bajo una ruta que cambia: todas las rutas de la web deben ser relativas.
+- **Postgres dentro del mismo contenedor de la app**, con sus datos en la carpeta persistente de la app, para que
+  la copia de seguridad de Home Assistant lo incluya. Hay que medir la memoria en una Raspberry Pi 4 y hacer la copia
+  con un volcado coherente (no copiar los archivos de Postgres en marcha).
 - El usuario de Home Assistant llega en cabeceras que solo se aceptan si la petición viene del proxy interno de
   Home Assistant; nunca desde fuera.
 - Más adelante: sensores por vehículo (próximo mantenimiento, km, gasto del mes) publicados por MQTT o con una
@@ -117,46 +125,17 @@ El texto del ticket nunca da órdenes al sistema (instrucciones escondidas en un
 - Exportar todo (datos en JSON y CSV, documentos en un zip) y borrar todo, desde la propia app.
 - Ni matrículas, ni bastidores, ni ubicaciones en los logs.
 
-## Decisiones pendientes
+## Decisiones tomadas el 13-dic
 
-Se deciden con el «consejo» de cinco puntos de vista. La recomendación es la mía; la decisión es de Javier.
+Lenguaje del servidor (Rust), base de datos (solo Postgres), web (SvelteKit estática) y apps (dos nativas a la
+vez). Motivos y costes en [decisiones.md](decisiones.md). Las opciones que se descartaron eran Go o TypeScript para
+el servidor; SQLite en autoalojado; Leptos para la web; e iPhone primero o Kotlin Multiplatform para las apps.
 
-### 1. Lenguaje del servidor
+## Decisión pendiente: alcance de la primera versión
 
-| Opción | A favor | En contra |
-| --- | --- | --- |
-| **Rust** (Axum + SQLx) — recomendada | Un binario pequeño que gasta muy poca memoria (importa en una Raspberry con Home Assistant). El compilador frena muchos errores antes de ejecutar, útil si el código lo escribe sobre todo una IA. Consultas SQL comprobadas al compilar | Compila lento. Menos colaboradores posibles que con Go o TypeScript. Curva alta si algún día hay que leerlo a mano |
-| Go | También un binario pequeño, compila rápido, fácil para colaborar | Detecta menos errores al compilar; manejo de errores más pesado |
-| TypeScript (Node) | El más conocido; se comparte lenguaje con la web | Más memoria, imagen más grande y más dependencias que vigilar |
+Javier la pasa por el «consejo» de cinco puntos de vista ([revision-manual.md](revision-manual.md#consejo-de-cinco-puntos-de-vista))
+antes de escribir código de producto. Propuesta de partida en
+[producto.md](producto.md#diferenciación-sin-cerrar-y-es-lo-más-importante): registros, documentos, OCR en el
+móvil, avisos, importar de LubeLogger y app de Home Assistant; Traccar justo después.
 
-### 2. Base de datos
-
-| Opción | A favor | En contra |
-| --- | --- | --- |
-| **SQLite en autoalojado y Postgres en alojado** — recomendada | En casa, un solo archivo: nada que instalar, copia trivial, ideal en Home Assistant | Cada consulta se prueba en las dos. SQLx comprueba consultas por base de datos, así que hay que limitarse a SQL común y pasar los tests en ambas |
-| Solo Postgres | Una sola base que probar | El add-on de Home Assistant tendría que llevar Postgres dentro: más memoria y más cosas que se rompen |
-| Solo SQLite (también alojado) | Lo más sencillo | Escalar el alojado y hacer copias en caliente es más delicado |
-
-Como el repositorio es público, las Actions de GitHub no gastan minutos de pago: probar en las dos bases en cada
-PR no cuesta dinero, solo tiempo.
-
-### 3. Web
-
-| Opción | A favor | En contra |
-| --- | --- | --- |
-| **SvelteKit como web estática** — recomendada | Ligera, mucha documentación y componentes, la sirve el servidor sin un segundo proceso | Un segundo lenguaje (TypeScript) en el repositorio |
-| Leptos (Rust) | Todo en Rust, tipos compartidos | Ecosistema pequeño, menos componentes; el cliente generado desde OpenAPI ya da los tipos |
-
-### 4. Apps móviles
-
-| Opción | A favor | En contra |
-| --- | --- | --- |
-| **iPhone nativo primero (Swift), Android nativo después** — recomendada | Una sola app que cuidar al principio; en Android, mientras tanto, la web instalable | Android llega más tarde |
-| Dos apps nativas desde el principio | Las dos plataformas a la vez | El doble de trabajo cuando aún no se sabe si el producto engancha |
-| Kotlin Multiplatform para la lógica (sincronización, modelos) y pantallas nativas | La sincronización se escribe una vez | Una capa más en el proyecto de iPhone; la lógica compartida será pequeña si el servidor manda |
-
-### 5. Alcance y diferenciación de la primera versión
-
-Ver [producto.md](producto.md#diferenciación-sin-cerrar-y-es-lo-más-importante). Recomendación: primera versión
-con registros, documentos, OCR en el móvil, avisos, importar de LubeLogger y app de Home Assistant; Traccar justo
-después.
+Lo que no depende del alcance (esqueleto del servidor, modelo de datos, cuentas y permisos) puede empezar ya.
