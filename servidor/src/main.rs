@@ -1,0 +1,120 @@
+use std::io::{Read, Write};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream};
+use std::process::ExitCode;
+use std::time::Duration;
+
+use systauto::config::{Config, DIRECCION_POR_DEFECTO, FormatoLog};
+use systauto::{Estado, app, db};
+use tracing_subscriber::EnvFilter;
+
+#[tokio::main]
+async fn main() -> ExitCode {
+    // `systauto comprobar-salud`: lo usa el HEALTHCHECK de Docker, porque la imagen no lleva curl.
+    if std::env::args().nth(1).as_deref() == Some("comprobar-salud") {
+        return comprobar_salud();
+    }
+
+    let config = match Config::desde_entorno() {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("error de configuración: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    iniciar_logs(&config);
+
+    match arrancar(config).await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            tracing::error!("{e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+async fn arrancar(config: Config) -> Result<(), String> {
+    tracing::info!(version = env!("CARGO_PKG_VERSION"), "arrancando Systauto");
+    // Los errores de sqlx no incluyen la contraseña de la cadena de conexión.
+    let pool = db::conectar(&config)
+        .await
+        .map_err(|e| format!("no se pudo conectar a la base de datos: {e}"))?;
+    db::migrar(&pool)
+        .await
+        .map_err(|e| format!("no se pudieron aplicar las migraciones: {e}"))?;
+    tracing::info!("base de datos lista");
+
+    let escucha = tokio::net::TcpListener::bind(config.direccion)
+        .await
+        .map_err(|e| format!("no se pudo escuchar en {}: {e}", config.direccion))?;
+    tracing::info!(direccion = %config.direccion, "escuchando");
+
+    axum::serve(escucha, app(Estado { pool: pool.clone() }))
+        .with_graceful_shutdown(senal_de_parada())
+        .await
+        .map_err(|e| format!("error del servidor: {e}"))?;
+
+    pool.close().await;
+    tracing::info!("parado");
+    Ok(())
+}
+
+fn iniciar_logs(config: &Config) {
+    let filtro = EnvFilter::try_new(&config.filtro_log).unwrap_or_else(|_| EnvFilter::new("info"));
+    let base = tracing_subscriber::fmt().with_env_filter(filtro);
+    match config.formato_log {
+        FormatoLog::Texto => base.init(),
+        FormatoLog::Json => base.json().init(),
+    }
+}
+
+/// Para con Ctrl+C o con SIGTERM (lo que manda Docker al parar), terminando antes las peticiones en curso.
+async fn senal_de_parada() {
+    let ctrl_c = async {
+        let _ = tokio::signal::ctrl_c().await;
+    };
+    #[cfg(unix)]
+    let terminar = async {
+        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            Ok(mut s) => {
+                s.recv().await;
+            }
+            Err(_) => std::future::pending::<()>().await,
+        }
+    };
+    #[cfg(not(unix))]
+    let terminar = std::future::pending::<()>();
+    tokio::select! {
+        _ = ctrl_c => {},
+        _ = terminar => {},
+    }
+    tracing::info!("parando");
+}
+
+/// Pide `GET /health` al propio servidor y termina con 0 si responde 200.
+fn comprobar_salud() -> ExitCode {
+    let mut destino: SocketAddr = std::env::var("SYSTAUTO_ADDRESS")
+        .ok()
+        .and_then(|v| v.trim().parse().ok())
+        .unwrap_or_else(|| DIRECCION_POR_DEFECTO.parse().expect("dirección por defecto válida"));
+    // Si escucha en todas las interfaces, se pregunta por la de bucle local.
+    if destino.ip().is_unspecified() {
+        destino.set_ip(match destino.ip() {
+            IpAddr::V4(_) => IpAddr::V4(Ipv4Addr::LOCALHOST),
+            IpAddr::V6(_) => IpAddr::V6(Ipv6Addr::LOCALHOST),
+        });
+    }
+    let respuesta = (|| -> std::io::Result<String> {
+        let espera = Duration::from_secs(5);
+        let mut s = TcpStream::connect_timeout(&destino, espera)?;
+        s.set_read_timeout(Some(espera))?;
+        s.set_write_timeout(Some(espera))?;
+        s.write_all(b"GET /health HTTP/1.0\r\nHost: localhost\r\n\r\n")?;
+        let mut primera = [0u8; 12];
+        s.read_exact(&mut primera)?;
+        Ok(String::from_utf8_lossy(&primera).into_owned())
+    })();
+    match respuesta {
+        Ok(linea) if linea.starts_with("HTTP/1.") && linea.ends_with(" 200") => ExitCode::SUCCESS,
+        _ => ExitCode::FAILURE,
+    }
+}

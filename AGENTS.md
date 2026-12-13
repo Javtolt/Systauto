@@ -4,10 +4,9 @@
 revisiones, gastos, kilómetros y un almacén digital de facturas y tickets. Se puede autoalojar gratis (Docker o
 add-on de Home Assistant) o usar alojada de pago.
 
-Arquitectura: **por decidir**. Ideas que hay sobre la mesa, sin decidir: servidor en Rust (Axum + SQLx) con
-Docker, iPhone en Swift nativo, Android nativo, integración con la API de Traccar para kilómetros y trayectos, y
-OCR en tres niveles (en el dispositivo; con la clave de API del usuario u Ollama si es autoalojado; IA en la
-versión alojada). Las decisiones se anotan en [`docs/decisiones.md`](docs/decisiones.md) y el estado en
+Producto en [`docs/producto.md`](docs/producto.md) y arquitectura en
+[`docs/arquitectura.md`](docs/arquitectura.md). Tecnología (decidida el 13-dic): servidor en
+Rust (Axum + SQLx), Postgres, web en SvelteKit estática y apps nativas en Swift y Kotlin. Las decisiones se anotan en [`docs/decisiones.md`](docs/decisiones.md) y el estado en
 [`docs/TRASPASO.md`](docs/TRASPASO.md). **Antes de tocar nada, lee [`docs/mapa.md`](docs/mapa.md)** (dónde está
 cada cosa) y mantenlo al día.
 
