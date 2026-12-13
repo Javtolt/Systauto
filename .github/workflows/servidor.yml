@@ -1,0 +1,69 @@
+name: Servidor
+
+# Formato, avisos de clippy, pruebas contra un Postgres desechable y que la imagen de Docker compile.
+# Una vez por PR (no en cada push, ver docs/ci.md). Para repetirlo tras cambios: etiqueta «compilar».
+# No usa ningún secreto, así que también es seguro en PR de forks.
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, labeled]
+    paths:
+      - "servidor/**"
+      - "compose.yaml"
+      - ".github/workflows/servidor.yml"
+
+concurrency:
+  group: servidor-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    if: >-
+      github.event.pull_request.draft == false &&
+      (github.event.action != 'labeled' || github.event.label.name == 'compilar')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          # Contraseña de un Postgres que vive solo lo que dura este trabajo y no es accesible desde fuera.
+          POSTGRES_PASSWORD: pruebas
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: servidor
+    env:
+      DATABASE_URL: postgres://postgres:pruebas@localhost:5432/postgres
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            servidor/target
+          key: servidor-${{ runner.os }}-${{ hashFiles('servidor/Cargo.lock', 'servidor/rust-toolchain.toml') }}
+          restore-keys: servidor-${{ runner.os }}-
+      # rustup lee rust-toolchain.toml e instala esa versión con clippy y rustfmt.
+      - run: rustup toolchain install
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+
+  imagen:
+    if: >-
+      github.event.pull_request.draft == false &&
+      (github.event.action != 'labeled' || github.event.label.name == 'compilar')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t systauto:ci servidor
