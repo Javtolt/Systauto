@@ -4,6 +4,10 @@ Lo que se decidió y por qué. Al revisar, no se propone deshacerlo sin hablarlo
 
 | Fecha | Decisión | Por qué |
 | --- | --- | --- |
+| 2026-12-13 | **Base de pruebas alojada en Neon** (plan gratis, Frankfurt), solo para comprobar `main`. El desarrollo y las pruebas de cada PR usan un Postgres desechable | Decisión de Javier. Gratis; sin uso solo apaga la base a los 5 minutos y la despierta sola al conectarse; la clave vive solo como secreto de un entorno de GitHub limitado a `main`, nunca al alcance de una PR o un fork |
+| 2026-12-13 | **Migraciones con SQLx, dentro del binario** y aplicadas al arrancar; una migración publicada no se edita, se corrige con otra | Un solo archivo que desplegar; dos servidores a la vez no chocan (bloqueo de Postgres) |
+| 2026-12-13 | **Configuración solo por variables `SYSTAUTO_*`**; por defecto escucha solo en el propio equipo y compose no publica Postgres ni trae contraseña | Valores por defecto seguros: nada abierto ni con contraseña conocida sin que el usuario lo decida |
+| 2026-12-13 | **Imagen de Docker sobre distroless, sin root**, con la comprobación de salud dentro del propio binario | Imagen pequeña (~50 MB) y con poco que atacar: no lleva shell ni curl |
 | 2026-12-13 | **Dos apps nativas a la vez**: Swift en iPhone y Kotlin en Android, sin Kotlin Multiplatform | Decisión de Javier: las dos plataformas desde el principio. Coste: la sincronización se escribe dos veces, así que se mantiene simple (manda el servidor, gana el último cambio) |
 | 2026-12-13 | **Web en SvelteKit, compilada como archivos estáticos** que sirve el propio servidor | Ligera, con mucho ecosistema y sin un segundo proceso; los tipos llegan del cliente generado desde OpenAPI |
 | 2026-12-13 | **Solo Postgres**, también en autoalojado y en la app de Home Assistant | Decisión de Javier: una sola base que probar y mantener. Coste: la app de Home Assistant lleva Postgres dentro y gasta más memoria |

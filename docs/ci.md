@@ -7,6 +7,8 @@ los repositorios privados.
 | workflow | cuándo | minutos aprox. |
 | --- | --- | --- |
 | Revisión de IA (`revision-ia.yml`): Gemini y DeepSeek (Groq de reserva) | una vez por PR de una rama del repositorio (no de forks): al abrirla, reabrirla o marcarla lista; no si solo toca documentación, pantallas, estilos o tests | ~2-4 |
+| Servidor (`servidor.yml`): formato, clippy, pruebas con Postgres e imagen de Docker | una vez por PR que toque `servidor/`, `compose.yaml` o el propio workflow; etiqueta «compilar» para repetir | ~3-6 (con caché) |
+| Prueba en Neon (`neon.yml`): arranca el servidor contra la base alojada | al fusionar en `main` cambios de `servidor/`, o a mano | ~2-4 |
 | Codex | integración de Codex con GitHub: corre en los servidores de OpenAI | 0 |
 
 Reglas para no pasarse:
