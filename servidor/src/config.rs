@@ -20,6 +20,9 @@ pub struct Config {
     pub direccion: SocketAddr,
     /// Cadena de conexión de Postgres. Lleva la contraseña: nunca se imprime (ver `Debug`).
     pub url_base_de_datos: String,
+    /// Contraseña de Postgres aparte de la URL (opcional). Así puede llevar cualquier carácter (`/`, `@`, `%`…) sin
+    /// tener que codificarla para una URL. Si está, sustituye a la de la URL.
+    pub contrasena_base_de_datos: Option<String>,
     pub max_conexiones: u32,
     /// Filtro de logs al estilo de `RUST_LOG` (por ejemplo `info` o `systauto=debug`).
     pub filtro_log: String,
@@ -32,6 +35,10 @@ impl fmt::Debug for Config {
         f.debug_struct("Config")
             .field("direccion", &self.direccion)
             .field("url_base_de_datos", &"<oculta>")
+            .field(
+                "contrasena_base_de_datos",
+                &self.contrasena_base_de_datos.as_ref().map(|_| "<oculta>"),
+            )
             .field("max_conexiones", &self.max_conexiones)
             .field("filtro_log", &self.filtro_log)
             .field("formato_log", &self.formato_log)
@@ -65,6 +72,7 @@ impl Config {
 
     /// Lee la configuración con una función de consulta (para poder probarla sin tocar el entorno).
     pub fn desde(leer: impl Fn(&str) -> Option<String>) -> Result<Self, ErrorConfig> {
+        let leer_tal_cual = |nombre: &str| leer(nombre).filter(|v| !v.is_empty());
         let leer = |nombre: &str| leer(nombre).map(|v| v.trim().to_owned()).filter(|v| !v.is_empty());
 
         let url_base_de_datos = leer("SYSTAUTO_DATABASE_URL").ok_or(ErrorConfig::Falta("SYSTAUTO_DATABASE_URL"))?;
@@ -109,6 +117,8 @@ impl Config {
         Ok(Config {
             direccion,
             url_base_de_datos,
+            // Sin recortar espacios: son parte válida de una contraseña.
+            contrasena_base_de_datos: leer_tal_cual("SYSTAUTO_DATABASE_PASSWORD"),
             max_conexiones,
             filtro_log: leer("SYSTAUTO_LOG").unwrap_or_else(|| "info".into()),
             formato_log,
@@ -168,6 +178,19 @@ mod tests {
         assert_eq!(c.max_conexiones, 5);
         assert_eq!(c.filtro_log, "systauto=debug");
         assert_eq!(c.formato_log, FormatoLog::Json);
+    }
+
+    #[test]
+    fn contrasena_aparte_tal_cual() {
+        let c = con(&[("SYSTAUTO_DATABASE_URL", URL)]).unwrap();
+        assert_eq!(c.contrasena_base_de_datos, None);
+        let c = con(&[
+            ("SYSTAUTO_DATABASE_URL", URL),
+            ("SYSTAUTO_DATABASE_PASSWORD", " a/b@c%20 "),
+        ])
+        .unwrap();
+        assert_eq!(c.contrasena_base_de_datos.as_deref(), Some(" a/b@c%20 "));
+        assert!(!format!("{c:?}").contains("a/b"));
     }
 
     #[test]
