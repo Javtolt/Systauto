@@ -1,0 +1,75 @@
+name: Prueba en Neon
+
+# Arranca el servidor contra la base de pruebas de Neon (Postgres alojado, plan gratis): aplica las migraciones y
+# comprueba /health. Sirve para saber que lo que está en main funciona con un Postgres alojado de verdad.
+#
+# Seguridad (repositorio público):
+# - La cadena de conexión es el secreto NEON_DATABASE_URL del entorno «neon-pruebas», que solo puede usar la rama
+#   main (se configura en Settings → Environments). Nunca está en el código.
+# - Solo corre al fusionar en main o a mano: nunca con código de una PR ni de un fork. Nunca `pull_request_target`.
+# - GitHub tapa el secreto en los logs; la versión retocada de abajo se tapa a mano con add-mask.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "servidor/**"
+      - ".github/workflows/neon.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: neon
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  neon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: neon-pruebas
+    defaults:
+      run:
+        working-directory: servidor
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            servidor/target
+          key: neon-${{ runner.os }}-${{ hashFiles('servidor/Cargo.lock', 'servidor/rust-toolchain.toml') }}
+          restore-keys: neon-${{ runner.os }}-
+      - run: rustup toolchain install
+      - run: cargo build --release --locked
+      - name: Arrancar contra Neon y comprobar la salud
+        env:
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          if [ -z "$NEON_DATABASE_URL" ]; then
+            echo "::error::Falta el secreto NEON_DATABASE_URL en el entorno neon-pruebas (ver docs/neon.md)"
+            exit 1
+          fi
+          # Ajustes sobre la cadena que da Neon, para que valga tal cual se copia de su consola:
+          # - conexión directa, sin el «-pooler»: las migraciones usan un bloqueo de sesión que el pooler no respeta;
+          # - verify-full: cifrado y además comprobar que el certificado es de verdad de Neon.
+          url="${NEON_DATABASE_URL/-pooler./.}"
+          url="${url/sslmode=require/sslmode=verify-full}"
+          echo "::add-mask::$url"
+          export SYSTAUTO_DATABASE_URL="$url" SYSTAUTO_ADDRESS=127.0.0.1:8080
+          ./target/release/systauto & pid=$!
+          # Neon apaga la base tras 5 minutos sin uso; despertarla tarda unos segundos.
+          for i in $(seq 1 30); do
+            if ./target/release/systauto comprobar-salud; then
+              curl -s http://127.0.0.1:8080/health; echo
+              kill "$pid"; wait "$pid" || true
+              exit 0
+            fi
+            if ! kill -0 "$pid" 2>/dev/null; then echo "::error::El servidor se paró al arrancar"; exit 1; fi
+            sleep 2
+          done
+          echo "::error::El servidor no respondió bien a /health en 60 s"
+          kill "$pid" || true
+          exit 1
