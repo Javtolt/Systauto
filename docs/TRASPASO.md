@@ -23,8 +23,6 @@ siguiente (último usado: 11).
 8. **Precios de los planes de pago** y diseño del acceso remoto con túnel. No antes de tener la primera versión.
 9. **Modelo de datos, cuentas y permisos** con sus tests («el usuario B no ve lo de A»). El esqueleto del servidor
    ya está ([`servidor/`](../servidor/README.md)). No depende del alcance: puede empezar ya.
-10. **Base de pruebas en Neon** (la pone Javier): crear en GitHub el entorno `neon-pruebas`, limitado a `main`, con
-    el secreto `NEON_DATABASE_URL`, y lanzar a mano «Prueba en Neon». Pasos en [`neon.md`](neon.md).
 11. **API en OpenAPI y web estática**: describir la API en un archivo OpenAPI (fuente de los clientes de la web y
     las apps) y que el servidor sirva la web de SvelteKit. Llega con las primeras rutas de producto.
 
@@ -41,7 +39,7 @@ de Home Assistant), de pago alojada. Sin facturación: solo guarda facturas y ti
 - Tecnología decidida el 13-dic: Rust (Axum + SQLx), solo Postgres, SvelteKit estática y dos apps nativas.
 - Esqueleto del servidor (13-dic): Rust con Axum y SQLx, configuración por variables de entorno, Postgres con
   migraciones, `GET /health`, imagen de Docker, `compose.yaml` y CI. Sin funciones de producto. Base de pruebas
-  alojada en Neon (Frankfurt, plan gratis), solo para comprobar `main`.
+  alojada en Neon (Frankfurt, plan gratis), solo para comprobar `main`: «Prueba en Neon» en verde el 14-dic.
 - Lo siguiente: el punto 9 (modelo de datos, cuentas y permisos).
 
 ## Dónde se trabaja
