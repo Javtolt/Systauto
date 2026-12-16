@@ -9,6 +9,8 @@ mueve o renombra algo importante.
 - `AGENTS.md` (y `CLAUDE.md`, que es un enlace): qué es el proyecto, forma de trabajar y pautas de revisión.
 - `docs/`: traspaso, decisiones, CI, revisión a mano y este mapa.
   - `docs/producto.md`: qué es, para quién, funciones, planes, competencia y diferenciación.
+  - `docs/como-funciona.md`: explicación con diagramas para quien llega nuevo (piezas, formas de instalarlo, sin
+    conexión, Home Assistant).
   - `docs/arquitectura.md`: piezas, datos, documentos, OCR, Home Assistant, Traccar, RGPD y decisiones
     técnicas pendientes.
 - `.github/`: revisión de IA de cada PR.
