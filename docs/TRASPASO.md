@@ -7,17 +7,28 @@ Documento para retomar el proyecto sin contexto previo. Actualizado el **13-dic-
 Lista numerada. Al terminar algo, se quita en la misma PR. Los números no se reutilizan: lo nuevo lleva el
 siguiente (último usado: 11).
 
-1. **Texto del CLA y cómo se firma** (CLA Assistant u otro). Mientras no esté, no se aceptan PR externas.
-   Conviene que lo mire un abogado antes de aceptar la primera.
+1. **CLA: activar la firma** (Javier). El texto ya está en [`CLA.md`](CLA.md), pendiente de que lo mire un abogado
+   antes de aceptar la primera PR externa. Falta: crear un gist (puede ser secreto) con ese `CLA.md`, entrar en
+   [cla-assistant.io](https://cla-assistant.io) con GitHub, «Configure CLA», elegir `Javtolt/Systauto`, pegar la URL
+   *raw* del gist y añadir `*[bot]` a las excepciones. No usa workflows ni `pull_request_target`.
 2. **Secretos de la revisión de IA** (los pone Javier): `GEMINI_API_KEY`, `DEEPSEEK_API_KEY` y, opcional,
    `GROQ_API_KEY`; Codex con acceso al repositorio y la revisión automática en «Follow personal preferences»
-   (no «All PRs»), con «Automatic review» activado en tus preferencias personales, para que solo revise tus PR;
-   etiqueta `revisar`.
-3. **Activar en GitHub** el aviso privado de vulnerabilidades (*Settings → Security*) y proteger `main`.
-5. **Diferenciación frente a LubeLogger** y alcance de la primera versión: Javier lo pasa por el consejo de cinco
-   puntos de vista. Propuesta en
-   [`producto.md`](producto.md#diferenciación-sin-cerrar-y-es-lo-más-importante): «la libreta que se rellena sola».
-6. **Marca y dominio «Systauto»**: comprobar en la OEPM y la EUIPO antes de darle publicidad.
+   (no «All PRs»), con «Automatic review» activado en tus preferencias personales, para que solo revise tus PR.
+   Las etiquetas `revisar` y `compilar` ya están creadas. Las claves van en *Settings → Secrets and variables →
+   Actions → New repository secret*.
+3. **Activar en GitHub** (Javier; el agente no tiene permiso para cambiar estos ajustes):
+   - Aviso privado de vulnerabilidades: *Settings → Advanced Security* (o *Code security*) *→ Private vulnerability reporting → Enable*.
+   - Proteger `main`: *Settings → Branches → Add classic branch protection rule*, patrón `main`, marcar «Require a
+     pull request before merging» (sin aprobaciones obligatorias, porque eres el único mantenedor) y «Require
+     conversation resolution»; dejar sin marcar «Allow force pushes» y «Allow deletions».
+5. **Alcance de la primera versión**: el consejo propone cambiar la propuesta (ver
+   [`consejo-alcance-v1.md`](consejo-alcance-v1.md)): servidor + web, avisos de ITV, seguro e impuesto, apps nativas
+   solo para capturar y Traccar fuera. **Decide Javier**; la decisión va a `decisiones.md`.
+6. **Marca y dominio «Systauto»**: en una búsqueda web (16-dic) no aparece nadie usando el nombre. Falta lo
+   oficial (Javier, 5 minutos): buscar «Systauto» en [TMview](https://www.tmdn.org/tmview/) (marcas de la UE y de
+   España a la vez) y mirar si `systauto.com`, `.es` y `.app` están libres en un registrador. Registrar la marca en
+   la OEPM por internet cuesta unos 130 € la primera clase y unos 85 € cada clase más (tarifas de 2025; comprobar
+   las de 2026). Clases útiles: 9 (software) y 42 (servicio en línea).
 7. **Probar el OCR del móvil con tickets reales** de taller y gasolinera (sin subirlos al repositorio) antes de
    prometerlo como lo que diferencia el producto.
 8. **Precios de los planes de pago** y diseño del acceso remoto con túnel. No antes de tener la primera versión.
