@@ -6,8 +6,8 @@ Gracias por querer ayudar. El proyecto está empezando: antes de una PR grande, 
 
 Systauto se publica con la licencia AGPL-3.0 y también tiene una versión alojada de pago. Para poder seguir
 ofreciendo las dos cosas, cada colaborador firma un CLA **antes de que se fusione su primera PR**. Conservas los
-derechos sobre tu código y nos das permiso para distribuirlo, también con otras licencias. El texto del CLA y
-cómo firmarlo se añadirán aquí antes de aceptar contribuciones externas.
+derechos sobre tu código y nos das permiso para distribuirlo, también con otras licencias. El texto está en
+[`docs/CLA.md`](docs/CLA.md). Se firma con un clic cuando el bot CLA Assistant comenta en tu primera PR.
 
 ## Pull requests
 

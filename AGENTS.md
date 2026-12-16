@@ -15,7 +15,7 @@ cada cosa) y mantenlo al día.
 - Responde y documenta **en español**.
 - `main` es la rama estable. Todo cambio llega por pull request; no se hace push directo a `main` y solo el
   mantenedor fusiona.
-- Cada PR del mantenedor la revisan **Codex**, **Gemini** y **DeepSeek** (Groq de reserva). Codex revisa
+- Cada PR del mantenedor la revisan **Codex** y **Gemini** (Groq de reserva), solo IA gratuitas. Codex revisa
   solo las PR del mantenedor (en Codex: «Follow personal preferences», no «All PRs»). Quien
   escribe el código no la revisa. Antes de fusionar se leen los comentarios de **todas** las IA y se comprueba
   cada hallazgo contra el código (no todos son reales).
