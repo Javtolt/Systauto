@@ -2,8 +2,8 @@
 
 16-dic-2026. Propuesta de partida: [`producto.md`](producto.md#diferenciación-sin-cerrar-y-es-lo-más-importante)
 («la libreta del coche que se rellena sola»). Lo pasó Claude por el consejo de cinco puntos de vista
-([`revision-manual.md`](revision-manual.md#consejo-de-cinco-puntos-de-vista)). **La decisión es de Javier**: cuando
-la tome, va a [`decisiones.md`](decisiones.md).
+([`revision-manual.md`](revision-manual.md#consejo-de-cinco-puntos-de-vista)). **Javier eligió «cambiarlo» el
+16-dic**; apuntado en [`decisiones.md`](decisiones.md).
 
 Aviso: un consejo hecho por la misma IA que escribió la propuesta tiende a darle la razón. Conviene repetirlo en otro
 chat (ChatGPT o Gemini) con el prompt de `revision-manual.md` y comparar.

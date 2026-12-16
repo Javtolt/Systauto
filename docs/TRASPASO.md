@@ -21,9 +21,6 @@ siguiente (último usado: 11).
    - Proteger `main`: *Settings → Branches → Add classic branch protection rule*, patrón `main`, marcar «Require a
      pull request before merging» (sin aprobaciones obligatorias, porque eres el único mantenedor) y «Require
      conversation resolution»; dejar sin marcar «Allow force pushes» y «Allow deletions».
-5. **Alcance de la primera versión**: el consejo propone cambiar la propuesta (ver
-   [`consejo-alcance-v1.md`](consejo-alcance-v1.md)): servidor + web, avisos de ITV, seguro e impuesto, apps nativas
-   solo para capturar y Traccar fuera. **Decide Javier**; la decisión va a `decisiones.md`.
 6. **Marca y dominio «Systauto»**: en una búsqueda web (16-dic) no aparece nadie usando el nombre. Falta lo
    oficial (Javier, 5 minutos): buscar «Systauto» en [TMview](https://www.tmdn.org/tmview/) (marcas de la UE y de
    España a la vez) y mirar si `systauto.com`, `.es` y `.app` están libres en un registrador. Registrar la marca en
