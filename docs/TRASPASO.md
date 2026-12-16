@@ -30,7 +30,8 @@ siguiente (último usado: 16).
     un enlace de invitación en vez de buscar por correo).
 13. **Límite de intentos al iniciar sesión** (fuerza bruta) y al crear cuentas. Imprescindible antes de abrir una
     instalación a internet o de la versión alojada.
-14. **Tablas de registros, documentos y avisos**, cuando se cierre el alcance (punto 5). Reutilizan el permiso del
+14. **Tablas de registros, documentos y avisos**, según el alcance de la primera versión. Los avisos cubren el
+    mantenimiento por km o fecha y también ITV, seguro e impuesto de circulación. Reutilizan el permiso del
     vehículo (`sql_permiso!` en `servidor/src/vehiculos.rs`).
 15. **Sesiones de la web y de las apps**: cookie `HttpOnly` + `SameSite` con protección CSRF para la web; tokens
     cortos que se renuevan en las apps; llaves de acceso (passkeys) y OIDC opcional. Hoy hay un solo tipo de
