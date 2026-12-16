@@ -131,11 +131,9 @@ Lenguaje del servidor (Rust), base de datos (solo Postgres), web (SvelteKit est�
 vez). Motivos y costes en [decisiones.md](decisiones.md). Las opciones que se descartaron eran Go o TypeScript para
 el servidor; SQLite en autoalojado; Leptos para la web; e iPhone primero o Kotlin Multiplatform para las apps.
 
-## Decisión pendiente: alcance de la primera versión
+## Alcance de la primera versión (decidido el 16-dic)
 
-Javier la pasa por el «consejo» de cinco puntos de vista ([revision-manual.md](revision-manual.md#consejo-de-cinco-puntos-de-vista))
-antes de escribir código de producto. Propuesta de partida en
-[producto.md](producto.md#diferenciación-sin-cerrar-y-es-lo-más-importante): registros, documentos, OCR en el
-móvil, avisos, importar de LubeLogger y app de Home Assistant; Traccar justo después.
-
-Lo que no depende del alcance (esqueleto del servidor, modelo de datos, cuentas y permisos) puede empezar ya.
+Servidor y web completos; avisos de mantenimiento, ITV, seguro e impuesto de circulación; documentos; importar de
+LubeLogger; app de Home Assistant; apps nativas para capturar y ver todo (foto con OCR, repostaje rápido, avisos y consulta de todos los datos; la configuración y la edición a fondo, en la web). Traccar,
+los CSV de otras apps y la parte de pago, después. Motivos en [decisiones.md](decisiones.md) y
+[consejo-alcance-v1.md](consejo-alcance-v1.md).

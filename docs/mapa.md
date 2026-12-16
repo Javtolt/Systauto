@@ -26,6 +26,8 @@ mueve o renombra algo importante.
     de «el usuario B no ve lo de A»; `tests/comun/` las ayudas para pedir a la API.
   - `Dockerfile`: imagen en dos fases, distroless y sin root.
 - `compose.yaml` + `.env.example`: autoalojado con Docker (servidor + Postgres).
+- `docs/CLA.md`: acuerdo de licencia de colaborador. `docs/consejo-alcance-v1.md`: consejo sobre el alcance de la
+  primera versión.
 - `docs/neon.md`: base de pruebas alojada y cómo se configura su secreto.
 
 ## Workflows y scripts

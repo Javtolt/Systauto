@@ -1,6 +1,6 @@
 # Revisión a mano (ChatGPT, Gemini Argon u otra IA de chat)
 
-Además de las revisiones automáticas (Codex, Gemini, DeepSeek), el mantenedor pasa algunas PR a una IA de
+Además de las revisiones automáticas (Codex y Gemini), el mantenedor pasa algunas PR a una IA de
 chat con su suscripción: le pega un prompt y trae la respuesta al chat del agente.
 
 ## Cuándo
