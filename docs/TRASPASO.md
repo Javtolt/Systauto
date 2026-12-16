@@ -42,6 +42,11 @@ siguiente (último usado: 20).
 18. **Conceptos de un registro** (`registro_lineas`: aceite, filtro, mano de obra… con su importe) e **historial de
     cambios** («gana el último cambio y se guarda el anterior», de [arquitectura.md](arquitectura.md)). Hoy un
     registro tiene un solo importe y un cambio pisa al anterior sin guardarlo.
+15. **Sesiones de la web y de las apps**: cookie `HttpOnly` + `SameSite` con protección CSRF para la web; tokens
+    cortos que se renuevan en las apps; llaves de acceso (passkeys) y OIDC opcional. Hoy hay un solo tipo de
+    sesión: token `Bearer` de 30 días.
+16. **Borrar la cuenta y exportar todo desde la API** (RGPD). La base ya borra en cascada sesiones, vehículos y
+    accesos al borrar un usuario.
 19. **Acceso desde el móvil a un servidor de casa** (Tailscale o similar): la app de Home Assistant necesita un
     puerto propio para la API, visible solo desde la red privada (el ingress sirve para la web, no para las apps, que
     no tienen la sesión de Home Assistant), y HTTPS (certificados de Tailscale), porque iPhone y Android bloquean HTTP.
@@ -49,11 +54,6 @@ siguiente (último usado: 20).
 20. **Servidor de demostración para la revisión de las tiendas**: Apple y Google piden un servidor y una cuenta de
     prueba para revisar una app que necesita servidor. Pequeño, público, con datos inventados y en un plan gratis.
     Antes de subir la primera app.
-15. **Sesiones de la web y de las apps**: cookie `HttpOnly` + `SameSite` con protección CSRF para la web; tokens
-    cortos que se renuevan en las apps; llaves de acceso (passkeys) y OIDC opcional. Hoy hay un solo tipo de
-    sesión: token `Bearer` de 30 días.
-16. **Borrar la cuenta y exportar todo desde la API** (RGPD). La base ya borra en cascada sesiones, vehículos y
-    accesos al borrar un usuario.
 
 ## Qué es
 
