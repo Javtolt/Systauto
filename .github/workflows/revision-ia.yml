@@ -1,21 +1,21 @@
 name: Revisión de IA
 
-# Gemini y DeepSeek revisan cada PR junto a Codex: mandan el diff con las pautas de AGENTS.md
-# (sección «Review guidelines», las mismas de Codex) y cada uno publica un comentario que se actualiza. Gemini (Neon,
-# Hydrogen o Flash) va con una clave de AI Studio; DeepSeek es de pago (céntimos por revisión). Groq,
-# opcional, solo de reserva si Gemini falla. Secretos y variables: ver la cabecera de revision-ia.py.
+# Gemini revisa cada PR junto a Codex: manda el diff con las pautas de AGENTS.md (sección «Review guidelines», las
+# mismas de Codex) y publica un comentario que se actualiza. Solo IA gratuitas (decisión del 16-dic): Gemini con una
+# clave del plan gratis de AI Studio y Groq, también gratis, de reserva si Gemini falla. Nada de pago (DeepSeek y
+# Qwen quedan fuera aunque el script los admita). Secretos y variables: ver la cabecera de revision-ia.py.
 
 on:
   pull_request:
-    # Una vez por PR, no en cada push: DeepSeek es de pago (en un repositorio público los minutos de Actions no
-    # cuentan). Ver docs/ci.md. Para que vuelvan a revisar tras cambios grandes: añade la etiqueta «revisar» a la PR.
+    # Una vez por PR, no en cada push: el cupo gratis de las IA es limitado (en un repositorio público los minutos de
+    # Actions no cuentan). Ver docs/ci.md. Para que vuelvan a revisar tras cambios grandes: añade la etiqueta «revisar» a la PR.
     types: [opened, reopened, ready_for_review, labeled]
     # Una PR que solo toca documentación no se revisa (ni gasta minutos).
     paths-ignore: ["**.md", "docs/**", "LICENSE", ".gitignore"]
 
 concurrency:
   group: revision-ia-${{ github.event.pull_request.number }}
-  # Sin cancelar: un push justo después de abrir la PR no debe tirar la revisión de DeepSeek (de pago).
+  # Sin cancelar: un push justo después de abrir la PR no debe tirar una revisión ya empezada.
   cancel-in-progress: false
 
 # Comentar en una PR (aunque sea por la API de issues) pide pull-requests: write; sin él, GitHub
@@ -56,11 +56,6 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODELO: ${{ vars.GEMINI_MODELO }}
-          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
-          DEEPSEEK_MODELO: ${{ vars.DEEPSEEK_MODELO }}
-          QWEN_API_KEY: ${{ secrets.QWEN_API_KEY }}
-          QWEN_URL: ${{ vars.QWEN_URL }}
-          QWEN_MODELO: ${{ vars.QWEN_MODELO }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GROQ_MODELO: ${{ vars.GROQ_MODELO }}
           ACCION: ${{ github.event.action }}

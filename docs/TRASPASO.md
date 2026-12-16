@@ -11,11 +11,10 @@ siguiente (último usado: 11).
    antes de aceptar la primera PR externa. Falta: crear un gist (puede ser secreto) con ese `CLA.md`, entrar en
    [cla-assistant.io](https://cla-assistant.io) con GitHub, «Configure CLA», elegir `Javtolt/Systauto`, pegar la URL
    *raw* del gist y añadir `*[bot]` a las excepciones. No usa workflows ni `pull_request_target`.
-2. **Secretos de la revisión de IA** (los pone Javier): `GEMINI_API_KEY`, `DEEPSEEK_API_KEY` y, opcional,
-   `GROQ_API_KEY`; Codex con acceso al repositorio y la revisión automática en «Follow personal preferences»
-   (no «All PRs»), con «Automatic review» activado en tus preferencias personales, para que solo revise tus PR.
-   Las etiquetas `revisar` y `compilar` ya están creadas. Las claves van en *Settings → Secrets and variables →
-   Actions → New repository secret*.
+2. **Clave gratuita de Gemini** (la pone Javier, opcional): crear una clave en el plan gratis de
+   [AI Studio](https://aistudio.google.com/apikey) y guardarla en *Settings → Secrets and variables → Actions → New
+   repository secret* como `GEMINI_API_KEY`; opcional, lo mismo con `GROQ_API_KEY` (gratis) de reserva. Sin ellas,
+   solo revisa Codex. Las etiquetas `revisar` y `compilar` ya están creadas.
 3. **Activar en GitHub** (Javier; el agente no tiene permiso para cambiar estos ajustes):
    - Aviso privado de vulnerabilidades: *Settings → Advanced Security* (o *Code security*) *→ Private vulnerability reporting → Enable*.
    - Proteger `main`: *Settings → Branches → Add classic branch protection rule*, patrón `main`, marcar «Require a
