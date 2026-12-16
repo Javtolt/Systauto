@@ -49,6 +49,8 @@ macro_rules! sql_permiso {
          ELSE (SELECT a.permiso FROM vehiculo_accesos a WHERE a.vehiculo_id = v.id AND a.usuario_id = $1) END"
     };
 }
+// Registros y avisos usan la misma regla.
+pub(crate) use sql_permiso;
 
 /// Columnas de `Vehiculo`, con el permiso de la cuenta `$1`.
 macro_rules! columnas_vehiculo {
@@ -87,7 +89,7 @@ const COMBUSTIBLES: &[&str] = &[
     "gnc",
     "otro",
 ];
-const UNIDADES_DISTANCIA: &[&str] = &["km", "mi"];
+pub(crate) const UNIDADES_DISTANCIA: &[&str] = &["km", "mi"];
 
 /// Datos que manda quien crea o cambia un vehículo. El propietario nunca viene de aquí: es siempre la sesión.
 #[derive(Deserialize)]
@@ -126,7 +128,7 @@ struct VehiculoValido {
 }
 
 /// Texto opcional: sin espacios alrededor, vacío cuenta como «sin dato», y con un máximo de caracteres.
-fn texto_opcional(t: Option<String>, max: usize, error: &'static str) -> Result<Option<String>, ErrorApi> {
+pub(crate) fn texto_opcional(t: Option<String>, max: usize, error: &'static str) -> Result<Option<String>, ErrorApi> {
     let Some(t) = t.map(|t| t.trim().to_owned()).filter(|t| !t.is_empty()) else {
         return Ok(None);
     };
@@ -331,7 +333,7 @@ pub async fn borrar(
 }
 
 /// Tras un cambio rechazado: 403 si al menos lo puedes ver (ya sabes que existe), 404 si no.
-async fn sin_permiso(estado: &Estado, usuario_id: Uuid, id: Uuid, texto: &'static str) -> ErrorApi {
+pub(crate) async fn sin_permiso(estado: &Estado, usuario_id: Uuid, id: Uuid, texto: &'static str) -> ErrorApi {
     match permiso_sobre(&estado.pool, usuario_id, id).await {
         Ok(Some(_)) => ErrorApi::Prohibido(texto),
         Ok(None) => ErrorApi::NoEncontrado,
