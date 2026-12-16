@@ -5,7 +5,7 @@ Documento para retomar el proyecto sin contexto previo. Actualizado el **16-dic-
 ## Lo que falta — empezar por aquí
 
 Lista numerada. Al terminar algo, se quita en la misma PR. Los números no se reutilizan: lo nuevo lleva el
-siguiente (último usado: 18).
+siguiente (último usado: 20).
 
 1. **CLA: activar la firma** (Javier). El texto ya está en [`CLA.md`](CLA.md), pendiente de que lo mire un abogado
    antes de aceptar la primera PR externa. Falta: crear un gist (puede ser secreto) con ese `CLA.md`, entrar en
@@ -42,6 +42,13 @@ siguiente (último usado: 18).
 18. **Conceptos de un registro** (`registro_lineas`: aceite, filtro, mano de obra… con su importe) e **historial de
     cambios** («gana el último cambio y se guarda el anterior», de [arquitectura.md](arquitectura.md)). Hoy un
     registro tiene un solo importe y un cambio pisa al anterior sin guardarlo.
+19. **Acceso desde el móvil a un servidor de casa** (Tailscale o similar): la app de Home Assistant necesita un
+    puerto propio para la API, visible solo desde la red privada (el ingress sirve para la web, no para las apps, que
+    no tienen la sesión de Home Assistant), y HTTPS (certificados de Tailscale), porque iPhone y Android bloquean HTTP.
+    Documentarlo paso a paso.
+20. **Servidor de demostración para la revisión de las tiendas**: Apple y Google piden un servidor y una cuenta de
+    prueba para revisar una app que necesita servidor. Pequeño, público, con datos inventados y en un plan gratis.
+    Antes de subir la primera app.
 15. **Sesiones de la web y de las apps**: cookie `HttpOnly` + `SameSite` con protección CSRF para la web; tokens
     cortos que se renuevan en las apps; llaves de acceso (passkeys) y OIDC opcional. Hoy hay un solo tipo de
     sesión: token `Bearer` de 30 días.
