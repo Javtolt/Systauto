@@ -17,8 +17,13 @@ mueve o renombra algo importante.
   - `src/main.rs`: arranque, logs, parada ordenada y `comprobar-salud` (para el HEALTHCHECK de Docker).
   - `src/lib.rs`: rutas (`app()`) y estado compartido. `src/config.rs`: variables `SYSTAUTO_*`.
   - `src/db.rs`: conexión a Postgres y migraciones. `src/salud.rs`: `GET /health`.
+  - `src/auth.rs`: contraseñas (Argon2id), tokens de sesión y el extractor `Sesion` que hace privada una ruta.
+  - `src/cuentas.rs`: alta, inicio y cierre de sesión, `GET /api/yo`.
+  - `src/vehiculos.rs`: vehículos y la regla de permisos (`sql_permiso!`), que reutilizará todo lo que cuelgue de
+    un vehículo. `src/error.rs`: errores de la API.
   - `migrations/`: migraciones SQL, en orden; nunca se edita una ya publicada.
-  - `tests/`: pruebas contra Postgres (`#[sqlx::test]` crea una base por prueba).
+  - `tests/`: pruebas contra Postgres (`#[sqlx::test]` crea una base por prueba). `tests/vehiculos.rs` tiene las
+    de «el usuario B no ve lo de A»; `tests/comun/` las ayudas para pedir a la API.
   - `Dockerfile`: imagen en dos fases, distroless y sin root.
 - `compose.yaml` + `.env.example`: autoalojado con Docker (servidor + Postgres).
 - `docs/neon.md`: base de pruebas alojada y cómo se configura su secreto.
