@@ -42,13 +42,16 @@ async fn arrancar(config: Config) -> Result<(), String> {
         .await
         .map_err(|e| format!("no se pudieron aplicar las migraciones: {e}"))?;
     tracing::info!("base de datos lista");
+    if config.registro_abierto {
+        tracing::warn!("registro abierto: cualquiera que llegue al servidor puede crearse una cuenta");
+    }
 
     let escucha = tokio::net::TcpListener::bind(config.direccion)
         .await
         .map_err(|e| format!("no se pudo escuchar en {}: {e}", config.direccion))?;
     tracing::info!(direccion = %config.direccion, "escuchando");
 
-    axum::serve(escucha, app(Estado { pool: pool.clone() }))
+    axum::serve(escucha, app(Estado::nuevo(pool.clone(), config.registro_abierto)))
         .with_graceful_shutdown(senal_de_parada())
         .await
         .map_err(|e| format!("error del servidor: {e}"))?;
