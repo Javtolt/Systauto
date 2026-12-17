@@ -5,7 +5,7 @@ Documento para retomar el proyecto sin contexto previo. Actualizado el **16-dic-
 ## Lo que falta — empezar por aquí
 
 Lista numerada. Al terminar algo, se quita en la misma PR. Los números no se reutilizan: lo nuevo lleva el
-siguiente (último usado: 21).
+siguiente (último usado: 22).
 
 1. **CLA: activar la firma** (Javier). El texto ya está en [`CLA.md`](CLA.md), pendiente de que lo mire un abogado
    antes de aceptar la primera PR externa. Falta: crear un gist (puede ser secreto) con ese `CLA.md`, entrar en
@@ -57,6 +57,9 @@ siguiente (último usado: 21).
 21. **API para la copia sin conexión de las apps**: pedir «lo que ha cambiado desde X» (por `actualizado_en` o un
     contador) y saber **qué se ha borrado** (hoy se borra la fila y el móvil no se enteraría: hace falta guardar los
     borrados o una marca), además de decidir qué documentos se guardan en el móvil. Antes de empezar las apps.
+22. **Repostaje con fotos en las apps** (surtidor o ticket + cuadro, y «¿has llenado?»): diseño y puntos débiles
+    en [`repostaje-con-fotos.md`](repostaje-con-fotos.md). El cálculo del consumo ya está en el servidor. Falta: la
+    pantalla en las dos apps, la lectura con el OCR del móvil (después del punto 7) y decidir si se admite el trip.
 
 ## Qué es
 

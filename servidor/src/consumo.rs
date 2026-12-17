@@ -1,0 +1,339 @@
+//! Consumo de un vehículo, calculado a partir de sus repostajes.
+//!
+//! - `GET /api/vehiculos/{id}/consumo`: los tramos entre dos llenados y la media. Ver necesita cualquier permiso
+//!   sobre el vehículo; un vehículo ajeno responde 404.
+//!
+//! Método «de lleno a lleno», el único exacto con lo que ve el conductor: un tramo empieza en un repostaje con el
+//! depósito lleno y termina en el siguiente lleno. El combustible del tramo es lo que entró en los repostajes
+//! posteriores al primero (los parciales del medio y el lleno final); la distancia, la diferencia de
+//! cuentakilómetros. Si falta un dato que hace falta (cuánto entró, si se llenó, los km de un lleno), el tramo se
+//! corta: es mejor no dar consumo que dar uno falso.
+//!
+//! El resultado va siempre en unidades métricas (`l/100 km` o `kWh/100 km`); la conversión a mpg es de la
+//! pantalla. Son medidas, no dinero: aquí sí se usa coma flotante.
+
+use axum::Json;
+use axum::extract::{Path, State};
+use chrono::NaiveDate;
+use serde::Serialize;
+use uuid::Uuid;
+
+use crate::Estado;
+use crate::auth::Sesion;
+use crate::error::ErrorApi;
+
+const KM_POR_MILLA: f64 = 1.609_344;
+const LITROS_POR_GALON_US: f64 = 3.785_411_784;
+const LITROS_POR_GALON_UK: f64 = 4.546_09;
+
+/// Lo que hace falta de cada repostaje para el cálculo.
+#[derive(Clone, Debug, sqlx::FromRow)]
+pub struct Repostaje {
+    pub id: Uuid,
+    pub fecha: NaiveDate,
+    pub odometro: Option<i64>,
+    pub unidad_distancia: String,
+    pub cantidad_milesimas: Option<i64>,
+    pub unidad_cantidad: Option<String>,
+    pub deposito_lleno: Option<bool>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub enum Energia {
+    /// Gasolina, gasóleo, GLP… medidos en litros.
+    #[serde(rename = "l")]
+    Litros,
+    #[serde(rename = "kwh")]
+    Kwh,
+}
+
+impl Repostaje {
+    fn km(&self) -> Option<f64> {
+        let o = self.odometro? as f64;
+        Some(if self.unidad_distancia == "mi" {
+            o * KM_POR_MILLA
+        } else {
+            o
+        })
+    }
+
+    /// Cantidad en litros o kWh, o `None` si no se apuntó.
+    fn cantidad(&self) -> Option<(f64, Energia)> {
+        let c = self.cantidad_milesimas? as f64 / 1000.0;
+        match self.unidad_cantidad.as_deref()? {
+            "l" => Some((c, Energia::Litros)),
+            "gal_us" => Some((c * LITROS_POR_GALON_US, Energia::Litros)),
+            "gal_uk" => Some((c * LITROS_POR_GALON_UK, Energia::Litros)),
+            "kwh" => Some((c, Energia::Kwh)),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct Tramo {
+    /// Repostaje lleno donde empieza y repostaje lleno donde acaba.
+    pub desde: Uuid,
+    pub hasta: Uuid,
+    pub desde_fecha: NaiveDate,
+    pub hasta_fecha: NaiveDate,
+    pub distancia_km: f64,
+    pub cantidad: f64,
+    pub unidad: Energia,
+    /// Litros (o kWh) cada 100 km.
+    pub por_100km: f64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Media {
+    pub unidad: Energia,
+    pub distancia_km: f64,
+    pub cantidad: f64,
+    pub por_100km: f64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Consumo {
+    /// Del más antiguo al más reciente.
+    pub tramos: Vec<Tramo>,
+    /// Una por tipo de energía (un híbrido enchufable puede tener las dos). Es el total de cantidad entre el total
+    /// de distancia, no la media de las medias: un tramo corto no pesa lo mismo que uno largo.
+    pub medias: Vec<Media>,
+}
+
+fn redondear(x: f64, decimales: i32) -> f64 {
+    let f = 10f64.powi(decimales);
+    (x * f).round() / f
+}
+
+/// Calcula los tramos. `repostajes` debe venir en orden de llegada (fecha, km y alta).
+pub fn calcular(repostajes: &[Repostaje]) -> Consumo {
+    struct Ancla {
+        id: Uuid,
+        fecha: NaiveDate,
+        km: f64,
+        energia: Energia,
+    }
+    let mut ancla: Option<Ancla> = None;
+    let mut acumulado = 0.0;
+    let mut tramos = Vec::new();
+
+    for r in repostajes {
+        // Sin saber cuánto entró, lo que viene después no se puede repartir.
+        let Some((cantidad, energia)) = r.cantidad() else {
+            ancla = None;
+            continue;
+        };
+        // Cambiar de energía (híbrido enchufable) empieza de cero.
+        if ancla.as_ref().is_some_and(|a| a.energia != energia) {
+            ancla = None;
+        }
+        match r.deposito_lleno {
+            Some(true) => {
+                let km = r.km();
+                if let (Some(a), Some(km)) = (&ancla, km) {
+                    let distancia = km - a.km;
+                    let total = acumulado + cantidad;
+                    // Un cuentakilómetros que retrocede es un error de lectura: no hay tramo.
+                    if distancia > 0.0 {
+                        tramos.push(Tramo {
+                            desde: a.id,
+                            hasta: r.id,
+                            desde_fecha: a.fecha,
+                            hasta_fecha: r.fecha,
+                            distancia_km: distancia,
+                            cantidad: total,
+                            unidad: energia,
+                            por_100km: total / distancia * 100.0,
+                        });
+                    }
+                }
+                ancla = km.map(|km| Ancla {
+                    id: r.id,
+                    fecha: r.fecha,
+                    km,
+                    energia,
+                });
+                acumulado = 0.0;
+            }
+            // Parcial: suma al tramo en curso (sin ancla no hay tramo al que sumar).
+            Some(false) => acumulado += cantidad,
+            // No se sabe si se llenó: suponer cualquiera de las dos cosas puede dar un consumo falso.
+            None => ancla = None,
+        }
+        if ancla.is_none() {
+            acumulado = 0.0;
+        }
+    }
+
+    let mut medias = Vec::new();
+    for energia in [Energia::Litros, Energia::Kwh] {
+        let (distancia, cantidad) = tramos
+            .iter()
+            .filter(|t| t.unidad == energia)
+            .fold((0.0, 0.0), |(d, c), t| (d + t.distancia_km, c + t.cantidad));
+        if distancia > 0.0 {
+            medias.push(Media {
+                unidad: energia,
+                distancia_km: redondear(distancia, 1),
+                cantidad: redondear(cantidad, 2),
+                por_100km: redondear(cantidad / distancia * 100.0, 2),
+            });
+        }
+    }
+    for t in &mut tramos {
+        t.distancia_km = redondear(t.distancia_km, 1);
+        t.cantidad = redondear(t.cantidad, 2);
+        t.por_100km = redondear(t.por_100km, 2);
+    }
+    Consumo { tramos, medias }
+}
+
+pub async fn ver(
+    State(estado): State<Estado>,
+    sesion: Sesion,
+    Path(vehiculo_id): Path<Uuid>,
+) -> Result<Json<Consumo>, ErrorApi> {
+    // Cualquier permiso basta para ver; sin ninguno, 404 como si no existiera.
+    if crate::vehiculos::permiso_sobre(&estado.pool, sesion.usuario_id, vehiculo_id)
+        .await?
+        .is_none()
+    {
+        return Err(ErrorApi::NoEncontrado);
+    }
+    let repostajes = sqlx::query_as::<_, Repostaje>(
+        "SELECT id, fecha, odometro, unidad_distancia, cantidad_milesimas, unidad_cantidad, deposito_lleno
+         FROM registros
+         WHERE vehiculo_id = $1 AND tipo = 'repostaje'
+         ORDER BY fecha, odometro NULLS LAST, creado_en, id",
+    )
+    .bind(vehiculo_id)
+    .fetch_all(&estado.pool)
+    .await?;
+    Ok(Json(calcular(&repostajes)))
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    fn r(dia: u32, km: Option<i64>, litros: Option<f64>, lleno: Option<bool>) -> Repostaje {
+        Repostaje {
+            id: Uuid::new_v4(),
+            fecha: NaiveDate::from_ymd_opt(2026, 11, dia).unwrap(),
+            odometro: km,
+            unidad_distancia: "km".into(),
+            cantidad_milesimas: litros.map(|l| (l * 1000.0).round() as i64),
+            unidad_cantidad: litros.map(|_| "l".into()),
+            deposito_lleno: lleno,
+        }
+    }
+
+    #[test]
+    fn de_lleno_a_lleno() {
+        let c = calcular(&[
+            r(1, Some(10_000), Some(40.0), Some(true)),
+            r(8, Some(10_600), Some(36.0), Some(true)),
+        ]);
+        assert_eq!(c.tramos.len(), 1);
+        // 36 l en 600 km: 6 l/100 km. El primer llenado no cuenta (es lo que se gastó antes).
+        assert_eq!(c.tramos[0].por_100km, 6.0);
+        assert_eq!(c.medias[0].por_100km, 6.0);
+    }
+
+    #[test]
+    fn los_parciales_suman_al_siguiente_lleno() {
+        let c = calcular(&[
+            r(1, Some(10_000), Some(40.0), Some(true)),
+            r(4, None, Some(20.0), Some(false)),
+            r(8, Some(11_000), Some(30.0), Some(true)),
+        ]);
+        assert_eq!(c.tramos.len(), 1);
+        assert_eq!(c.tramos[0].cantidad, 50.0);
+        assert_eq!(c.tramos[0].por_100km, 5.0);
+    }
+
+    #[test]
+    fn sin_saber_si_se_lleno_no_se_calcula() {
+        let c = calcular(&[
+            r(1, Some(10_000), Some(40.0), Some(true)),
+            r(4, Some(10_300), Some(20.0), None),
+            r(8, Some(10_600), Some(18.0), Some(true)),
+            r(15, Some(11_200), Some(42.0), Some(true)),
+        ]);
+        // Solo el último tramo, que empieza en un lleno seguro.
+        assert_eq!(c.tramos.len(), 1);
+        assert_eq!(c.tramos[0].por_100km, 7.0);
+    }
+
+    #[test]
+    fn sin_cantidad_o_sin_km_se_corta() {
+        let c = calcular(&[
+            r(1, Some(10_000), Some(40.0), Some(true)),
+            r(4, Some(10_300), None, Some(false)),
+            r(8, Some(10_600), Some(18.0), Some(true)),
+            r(10, None, Some(30.0), Some(true)),
+            r(15, Some(11_200), Some(42.0), Some(true)),
+        ]);
+        assert!(c.tramos.is_empty());
+        assert!(c.medias.is_empty());
+    }
+
+    #[test]
+    fn un_parcial_antes_del_primer_lleno_no_cuenta() {
+        let c = calcular(&[
+            r(1, Some(9_800), Some(15.0), Some(false)),
+            r(2, Some(10_000), Some(40.0), Some(true)),
+            r(8, Some(10_500), Some(30.0), Some(true)),
+        ]);
+        assert_eq!(c.tramos.len(), 1);
+        assert_eq!(c.tramos[0].por_100km, 6.0);
+    }
+
+    #[test]
+    fn km_que_retroceden_no_dan_tramo() {
+        let c = calcular(&[
+            r(1, Some(10_000), Some(40.0), Some(true)),
+            r(8, Some(9_000), Some(30.0), Some(true)),
+            r(15, Some(9_500), Some(25.0), Some(true)),
+        ]);
+        assert_eq!(c.tramos.len(), 1);
+        assert_eq!(c.tramos[0].por_100km, 5.0);
+    }
+
+    #[test]
+    fn la_media_pesa_por_distancia() {
+        let c = calcular(&[
+            r(1, Some(10_000), Some(40.0), Some(true)),
+            r(2, Some(10_100), Some(10.0), Some(true)), // 10 l/100 km en 100 km
+            r(9, Some(11_000), Some(45.0), Some(true)), // 5 l/100 km en 900 km
+        ]);
+        // 55 l en 1.000 km = 5,5, no (10 + 5) / 2 = 7,5.
+        assert_eq!(c.medias[0].por_100km, 5.5);
+    }
+
+    #[test]
+    fn millas_y_galones_se_pasan_a_metrico() {
+        let mut a = r(1, Some(10_000), Some(10.0), Some(true));
+        let mut b = r(8, Some(10_300), Some(10.0), Some(true));
+        for x in [&mut a, &mut b] {
+            x.unidad_distancia = "mi".into();
+            x.unidad_cantidad = Some("gal_us".into());
+        }
+        let c = calcular(&[a, b]);
+        // 10 galones US en 300 millas (30 mpg US) son unos 7,84 l/100 km.
+        assert_eq!(c.tramos[0].por_100km, 7.84);
+    }
+
+    #[test]
+    fn cambiar_de_energia_empieza_de_cero() {
+        let mut carga = r(5, Some(10_200), Some(20.0), Some(true));
+        carga.unidad_cantidad = Some("kwh".into());
+        let c = calcular(&[
+            r(1, Some(10_000), Some(40.0), Some(true)),
+            carga,
+            r(8, Some(10_600), Some(30.0), Some(true)),
+        ]);
+        assert!(c.tramos.is_empty());
+    }
+}
