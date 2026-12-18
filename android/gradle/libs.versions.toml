@@ -1,5 +1,5 @@
 # Versiones de la app de Android y de su núcleo. Todas con licencia compatible con AGPL-3.0 (Apache 2.0), salvo
-# ML Kit (condiciones de Google, binario cerrado): ver docs/decisiones.md.
+# ML Kit (condiciones de Google, binario cerrado), cubierto por LICENSE-EXCEPCION-MLKIT.md.
 [versions]
 agp = "9.5.0"
 kotlin = "2.5.0"

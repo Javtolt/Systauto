@@ -19,7 +19,8 @@ o superior.
 - `app/`: la app.
   - `SystautoApp.kt`: sesión y sincronización (al abrir la app, tras cada cambio y al volver la red).
   - `GuardaSesion.kt`: servidor y token; el token, cifrado con una clave del almacén de claves de Android.
-  - `Ocr.kt`: OCR en el móvil con ML Kit (modelo incluido: no descarga nada ni manda la foto fuera).
+  - `Ocr.kt`: OCR en el móvil con ML Kit (modelo incluido: no descarga nada ni manda la foto fuera). ML Kit no es
+    libre: la licencia tiene un permiso adicional para enlazarlo ([`LICENSE-EXCEPCION-MLKIT.md`](../LICENSE-EXCEPCION-MLKIT.md)).
   - `ui/`: pantallas. `Raiz.kt` (navegación), `PantallaConectar.kt`, `PantallaInicio.kt`, `PantallaVehiculo.kt`,
     `FormVehiculo.kt`, `FormRegistro.kt` (con el repostaje por fotos), `FormAviso.kt`, `PantallaAjustes.kt`.
 

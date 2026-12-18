@@ -40,6 +40,7 @@ mueve o renombra algo importante.
     `ui/` (pantallas en Compose).
   - `gradle/libs.versions.toml`: versiones de todas las dependencias.
 - `compose.yaml` + `.env.example`: autoalojado con Docker (servidor + Postgres).
+- `LICENSE-EXCEPCION-MLKIT.md`: permiso adicional de la AGPL para enlazar Google ML Kit (OCR de Android).
 - `docs/CLA.md`: acuerdo de licencia de colaborador. `docs/consejo-alcance-v1.md`: consejo sobre el alcance de la
   primera versión.
 - `docs/repostaje-con-fotos.md`: repostaje con fotos (surtidor, ticket, cuadro) y cálculo del consumo.
