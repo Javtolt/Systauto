@@ -5,7 +5,7 @@ Cómo se monta Systauto por dentro. Qué hace el producto, en [producto.md](prod
 
 **Tecnología decidida (13-dic):** servidor en **Rust** (Axum + SQLx), base de datos **Postgres** en todas las
 formas de instalarlo, web en **SvelteKit** compilada como archivos estáticos, y **dos apps nativas** (Swift en
-iPhone y Kotlin en Android) desde el principio. Sigue pendiente el alcance de la primera versión (al final).
+iPhone y Kotlin en Android) desde el principio. El alcance de la primera versión se decidió el 16-dic (al final).
 
 ## Las piezas
 

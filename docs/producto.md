@@ -1,7 +1,7 @@
 # Producto
 
 Qué es Systauto, para quién, qué hace y qué no. La parte técnica está en [arquitectura.md](arquitectura.md); lo
-ya decidido, en [decisiones.md](decisiones.md). Actualizado el **13-dic-2026**.
+ya decidido, en [decisiones.md](decisiones.md). Actualizado el **18-dic-2026**.
 
 ## En una frase
 
@@ -18,6 +18,10 @@ kilómetros, avisos y los papeles (facturas, tickets, ITV, seguro), con el menor
 
 ## Qué hace (primera versión)
 
+Alcance decidido el 16-dic ([decisiones.md](decisiones.md), [consejo-alcance-v1.md](consejo-alcance-v1.md)). La
+web hace todo; las apps de iPhone y Android sirven para **capturar y ver todo** (foto del ticket con OCR, repostaje
+rápido, avisos y consulta), y la configuración y la edición a fondo se hacen en la web.
+
 1. **Vehículos**: datos básicos (marca, modelo, año, combustible, unidades de distancia y consumo). Varias personas
    pueden compartir un vehículo (pareja, familia).
 2. **Registros**: mantenimiento, reparaciones, repostajes o cargas, otros gastos (seguro, impuesto, ITV, peajes) y
@@ -27,10 +31,12 @@ kilómetros, avisos y los papeles (facturas, tickets, ITV, seguro), con el menor
 4. **Lectura de tickets (OCR)**: haces la foto y la app propone fecha, importe, taller y conceptos. **Tú
    confirmas** antes de guardar. Tres niveles: en el móvil (gratis), en tu servidor con tu clave de IA u Ollama, y
    con IA incluida en la versión alojada.
-5. **Avisos**: por fecha, por kilómetros o lo que llegue antes (aceite cada 15.000 km o un año; ITV; seguro).
+5. **Avisos**: de mantenimiento por fecha, por kilómetros o lo que llegue antes (aceite cada 15.000 km o un año),
+   y de **ITV, seguro e impuesto de circulación**.
 6. **Resumen**: gasto por mes y por tipo, coste por kilómetro, consumo medio.
-7. **Tus datos son tuyos**: exportar todo (datos y documentos) en un archivo abierto e importar desde LubeLogger y
-   desde CSV de Fuelio, Drivvo y Fuelly. Borrar la cuenta borra todo.
+7. **Tus datos son tuyos**: exportar todo (datos y documentos) en un archivo abierto e importar desde LubeLogger.
+   Borrar la cuenta borra todo.
+8. **App de Home Assistant** con ingress, para autoalojarlo donde ya está el servidor de casa.
 
 ## Después (no en la primera versión)
 
@@ -38,7 +44,9 @@ kilómetros, avisos y los papeles (facturas, tickets, ITV, seguro), con el menor
   avisos salten a tiempo sin teclear.
 - **Home Assistant**: sensores por vehículo (próximo mantenimiento, kilómetros, gasto del mes) para usarlos en
   automatizaciones.
-- Recordatorio de ITV y seguro con aviso al móvil, planes de mantenimiento por modelo, varios idiomas.
+- Importar CSV de Fuelio, Drivvo y Fuelly.
+- Los planes de pago (acceso remoto con copia cifrada y versión alojada).
+- Planes de mantenimiento por modelo, varios idiomas.
 
 ## Cómo se usa (formas de instalarlo)
 
@@ -61,7 +69,7 @@ versión funcionando.
 | **AutoLog** (app de Home Assistant, ago-2026) | Repostajes y mantenimiento dentro de HA, un dispositivo por vehículo con sensores por MQTT, importa Fuelly, Fuelio y Drivvo | Documentos, OCR, varios usuarios, app móvil. Es nuevo y de una sola persona |
 | **Drivvo, Fuelio, Fuelly** (apps cerradas) | Apps móviles pulidas, mucha base de usuarios | Autoalojarlo, datos tuyos de verdad, código abierto |
 
-### Diferenciación: sin cerrar, y es lo más importante
+### Diferenciación
 
 Ninguna de las ideas, por sí sola, basta:
 
@@ -75,6 +83,9 @@ Propuesta: venderlo como **«la libreta del coche que se rellena sola»**. Foto 
 llegan de Traccar o del móvil; los avisos saltan sin que mires nada. Eso une las tres ideas en una sola promesa y
 pide que la primera versión haga **muy bien** el OCR y los avisos, y que el resto sea correcto y sencillo.
 
+Sigue siendo una hipótesis: el consejo del 16-dic pide comprobar con usuarios reales y con tickets reales (punto 7
+del TRASPASO) que el OCR es razón suficiente para cambiarse antes de usarlo como reclamo.
+
 ## Riesgos que hay que mirar de frente
 
 - **LubeLogger es gratis y bueno.** Quien ya lo usa solo se cambia si el ahorro de tiempo es evidente y hay
@@ -83,7 +94,7 @@ pide que la primera versión haga **muy bien** el OCR y los avisos, y que el res
   y copias para cada usuario por una cuota baja: es el plan que más trabajo de servidor da por euro. El alojado
   compite con apps gratis con anuncios. Sin una prueba con usuarios reales, los precios son suposiciones.
 - **Dos apps nativas y una web** desde el principio (decidido el 13-dic) es mucho mantenimiento para una sola
-  persona. Cuanto más pequeño el alcance de la primera versión, menos se nota.
+  persona. Por eso las apps de la primera versión no repiten la configuración ni la edición a fondo de la web.
 - **OCR de tickets españoles**: los tickets de taller y gasolinera son muy distintos entre sí. Hay que probarlo con
   tickets reales (sin subirlos al repositorio) antes de prometerlo.
-- **Marca**: «Systauto» no está comprobado en la OEPM ni en la EUIPO (punto 6 del TRASPASO).
+- **Marca**: «Systauto» no está comprobado oficialmente en la OEPM ni en la EUIPO (punto 6 del TRASPASO).
