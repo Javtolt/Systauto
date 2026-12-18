@@ -5,7 +5,7 @@ Documento para retomar el proyecto sin contexto previo. Actualizado el **13-dic-
 ## Lo que falta — empezar por aquí
 
 Lista numerada. Al terminar algo, se quita en la misma PR. Los números no se reutilizan: lo nuevo lleva el
-siguiente (último usado: 11).
+siguiente (último usado: 26).
 
 1. **CLA: activar la firma** (Javier). El texto ya está en [`CLA.md`](CLA.md), pendiente de que lo mire un abogado
    antes de aceptar la primera PR externa. Falta: crear un gist (puede ser secreto) con ese `CLA.md`, entrar en
@@ -30,6 +30,10 @@ siguiente (último usado: 11).
 8. **Precios de los planes de pago** y diseño del acceso remoto con túnel. No antes de tener la primera versión.
 9. **Modelo de datos, cuentas y permisos** con sus tests («el usuario B no ve lo de A»). El esqueleto del servidor
    ya está ([`servidor/`](../servidor/README.md)). No depende del alcance: puede empezar ya.
+26. **Publicar las apps en Google Play y App Store**. Fichas, formularios y lo que falta en
+    [`tiendas.md`](tiendas.md); política de privacidad en [`privacidad.md`](privacidad.md). La app ya está creada en
+    Play Console (18-dic, `io.github.javtolt.systauto`). Bloquean la publicación: borrar la cuenta desde la app,
+    servidor de demostración, prueba cerrada de 14 días con 12 personas, firma, icono de iPhone y capturas.
 11. **API en OpenAPI y web estática**: describir la API en un archivo OpenAPI (fuente de los clientes de la web y
     las apps) y que el servidor sirva la web de SvelteKit. Llega con las primeras rutas de producto.
 
