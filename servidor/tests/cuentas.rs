@@ -351,3 +351,26 @@ async fn exportar_da_lo_propio_y_nada_ajeno(pool: PgPool) {
     assert!(!texto.contains("Coche de B") && !texto.contains("b@ejemplo.test"));
     assert!(!texto.contains("argon2"));
 }
+
+#[sqlx::test(migrator = "systauto::db::MIGRACIONES")]
+async fn muchos_intentos_a_la_vez_no_se_saltan_el_limite(pool: PgPool) {
+    let api = std::sync::Arc::new(Api::nueva(pool, false));
+    api.registrar("ana@ejemplo.test").await;
+    let tareas: Vec<_> = (0..20)
+        .map(|_| {
+            let api = api.clone();
+            tokio::spawn(async move { api.entrar("ana@ejemplo.test", "contraseña equivocada").await.0 })
+        })
+        .collect();
+    let mut codigos = Vec::new();
+    for t in tareas {
+        codigos.push(t.await.unwrap());
+    }
+    let probados = codigos.iter().filter(|c| **c == StatusCode::UNAUTHORIZED).count();
+    assert_eq!(probados, systauto::limites::MAX_FALLOS as usize);
+    assert!(
+        codigos
+            .iter()
+            .all(|c| *c == StatusCode::UNAUTHORIZED || *c == StatusCode::TOO_MANY_REQUESTS)
+    );
+}

@@ -1,6 +1,6 @@
 //! Límite de intentos fallidos de contraseña, por cuenta (correo normalizado).
 //!
-//! Tras `MAX_FALLOS` fallos seguidos en `VENTANA`, esa cuenta no admite más intentos hasta que pase la ventana: el
+//! Tras `MAX_FALLOS` intentos sin acertar en `VENTANA`, esa cuenta no admite más hasta que pase la ventana: el
 //! servidor responde 429 sin llegar a calcular el hash. Se cuenta también para correos que no existen, para que la
 //! respuesta no delate cuáles tienen cuenta.
 //!
@@ -27,16 +27,17 @@ pub struct LimiteIntentos {
 }
 
 impl LimiteIntentos {
-    /// Si la cuenta está bloqueada, cuánto falta para que se pueda volver a intentar.
-    pub fn espera(&self, clave: &str) -> Option<Duration> {
-        let mapa = self.fallos.lock().unwrap_or_else(|e| e.into_inner());
-        let f = mapa.get(clave)?;
-        let pasado = f.desde.elapsed();
-        (f.cuantos >= MAX_FALLOS && pasado < VENTANA).then(|| VENTANA - pasado)
-    }
-
-    pub fn fallo(&self, clave: &str) {
+    /// Reserva un intento para la cuenta, de forma atómica: cuenta como fallo desde ya (si acierta, `exito` lo
+    /// borra). Así muchas peticiones a la vez no pueden colarse todas antes de que se apunte el primer fallo. Si la
+    /// cuenta está bloqueada, no reserva nada y devuelve cuánto falta para poder volver a intentarlo.
+    pub fn reservar(&self, clave: &str) -> Result<(), Duration> {
         let mut mapa = self.fallos.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(f) = mapa.get(clave) {
+            let pasado = f.desde.elapsed();
+            if f.cuantos >= MAX_FALLOS && pasado < VENTANA {
+                return Err(VENTANA - pasado);
+            }
+        }
         if !mapa.contains_key(clave) && mapa.len() >= MAX_CLAVES {
             mapa.retain(|_, f| f.desde.elapsed() < VENTANA);
             if mapa.len() >= MAX_CLAVES
@@ -57,8 +58,10 @@ impl LimiteIntentos {
             };
         }
         f.cuantos += 1;
+        Ok(())
     }
 
+    /// Contraseña correcta: se olvidan los fallos de esa cuenta.
     pub fn exito(&self, clave: &str) {
         self.fallos.lock().unwrap_or_else(|e| e.into_inner()).remove(clave);
     }
@@ -68,35 +71,49 @@ impl LimiteIntentos {
 mod tests {
     use super::*;
 
+    const A: &str = "a@ejemplo.test";
+
     #[test]
-    fn bloquea_tras_cinco_fallos_y_solo_a_esa_cuenta() {
+    fn bloquea_tras_cinco_intentos_y_solo_a_esa_cuenta() {
         let l = LimiteIntentos::default();
-        for _ in 0..MAX_FALLOS - 1 {
-            l.fallo("a@ejemplo.test");
+        for _ in 0..MAX_FALLOS {
+            assert!(l.reservar(A).is_ok());
         }
-        assert!(l.espera("a@ejemplo.test").is_none());
-        l.fallo("a@ejemplo.test");
-        let espera = l.espera("a@ejemplo.test").unwrap();
+        let espera = l.reservar(A).unwrap_err();
         assert!(espera <= VENTANA && espera > VENTANA - Duration::from_secs(5));
-        assert!(l.espera("b@ejemplo.test").is_none());
+        assert!(l.reservar("b@ejemplo.test").is_ok());
     }
 
     #[test]
     fn un_acierto_borra_los_fallos() {
         let l = LimiteIntentos::default();
         for _ in 0..MAX_FALLOS - 1 {
-            l.fallo("a@ejemplo.test");
+            l.reservar(A).unwrap();
         }
-        l.exito("a@ejemplo.test");
-        l.fallo("a@ejemplo.test");
-        assert!(l.espera("a@ejemplo.test").is_none());
+        l.exito(A);
+        for _ in 0..MAX_FALLOS {
+            assert!(l.reservar(A).is_ok());
+        }
+    }
+
+    #[test]
+    fn muchos_a_la_vez_solo_pasan_cinco() {
+        let l = std::sync::Arc::new(LimiteIntentos::default());
+        let hilos: Vec<_> = (0..50)
+            .map(|_| {
+                let l = l.clone();
+                std::thread::spawn(move || l.reservar(A).is_ok())
+            })
+            .collect();
+        let pasan = hilos.into_iter().map(|h| h.join().unwrap()).filter(|ok| *ok).count();
+        assert_eq!(pasan, MAX_FALLOS as usize);
     }
 
     #[test]
     fn la_memoria_tiene_tope() {
         let l = LimiteIntentos::default();
         for i in 0..MAX_CLAVES + 50 {
-            l.fallo(&format!("{i}@ejemplo.test"));
+            let _ = l.reservar(&format!("{i}@ejemplo.test"));
         }
         assert!(l.fallos.lock().unwrap().len() <= MAX_CLAVES);
     }

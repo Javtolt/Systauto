@@ -149,8 +149,8 @@ async fn comprobar_credenciales(estado: &Estado, email: &str, contrasena: String
     if contrasena.len() > MAX_CONTRASENA_BYTES {
         return Err(INCORRECTAS);
     }
-    // Bloqueada por demasiados fallos: se corta antes del cálculo caro.
-    if let Some(espera) = estado.intentos.espera(&email) {
+    // Se reserva el intento antes de nada (cuenta como fallo hasta que acierte), así no se cuelan muchos a la vez.
+    if let Err(espera) = estado.intentos.reservar(&email) {
         return Err(ErrorApi::DemasiadosIntentos(espera.as_secs().max(1)));
     }
 
@@ -169,10 +169,8 @@ async fn comprobar_credenciales(estado: &Estado, email: &str, contrasena: String
             estado.intentos.exito(&email);
             Ok(id)
         }
-        _ => {
-            estado.intentos.fallo(&email);
-            Err(INCORRECTAS)
-        }
+        // El fallo ya quedó apuntado al reservar.
+        _ => Err(INCORRECTAS),
     }
 }
 
