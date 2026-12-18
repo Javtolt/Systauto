@@ -1,5 +1,17 @@
 package io.github.javtolt.systauto.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -34,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import systauto.nucleo.EstadoAviso
 import systauto.nucleo.Vista
@@ -81,18 +94,73 @@ fun nombreEstado(e: EstadoAviso) = when (e) {
     EstadoAviso.AL_DIA -> "Al día"
 }
 
+/** Los avisos que vencen o están cerca, en ámbar; el resto, en gris. */
 @Composable
 fun colorEstado(e: EstadoAviso): Color = when (e) {
-    EstadoAviso.VENCIDO -> MaterialTheme.colorScheme.error
-    EstadoAviso.PRONTO -> Color(0xFFB26A00)
+    EstadoAviso.VENCIDO, EstadoAviso.PRONTO -> Systauto.estilo.aviso
     EstadoAviso.AL_DIA -> MaterialTheme.colorScheme.onSurfaceVariant
+}
+
+/** Punto de 12 dp con el color del vehículo, junto a su nombre. */
+@Composable
+fun Punto(vehiculoId: String, modifier: Modifier = Modifier) {
+    Box(modifier.size(12.dp).clip(CircleShape).background(colorVehiculo(vehiculoId)))
+}
+
+/** La matrícula en una placa pequeña con borde. */
+@Composable
+fun Placa(matricula: String, modifier: Modifier = Modifier) {
+    Text(
+        matricula.uppercase(),
+        style = MaterialTheme.typography.labelMedium.cifra(),
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+        modifier = modifier
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(4.dp))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+    )
+}
+
+/** Tarjeta blanca (gris oscuro de noche) sobre el fondo agrupado, sin sombra. */
+@Composable
+fun Tarjeta(
+    modifier: Modifier = Modifier,
+    margen: Dp = 16.dp,
+    alPulsar: (() -> Unit)? = null,
+    contenido: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = margen, vertical = 6.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .then(if (alPulsar != null) Modifier.clickable(onClick = alPulsar) else Modifier),
+        content = contenido,
+    )
+}
+
+/** Título de sección, en negrita y pegado a su contenido. */
+@Composable
+fun Seccion(titulo: String, modifier: Modifier = Modifier, accion: @Composable RowScope.() -> Unit = {}) {
+    Row(
+        modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 20.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(titulo, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+        accion()
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Barra(titulo: String, atras: (() -> Unit)? = null, acciones: @Composable RowScope.() -> Unit = {}) {
     TopAppBar(
-        title = { Text(titulo, maxLines = 1) },
+        title = { Text(titulo, maxLines = 1, style = MaterialTheme.typography.titleLarge) },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.background,
+            scrolledContainerColor = MaterialTheme.colorScheme.background,
+        ),
         navigationIcon = {
             if (atras != null) {
                 IconButton(onClick = atras) {
@@ -240,3 +308,9 @@ fun hace(instante: Instant): String {
         else -> "hace ${d.toDays()} días"
     }
 }
+
+fun unidadConsumo(u: String) = if (u == "kwh") "kWh/100" else "l/100"
+
+/** Un consumo con un decimal y coma: es una medida, no dinero. */
+fun textoConsumo(x: Double): String =
+    java.math.BigDecimal(x).setScale(1, java.math.RoundingMode.HALF_UP).toPlainString().replace('.', ',')

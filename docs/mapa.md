@@ -34,10 +34,11 @@ mueve o renombra algo importante.
   - `nucleo/`: Kotlin puro, sin el SDK de Android (`./gradlew -p nucleo test`). `Modelos.kt` (lo que da y recibe la
     API), `ApiCliente.kt` (llamadas y fallos; solo HTTPS), `Cambios.kt` (copia y cambios pendientes),
     `Repositorio.kt` (archivo local, cola y sincronización), `Avisos.kt` (estado sin conexión), `Numeros.kt`
-    (céntimos y milésimas), `LecturaFoto.kt` (números de tickets, surtidor y cuadro). Pruebas en `src/test/`, con un
+    (céntimos y milésimas), `LecturaFoto.kt` (números de tickets, surtidor y cuadro), `ColorVehiculo.kt` (color de
+    cada vehículo, igual que en iPhone). Pruebas en `src/test/`, con un
     servidor falso.
   - `app/`: `SystautoApp.kt` (sesión y cuándo sincronizar), `GuardaSesion.kt` (token cifrado), `Ocr.kt` (ML Kit) y
-    `ui/` (pantallas en Compose).
+    `ui/` (pantallas en Compose; `Tema.kt` lleva los colores y la letra de `docs/diseno-apps.md`).
   - `gradle/libs.versions.toml`: versiones de todas las dependencias.
 - `compose.yaml` + `.env.example`: autoalojado con Docker (servidor + Postgres).
 - `LICENSE-EXCEPCION-MLKIT.md`: permiso adicional de la AGPL para enlazar Google ML Kit (OCR de Android).

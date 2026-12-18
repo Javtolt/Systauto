@@ -1,6 +1,13 @@
 package io.github.javtolt.systauto.ui
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -83,6 +90,9 @@ fun FormRegistro(p: Pantalla.EditarRegistro, vista: Vista, acciones: Acciones) {
     var queFoto by rememberSaveable { mutableStateOf("ticket") }
     var errores by remember { mutableStateOf(mapOf<String, String>()) }
     var borrar by rememberSaveable { mutableStateOf(false) }
+    // Un repostaje nuevo se apunta en tres pasos: ticket, cuadro y «¿has llenado?» (docs/diseno-apps.md).
+    val asistente = antes == null && p.tipo == TiposRegistro.REPOSTAJE
+    var paso by rememberSaveable { mutableIntStateOf(0) }
 
     val unidadDist = Unidades.distancia(antes?.unidadDistancia ?: v.unidadDistancia)
     val unidadCantidad = antes?.unidadCantidad ?: Unidades.cantidadPara(v.combustible)
@@ -155,7 +165,8 @@ fun FormRegistro(p: Pantalla.EditarRegistro, vista: Vista, acciones: Acciones) {
         return if (tripACero == true && kmUltimoLleno != null) LecturaFoto.kmDesdeTrip(kmUltimoLleno, trip) else null
     }
 
-    fun guardar() {
+    /** Errores de todo el formulario, por campo. */
+    fun validar(): Map<String, String> {
         val e = mutableMapOf<String, String>()
         val odometro = kmTotales()
         if (km.isNotBlank() && odometro == null) {
@@ -176,8 +187,40 @@ fun FormRegistro(p: Pantalla.EditarRegistro, vista: Vista, acciones: Acciones) {
         if (titulo.length > 200) e["titulo"] = "Hasta 200 caracteres."
         if (proveedor.length > 200) e["proveedor"] = "Hasta 200 caracteres."
         if (notas.length > 5000) e["notas"] = "Hasta 5000 caracteres."
+        return e
+    }
+
+    /** En el asistente, pasa al siguiente paso si los campos de este están bien. */
+    fun siguiente() {
+        val propios = when (paso) {
+            0 -> setOf("cantidad", "importe", "proveedor")
+            else -> setOf("km")
+        }
+        errores = validar().filterKeys { it in propios }
+        if (errores.isEmpty()) {
+            paso++
+            avisoFoto = null
+            candidatosKm = emptyList()
+        }
+    }
+
+    fun guardar() {
+        val e = validar()
         errores = e
-        if (e.isNotEmpty()) return
+        if (e.isNotEmpty()) {
+            // En el asistente, vuelve al primer paso que tenga un error.
+            if (asistente) {
+                paso = when {
+                    e.keys.any { it in setOf("cantidad", "importe", "proveedor") } -> 0
+                    "km" in e -> 1
+                    else -> 2
+                }
+            }
+            return
+        }
+        val odometro = kmTotales()
+        val importeC = importe.takeIf { it.isNotBlank() }?.let { Numeros.centimos(it) }
+        val cantidadM = cantidad.takeIf { it.isNotBlank() }?.let { Numeros.milesimas(it) }
         val esRepostaje = tipo == TiposRegistro.REPOSTAJE
         val datosRegistro = DatosRegistro(
             tipo = tipo,
@@ -201,56 +244,68 @@ fun FormRegistro(p: Pantalla.EditarRegistro, vista: Vista, acciones: Acciones) {
         acciones.nav.atras()
     }
 
+    BackHandler(enabled = asistente && paso > 0) { paso-- }
+
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            Barra(nombreTipoRegistro(tipo), atras = acciones.nav::atras) {
+            Barra(
+                if (asistente) "Repostaje" else nombreTipoRegistro(tipo),
+                atras = { if (asistente && paso > 0) paso-- else acciones.nav.atras() },
+            ) {
                 if (antes != null) {
                     IconButton(onClick = { borrar = true }) { Icon(Icons.Default.Delete, contentDescription = "Borrar") }
                 }
             }
         },
+        bottomBar = {
+            Box(
+                Modifier
+                    .background(MaterialTheme.colorScheme.background)
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                Button(
+                    onClick = { if (asistente && paso < 2) siguiente() else guardar() },
+                    enabled = !leyendo,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                ) {
+                    Text(
+                        when {
+                            !asistente -> "Guardar"
+                            paso < 2 -> "Siguiente"
+                            else -> "Guardar repostaje"
+                        },
+                    )
+                }
+            }
+        },
     ) { relleno ->
         Column(
-            Modifier.padding(relleno).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.padding(relleno).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Opciones(TiposRegistro.todos.map { it to nombreTipoRegistro(it) }, tipo) { tipo = it }
-            CampoFecha(fecha, { if (it != null) fecha = it }, "Fecha")
-
-            if (tipo == TiposRegistro.REPOSTAJE) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BotonFoto("Foto del ticket", activo = !leyendo) { pedirFoto("ticket", it) }
-                    BotonFoto("Foto del cuadro", activo = !leyendo) { pedirFoto("cuadro", it) }
-                }
+            val textoFoto: @Composable () -> Unit = {
                 if (leyendo) Text("Leyendo la foto…", style = MaterialTheme.typography.bodySmall)
-                avisoFoto?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
-                Campo(cantidad, { cantidad = it }, "Cantidad", teclado = KeyboardType.Decimal, sufijo = Unidades.cantidad(unidadCantidad), error = errores["cantidad"])
-            } else if (tipo != TiposRegistro.LECTURA) {
+                avisoFoto?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            }
+            val campoKm: @Composable () -> Unit = {
                 Campo(
-                    titulo,
-                    { titulo = it },
-                    if (tipo == TiposRegistro.GASTO) "Concepto" else "Qué se ha hecho",
-                    error = errores["titulo"],
+                    km,
+                    { km = it },
+                    if (esTrip) "Trip" else "Kilómetros del cuadro",
+                    teclado = KeyboardType.Decimal,
+                    sufijo = unidadDist,
+                    error = errores["km"],
                 )
-            }
-            if (tipo != TiposRegistro.LECTURA) {
-                Campo(importe, { importe = it }, "Importe", teclado = KeyboardType.Decimal, sufijo = moneda, error = errores["importe"])
-            }
-
-            Campo(
-                km,
-                { km = it },
-                if (esTrip) "Trip" else "Kilómetros del cuadro",
-                teclado = KeyboardType.Decimal,
-                sufijo = unidadDist,
-                error = errores["km"],
-            )
-            if (candidatosKm.size > 1) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    candidatosKm.forEach { c -> AssistChip(onClick = { km = c.toString() }, label = { Text(Numeros.miles(c)) }) }
+                if (candidatosKm.size > 1) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        candidatosKm.forEach { c -> AssistChip(onClick = { km = c.toString() }, label = { Text(Numeros.miles(c)) }) }
+                    }
                 }
             }
-            if (tipo == TiposRegistro.REPOSTAJE) {
+            val trip: @Composable () -> Unit = {
                 Segmentos(listOf("Km totales", "Trip"), if (esTrip) 1 else 0, { esTrip = it == 1 })
                 if (esTrip) {
                     if (ultimoLleno == null || kmUltimoLleno == null) {
@@ -265,15 +320,92 @@ fun FormRegistro(p: Pantalla.EditarRegistro, vista: Vista, acciones: Acciones) {
                         }
                     }
                 }
-                Text("¿Has llenado el depósito?", modifier = Modifier.padding(top = 8.dp))
-                Segmentos(listOf("Sí", "No"), when (lleno) { true -> 0; false -> 1; null -> null }, { lleno = it == 0 })
-                errores["lleno"]?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                Campo(proveedor, { proveedor = it }, "Gasolinera", error = errores["proveedor"])
-            } else if (tipo != TiposRegistro.LECTURA) {
-                Campo(proveedor, { proveedor = it }, if (tipo == TiposRegistro.GASTO) "Dónde" else "Taller", error = errores["proveedor"])
             }
-            Campo(notas, { notas = it }, "Notas", unaLinea = false, error = errores["notas"])
-            Button(onClick = ::guardar, enabled = !leyendo, modifier = Modifier.padding(top = 8.dp)) { Text("Guardar") }
+
+            if (asistente) {
+                LinearProgressIndicator(
+                    progress = { (paso + 1) / 3f },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    drawStopIndicator = {},
+                )
+                Text("Paso ${paso + 1} de 3", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                when (paso) {
+                    0 -> {
+                        Text("Ticket o surtidor", style = MaterialTheme.typography.headlineMedium)
+                        BotonFoto("Foto del ticket o del surtidor", activo = !leyendo) { pedirFoto("ticket", it) }
+                        textoFoto()
+                        Campo(cantidad, { cantidad = it }, "Cantidad", teclado = KeyboardType.Decimal, sufijo = Unidades.cantidad(unidadCantidad), error = errores["cantidad"])
+                        Campo(importe, { importe = it }, "Importe", teclado = KeyboardType.Decimal, sufijo = moneda, error = errores["importe"])
+                        CampoFecha(fecha, { if (it != null) fecha = it }, "Fecha")
+                        Campo(proveedor, { proveedor = it }, "Gasolinera", error = errores["proveedor"])
+                    }
+                    1 -> {
+                        Text("Cuadro", style = MaterialTheme.typography.headlineMedium)
+                        BotonFoto("Foto del cuadro", activo = !leyendo) { pedirFoto("cuadro", it) }
+                        textoFoto()
+                        trip()
+                        campoKm()
+                    }
+                    else -> {
+                        Text("¿Has llenado el depósito?", style = MaterialTheme.typography.headlineMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            OpcionGrande("Sí, lleno", lleno == true, Modifier.weight(1f)) { lleno = true }
+                            OpcionGrande("No", lleno == false, Modifier.weight(1f)) { lleno = false }
+                        }
+                        errores["lleno"]?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                        Text(
+                            "Solo con el depósito lleno se puede calcular el consumo.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text("Resumen", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 8.dp))
+                        Tarjeta(margen = 0.dp) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                LineaResumen("Cantidad", cantidad.ifBlank { null }?.let { "$it ${Unidades.cantidad(unidadCantidad)}" })
+                                LineaResumen("Importe", importe.ifBlank { null }?.let { "$it $moneda" })
+                                LineaResumen("Fecha", textoFecha(fecha))
+                                LineaResumen("Kilómetros", kmTotales()?.let { "${Numeros.miles(it)} $unidadDist" })
+                                LineaResumen("Gasolinera", proveedor.ifBlank { null })
+                            }
+                        }
+                    }
+                }
+            } else {
+                if (antes != null) Opciones(TiposRegistro.todos.map { it to nombreTipoRegistro(it) }, tipo) { tipo = it }
+                CampoFecha(fecha, { if (it != null) fecha = it }, "Fecha")
+
+                if (tipo == TiposRegistro.REPOSTAJE) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BotonFoto("Foto del ticket", activo = !leyendo) { pedirFoto("ticket", it) }
+                        BotonFoto("Foto del cuadro", activo = !leyendo) { pedirFoto("cuadro", it) }
+                    }
+                    textoFoto()
+                    Campo(cantidad, { cantidad = it }, "Cantidad", teclado = KeyboardType.Decimal, sufijo = Unidades.cantidad(unidadCantidad), error = errores["cantidad"])
+                } else if (tipo != TiposRegistro.LECTURA) {
+                    Campo(
+                        titulo,
+                        { titulo = it },
+                        if (tipo == TiposRegistro.GASTO) "Concepto" else "Qué se ha hecho",
+                        error = errores["titulo"],
+                    )
+                }
+                if (tipo != TiposRegistro.LECTURA) {
+                    Campo(importe, { importe = it }, "Importe", teclado = KeyboardType.Decimal, sufijo = moneda, error = errores["importe"])
+                }
+                campoKm()
+                if (tipo == TiposRegistro.REPOSTAJE) {
+                    trip()
+                    Text("¿Has llenado el depósito?", modifier = Modifier.padding(top = 8.dp))
+                    Segmentos(listOf("Sí", "No"), when (lleno) { true -> 0; false -> 1; null -> null }, { lleno = it == 0 })
+                    errores["lleno"]?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                    Campo(proveedor, { proveedor = it }, "Gasolinera", error = errores["proveedor"])
+                } else if (tipo != TiposRegistro.LECTURA) {
+                    Campo(proveedor, { proveedor = it }, if (tipo == TiposRegistro.GASTO) "Dónde" else "Taller", error = errores["proveedor"])
+                }
+                Campo(notas, { notas = it }, "Notas", unaLinea = false, error = errores["notas"])
+            }
         }
     }
 
@@ -300,5 +432,23 @@ private fun BotonFoto(texto: String, activo: Boolean, alElegir: (deGaleria: Bool
             DropdownMenuItem(text = { Text("Hacer foto") }, onClick = { menu = false; alElegir(false) })
             DropdownMenuItem(text = { Text("Elegir de la galería") }, onClick = { menu = false; alElegir(true) })
         }
+    }
+}
+
+/** Una respuesta grande de sí o no: rellena si está elegida, con borde si no. */
+@Composable
+private fun OpcionGrande(texto: String, elegida: Boolean, modifier: Modifier, alPulsar: () -> Unit) {
+    if (elegida) {
+        Button(onClick = alPulsar, modifier = modifier.height(64.dp)) { Text(texto, style = MaterialTheme.typography.titleMedium) }
+    } else {
+        OutlinedButton(onClick = alPulsar, modifier = modifier.height(64.dp)) { Text(texto, style = MaterialTheme.typography.titleMedium) }
+    }
+}
+
+@Composable
+private fun LineaResumen(nombre: String, valor: String?) {
+    Row {
+        Text(nombre, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        Text(valor ?: "—", style = MaterialTheme.typography.bodyLarge.cifra())
     }
 }

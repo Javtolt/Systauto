@@ -16,13 +16,17 @@ o superior.
   - `Avisos.kt`: estado de los avisos (vencido, pronto, al día) con la misma regla que el servidor.
   - `Numeros.kt`: importes a céntimos y cantidades a milésimas sin coma flotante.
   - `LecturaFoto.kt`: qué números del texto de una foto son litros, importe, precio, fecha o km.
+  - `ColorVehiculo.kt`: qué color de la paleta le toca a cada vehículo (la misma fórmula que en iPhone).
 - `app/`: la app.
   - `SystautoApp.kt`: sesión y sincronización (al abrir la app, tras cada cambio y al volver la red).
   - `GuardaSesion.kt`: servidor y token; el token, cifrado con una clave del almacén de claves de Android.
   - `Ocr.kt`: OCR en el móvil con ML Kit (modelo incluido: no descarga nada ni manda la foto fuera). ML Kit no es
     libre: la licencia tiene un permiso adicional para enlazarlo ([`LICENSE-EXCEPCION-MLKIT.md`](../LICENSE-EXCEPCION-MLKIT.md)).
   - `ui/`: pantallas. `Raiz.kt` (navegación), `PantallaConectar.kt`, `PantallaInicio.kt`, `PantallaVehiculo.kt`,
-    `FormVehiculo.kt`, `FormRegistro.kt` (con el repostaje por fotos), `FormAviso.kt`, `PantallaAjustes.kt`.
+    `FormVehiculo.kt`, `FormRegistro.kt` (repostaje nuevo en tres pasos, con fotos), `FormAviso.kt`,
+    `PantallaAjustes.kt`. `Tema.kt`: diseño «E · Limpia» ([`docs/diseno-apps.md`](../docs/diseno-apps.md)): casi
+    blanco y negro, modo oscuro según el teléfono y color solo en lo medido. La tarjeta del vehículo ya acepta una
+    foto, a la espera de que el servidor la guarde.
 
 ## Sin conexión
 
