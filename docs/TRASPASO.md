@@ -35,10 +35,15 @@ siguiente (último usado: 22).
     un enlace de invitación en vez de buscar por correo).
 13. **Límite de intentos al iniciar sesión** (fuerza bruta) y al crear cuentas. Imprescindible antes de abrir una
     instalación a internet o de la versión alojada.
-17. **Documentos (facturas, tickets, papeles del coche)**: tabla `documentos`, almacén (disco en autoalojado,
-    compatible con S3 en alojado), subida y descarga con URL firmadas que caducan, tipo comprobado por el contenido
-    (JPEG, PNG, HEIC, WebP y PDF), tamaño máximo configurable, EXIF fuera y ligado a un registro o suelto. Permisos
-    del vehículo (`sql_permiso!`). Ver [arquitectura.md](arquitectura.md#documentos).
+17. **Documentos (facturas, tickets, papeles del coche)**: tabla `documentos`, subida, descarga, tipo comprobado
+    por el contenido (JPEG, PNG, HEIC, WebP y PDF) y ligado a un registro o suelto. Permisos del vehículo
+    (`sql_permiso!`). Ver [arquitectura.md](arquitectura.md#documentos). **Ya está la base** (con la foto del
+    vehículo, 18-dic): `servidor/src/archivos.rs` guarda en la carpeta `SYSTAUTO_ALMACEN` con nombre aleatorio dentro
+    de la carpeta del propietario, descarga con URL firmada de 15 minutos, tamaño máximo `SYSTAUTO_MAX_SUBIDA_MB` y
+    fotos vueltas a codificar en JPEG sin EXIF. Falta: la tabla, los PDF (se guardan tal cual, comprobando que lo
+    son), **HEIC** (hoy se rechaza: hace falta libheif, que es C, o que las apps manden JPEG), el almacén S3 para el
+    alojado, una clave de firma fija si hay varias copias del servidor (hoy se genera al arrancar), y una tarea que
+    borre archivos huérfanos (si falla un borrado del disco, el archivo queda; nadie lo puede descargar sin firma).
 18. **Conceptos de un registro** (`registro_lineas`: aceite, filtro, mano de obra… con su importe) e **historial de
     cambios** («gana el último cambio y se guarda el anterior», de [arquitectura.md](arquitectura.md)). Hoy un
     registro tiene un solo importe y un cambio pisa al anterior sin guardarlo.
@@ -46,7 +51,8 @@ siguiente (último usado: 22).
     cortos que se renuevan en las apps; llaves de acceso (passkeys) y OIDC opcional. Hoy hay un solo tipo de
     sesión: token `Bearer` de 30 días.
 16. **Borrar la cuenta y exportar todo desde la API** (RGPD). La base ya borra en cascada sesiones, vehículos y
-    accesos al borrar un usuario.
+    accesos al borrar un usuario. Al borrar la cuenta hay que borrar también su carpeta del almacén
+    (`SYSTAUTO_ALMACEN/<id del usuario>/`, con las fotos de sus vehículos); la cascada de la base no la toca.
 19. **Acceso desde el móvil a un servidor de casa** (Tailscale o similar): la app de Home Assistant necesita un
     puerto propio para la API, visible solo desde la red privada (el ingress sirve para la web, no para las apps, que
     no tienen la sesión de Home Assistant), y HTTPS (certificados de Tailscale), porque iPhone y Android bloquean HTTP.
@@ -82,6 +88,9 @@ de Home Assistant), de pago alojada. Sin facturación: solo guarda facturas y ti
   importe en céntimos con moneda, distancia y cantidad con su unidad) y `avisos` (por fecha, por distancia o lo
   que llegue antes, con repetición; cubre ITV, seguro e impuesto). El estado de cada aviso (vencido, pronto, al
   día) se calcula con la lectura más alta del vehículo. Mismos permisos que el vehículo, con sus pruebas.
+- Foto de cada vehículo (18-dic): opcional, para la tarjeta de la lista (diseño E). `PUT` y `DELETE
+  /api/vehiculos/{id}/foto`; cada vehículo trae `foto_url` (firmada, caduca) y `foto_cambiada_en`. Es la base del
+  almacén de documentos.
 - Lo siguiente: los documentos (punto 17).
 
 ## Dónde se trabaja

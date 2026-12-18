@@ -26,9 +26,11 @@ mueve o renombra algo importante.
   - `src/registros.rs`: registros de un vehículo (gastos, mantenimiento, repostajes, lecturas de km).
   - `src/avisos.rs`: avisos por fecha o distancia, su estado (`calcular_estado`) y «hecho».
   - `src/consumo.rs`: consumo de lleno a lleno a partir de los repostajes (`calcular`).
+  - `src/archivos.rs`: almacén de archivos (carpeta `SYSTAUTO_ALMACEN`), URL firmadas de descarga, y comprobar,
+    girar, reducir y quitar el EXIF de las fotos (`preparar_foto`). La foto del vehículo está en `src/vehiculos.rs`.
   - `migrations/`: migraciones SQL, en orden; nunca se edita una ya publicada.
   - `tests/`: pruebas contra Postgres (`#[sqlx::test]` crea una base por prueba). `tests/vehiculos.rs`,
-    `tests/registros.rs` y `tests/avisos.rs` tienen las de «el usuario B no ve lo de A»; `tests/comun/` las ayudas para pedir a la API.
+    `tests/registros.rs`, `tests/avisos.rs` y `tests/fotos.rs` tienen las de «el usuario B no ve lo de A»; `tests/comun/` las ayudas para pedir a la API.
   - `Dockerfile`: imagen en dos fases, distroless y sin root.
 - `compose.yaml` + `.env.example`: autoalojado con Docker (servidor + Postgres).
 - `docs/CLA.md`: acuerdo de licencia de colaborador. `docs/consejo-alcance-v1.md`: consejo sobre el alcance de la
