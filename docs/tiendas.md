@@ -101,9 +101,9 @@ privacidad está en [`privacidad.md`](privacidad.md); su dirección pública, un
 Bloquea la publicación:
 
 1. **Borrar la cuenta desde la app** y desde una página web. La app de Android deja crear cuenta, y Google Play y
-   Apple exigen que también se pueda borrar (ya era una decisión del 11-dic: «borrar todo desde la app»). El
-   servidor ya lo permite (PR 5); faltan la opción en las dos apps y una página pública con los pasos, cuya URL va en
-   «Seguridad de los datos» de Play.
+   Apple exigen que también se pueda borrar (ya era una decisión del 11-dic: «borrar todo desde la app»). Queda
+   resuelto al fusionar la PR 5 (servidor), las 9 y 10 (Ajustes → Borrar cuenta) y la 13 (página pública
+   [`borrar-cuenta.md`](borrar-cuenta.md), cuya URL ya está en «Seguridad de los datos» de Play).
 2. **Servidor de demostración** público con HTTPS y una cuenta de prueba con datos de ejemplo (sin matrículas
    reales), para las revisiones de Google y Apple. La contraseña va en el formulario de la tienda, nunca al repo.
 3. **Prueba cerrada en Google Play**: la cuenta de desarrollador es personal, así que una app nueva necesita 12

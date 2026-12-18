@@ -65,8 +65,8 @@ le des. Puedes quitarle el acceso cuando quieras.
 ## Tus derechos
 
 Tienes derecho a acceder a tus datos, corregirlos, borrarlos, llevártelos y oponerte a su uso. Puedes cambiar o
-borrar tus vehículos y registros desde la app. Para borrar tu cuenta entera, pídeselo a quien gestione tu servidor
-(si es el tuyo, lo haces tú). Si no te atienden, puedes reclamar ante la Agencia Española de Protección de Datos
+borrar tus vehículos y registros desde la app, y borrar tu cuenta entera en **Ajustes → Borrar cuenta** (te pide la
+contraseña). Los pasos, también sin la app, están en [Borrar tu cuenta](borrar-cuenta.md). Si no te atienden, puedes reclamar ante la Agencia Española de Protección de Datos
 ([aepd.es](https://www.aepd.es)).
 
 ## Cuánto tiempo se guardan
