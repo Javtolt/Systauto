@@ -14,37 +14,84 @@ public enum Numeros {
     }
 
     /// Kilómetros enteros: «123.456», «123 456» o «123456» → 123456.
+    /// Sin decimales: un separador solo vale si agrupa miles de tres en tres («12.3.4» no es un número).
     public static func kilometros(_ texto: String) -> Int? {
-        let limpio = texto.filter { !$0.isWhitespace && $0 != "." && $0 != "," && $0 != "\u{202F}" }
-        guard !limpio.isEmpty, limpio.allSatisfy(\.isASCIIDigit), limpio.count <= 8 else { return nil }
+        let t = texto.trimmingCharacters(in: .whitespacesAndNewlines)
+        let separadores: Set<Character> = [".", ",", " ", "\u{202F}"]
+        guard !t.isEmpty, t.allSatisfy({ $0.isASCIIDigit || separadores.contains($0) }) else { return nil }
+        let grupos = t.split(omittingEmptySubsequences: false, whereSeparator: { separadores.contains($0) })
+        if grupos.count > 1 {
+            guard Set(t.filter { separadores.contains($0) }).count == 1, let primero = grupos.first,
+                  (1...3).contains(primero.count), primero.first != "0",
+                  grupos.dropFirst().allSatisfy({ $0.count == 3 })
+            else { return nil }
+        }
+        let limpio = grupos.joined()
+        guard !limpio.isEmpty, limpio.count <= 8 else { return nil }
         return Int(limpio)
     }
 
-    /// Pasa un número escrito a entero con `decimales` cifras fijas. Admite coma o punto decimal y puntos o espacios
-    /// de miles («1.234,56»). Un solo separador seguido de tres cifras («1.234») se toma como miles si `decimales`
-    /// es 2, y como decimal si es 3 (litros).
+    /// Pasa un número escrito a entero con `decimales` cifras fijas. Estricto: ante la duda, `nil` (el campo se pone
+    /// en rojo) antes que otro número válido.
+    ///
+    /// - Coma o punto decimal, con como mucho `decimales` cifras detrás.
+    /// - Con los dos signos, el último es el decimal y el otro separa miles («1.234,56», «1,234.56»).
+    /// - Un mismo signo repetido solo separa miles («1.234.567»).
+    /// - Los miles siempre en grupos de tres, con un primer grupo de 1 a 3 cifras que no empieza por 0.
+    /// - Un único signo seguido de tres cifras («1.234») es ambiguo en un importe: `nil`. En litros (tres decimales)
+    ///   es decimal.
     static func entero(_ texto: String, decimales: Int) -> Int? {
         var t = texto.trimmingCharacters(in: .whitespacesAndNewlines)
         for quitar in ["€", "EUR", "eur", "$", "£", "L", "l"] where t.hasSuffix(quitar) {
             t = String(t.dropLast(quitar.count)).trimmingCharacters(in: .whitespaces)
         }
         t = t.filter { !$0.isWhitespace && $0 != "\u{202F}" }
-        guard !t.isEmpty, t.allSatisfy({ $0.isASCIIDigit || $0 == "," || $0 == "." }) else { return nil }
+        guard !t.isEmpty, t.allSatisfy({ $0.isASCIIDigit || $0 == "," || $0 == "." }),
+              t.first?.isASCIIDigit == true || t.first == "," || t.first == "."
+        else { return nil }
 
-        let separadores = t.filter { $0 == "," || $0 == "." }
-        var parteEntera = t
+        let comas = t.filter { $0 == "," }.count
+        let puntos = t.filter { $0 == "." }.count
+        var parteEntera: String
         var parteDecimal = ""
-        if let ultimo = t.lastIndex(where: { $0 == "," || $0 == "." }) {
-            let despues = t[t.index(after: ultimo)...]
-            let esMiles = separadores.count == 1 && despues.count == 3 && decimales < 3
-                || separadores.count > 1 && Set(separadores).count == 1
-            if !esMiles {
-                parteEntera = String(t[..<ultimo])
-                parteDecimal = String(despues)
+        var miles: Character?
+
+        switch (comas, puntos) {
+        case (0, 0):
+            parteEntera = t
+        case (_, _) where comas > 0 && puntos > 0:
+            // El último signo es el decimal y debe aparecer una sola vez.
+            let decimal = t.last(where: { $0 == "," || $0 == "." })!
+            guard t.filter({ $0 == decimal }).count == 1, let i = t.lastIndex(of: decimal) else { return nil }
+            miles = decimal == "," ? "." : ","
+            parteEntera = String(t[..<i])
+            parteDecimal = String(t[t.index(after: i)...])
+            guard parteEntera.last != miles else { return nil }
+        default:
+            let signo: Character = comas > 0 ? "," : "."
+            if comas + puntos > 1 {
+                miles = signo
+                parteEntera = t
+            } else {
+                let i = t.firstIndex(of: signo)!
+                let antes = String(t[..<i]), despues = String(t[t.index(after: i)...])
+                if despues.count == 3 && decimales < 3 { return nil }  // «1.234»: ¿mil o uno con algo? No se adivina.
+                parteEntera = antes
+                parteDecimal = despues
             }
         }
-        parteEntera.removeAll { $0 == "," || $0 == "." }
-        guard parteDecimal.count <= decimales, parteEntera.count <= 12 else { return nil }
+
+        if let miles {
+            let grupos = parteEntera.split(separator: miles, omittingEmptySubsequences: false)
+            guard grupos.count > 1, let primero = grupos.first, (1...3).contains(primero.count),
+                  primero.first != "0", grupos.dropFirst().allSatisfy({ $0.count == 3 })
+            else { return nil }
+            parteEntera = grupos.joined()
+        }
+        guard parteEntera.allSatisfy(\.isASCIIDigit), parteDecimal.allSatisfy(\.isASCIIDigit),
+              parteDecimal.count <= decimales, parteEntera.count <= 12,
+              !(parteEntera.isEmpty && parteDecimal.isEmpty)
+        else { return nil }
         if parteEntera.isEmpty { parteEntera = "0" }
         let relleno = parteDecimal + String(repeating: "0", count: decimales - parteDecimal.count)
         guard let e = Int(parteEntera), let d = Int(relleno.isEmpty ? "0" : relleno) else { return nil }

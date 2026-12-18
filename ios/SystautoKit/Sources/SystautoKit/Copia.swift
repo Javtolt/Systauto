@@ -28,6 +28,16 @@ public enum Cambio: Codable, Equatable, Sendable {
         }
     }
 
+    /// El mismo cambio sin datos que el servidor rechazaría por ir sueltos: moneda sin importe o unidad sin cantidad
+    /// (un 422 ahí perdería el cambio entero).
+    public var normalizado: Cambio {
+        switch self {
+        case .crearRegistro(let v, let d): .crearRegistro(vehiculo: v, d.normalizado)
+        case .cambiarRegistro(let id, let d): .cambiarRegistro(id, d.normalizado)
+        default: self
+        }
+    }
+
     /// Texto para el usuario cuando el servidor lo rechaza.
     public var descripcion: String {
         switch self {
@@ -124,15 +134,27 @@ public struct Copia: Codable, Equatable, Sendable {
         return Distancia.convertir(o, de: r.unidadDistancia, a: unidad)
     }
 
-    /// Último repostaje con el depósito lleno y km apuntados (base para el trip).
+    /// Último repostaje con el depósito lleno y km apuntados (base para el trip): el de lectura más alta, pasada a
+    /// una misma unidad, porque el cuentakilómetros solo sube. Si dos llenos se quedan igualados, no hay base clara y
+    /// la app pide los km totales.
     public func ultimoLleno(de vehiculo: UUID) -> Registro? {
-        registros(de: vehiculo).first { $0.tipo == .repostaje && $0.depositoLleno == true && $0.odometro != nil }
+        let llenos = registros.filter {
+            $0.vehiculoId == vehiculo && $0.tipo == .repostaje && $0.depositoLleno == true && $0.odometro != nil
+        }
+        guard let mejor = llenos.max(by: { Self.kmNormalizados($0) < Self.kmNormalizados($1) }) else { return nil }
+        let empatados = llenos.filter { Self.kmNormalizados($0) == Self.kmNormalizados(mejor) }
+        return empatados.count == 1 ? mejor : nil
+    }
+
+    static func kmNormalizados(_ r: Registro) -> Int {
+        r.odometro.map { Distancia.convertir($0, de: r.unidadDistancia, a: .km) } ?? -1
     }
 
     // MARK: Cambios locales
 
     /// Aplica el cambio a la copia (para verlo al momento, sin esperar al servidor) y lo deja pendiente de subir.
     public mutating func hacer(_ cambio: Cambio, hoy: FechaDia) {
+        let cambio = cambio.normalizado
         // Primero a la cola: al borrar un vehículo hay que saber qué colgaba de él antes de quitarlo.
         encolar(cambio)
         aplicar(cambio)
@@ -239,41 +261,21 @@ public struct Copia: Codable, Equatable, Sendable {
     }
 
     /// Añade el cambio a la cola juntándolo con lo que ya había del mismo elemento, para no subir pasos inútiles:
-    /// crear y luego cambiar es crear con los datos nuevos; crear y luego borrar es no hacer nada.
+    /// crear y luego cambiar es crear con los datos nuevos; dos cambios seguidos, el último; crear y luego borrar es no
+    /// hacer nada.
+    ///
+    /// Un cambio solo se junta con **el último paso pendiente de ese mismo elemento**: así nunca salta por encima de
+    /// un «hecho» del aviso (que depende de la repetición que había antes) ni cambia el orden en que llega al servidor.
+    /// Y nunca se junta con un alta que quizá ya está en el servidor (`quizaEnServidor`).
     mutating func encolar(_ cambio: Cambio) {
         let id = cambio.objetivo
         let intocable = quizaEnServidor.contains(id)
-        func esCrear(_ c: Cambio) -> Bool {
-            guard !intocable else { return false }
-            switch c {
-            case .crearVehiculo, .crearRegistro, .crearAviso: return c.objetivo == id
-            default: return false
-            }
-        }
-        func esCambiar(_ c: Cambio) -> Bool {
-            switch c {
-            case .cambiarVehiculo(let x, _), .cambiarRegistro(let x, _), .cambiarAviso(let x, _): x == id
-            default: false
-            }
-        }
+        let ultimo = pendientes.lastIndex { $0.objetivo == id }
 
         switch cambio {
-        case .cambiarVehiculo(_, var d):
-            if let i = pendientes.firstIndex(where: esCrear), case .crearVehiculo(let previo) = pendientes[i] {
-                d.id = previo.id
-                pendientes[i] = .crearVehiculo(d)
-                return
-            }
-        case .cambiarRegistro(_, var d):
-            if let i = pendientes.firstIndex(where: esCrear), case .crearRegistro(let v, let previo) = pendientes[i] {
-                d.id = previo.id
-                pendientes[i] = .crearRegistro(vehiculo: v, d)
-                return
-            }
-        case .cambiarAviso(_, var d):
-            if let i = pendientes.firstIndex(where: esCrear), case .crearAviso(let v, let previo) = pendientes[i] {
-                d.id = previo.id
-                pendientes[i] = .crearAviso(vehiculo: v, d)
+        case .cambiarVehiculo, .cambiarRegistro, .cambiarAviso:
+            if let i = ultimo, let juntado = Self.juntar(pendientes[i], cambio, altaIntocable: intocable) {
+                pendientes[i] = juntado
                 return
             }
         case .borrarVehiculo, .borrarRegistro, .borrarAviso:
@@ -281,7 +283,7 @@ public struct Copia: Codable, Equatable, Sendable {
             let hijos: Set<UUID> = if case .borrarVehiculo = cambio {
                 Set(registros(deTodos: id) + avisosIds(de: id))
             } else { [] }
-            let estabaSinSubir = pendientes.contains(where: esCrear)
+            let estabaSinSubir = !intocable && pendientes.contains { $0.esAlta && $0.objetivo == id }
             pendientes.removeAll { c in
                 if intocable, c.objetivo == id, c.esAlta { return false }
                 return c.objetivo == id || hijos.contains(c.objetivo) || c.vehiculoPadre == id
@@ -290,10 +292,26 @@ public struct Copia: Codable, Equatable, Sendable {
         default:
             break
         }
-        if esCambiar(cambio), let i = pendientes.firstIndex(where: esCambiar) {
-            pendientes.remove(at: i)
-        }
         pendientes.append(cambio)
+    }
+
+    /// `previo` con `nuevo` ya aplicado, si se pueden juntar en un solo paso.
+    static func juntar(_ previo: Cambio, _ nuevo: Cambio, altaIntocable: Bool) -> Cambio? {
+        switch (previo, nuevo) {
+        case (.crearVehiculo(let p), .cambiarVehiculo(_, var d)) where !altaIntocable:
+            d.id = p.id
+            return .crearVehiculo(d)
+        case (.crearRegistro(let v, let p), .cambiarRegistro(_, var d)) where !altaIntocable:
+            d.id = p.id
+            return .crearRegistro(vehiculo: v, d)
+        case (.crearAviso(let v, let p), .cambiarAviso(_, var d)) where !altaIntocable:
+            d.id = p.id
+            return .crearAviso(vehiculo: v, d)
+        case (.cambiarVehiculo, .cambiarVehiculo), (.cambiarRegistro, .cambiarRegistro), (.cambiarAviso, .cambiarAviso):
+            return nuevo
+        default:
+            return nil
+        }
     }
 
     private func registros(deTodos vehiculo: UUID) -> [UUID] {
@@ -324,7 +342,7 @@ public struct Copia: Codable, Equatable, Sendable {
 
     static func masNuevoPrimero(_ a: Registro, _ b: Registro) -> Bool {
         if a.fecha != b.fecha { return a.fecha > b.fecha }
-        return (a.odometro ?? -1) > (b.odometro ?? -1)
+        return kmNormalizados(a) > kmNormalizados(b)
     }
 
     /// Primero lo vencido, luego lo próximo; dentro de cada grupo, por fecha y por título (como el servidor).

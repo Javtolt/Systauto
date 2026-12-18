@@ -16,12 +16,17 @@ struct FormRegistro: View {
     @State private var km = ""
     @State private var importe = ""
     @State private var cantidad = ""
-    @State private var lleno = true
+    /// Tres estados: un repostaje antiguo sin el dato se queda sin el dato al editarlo (no pasa a «no lleno»).
+    @State private var lleno: Bool? = true
     @State private var notas = ""
     @State private var cargado = false
 
     private var soloLectura: Bool { !vehiculo.permiso.puedeEditar }
-    private var unidadCantidad: UnidadCantidad { vehiculo.combustible == .electrico ? .kwh : .l }
+    /// Unidades en que se guardará: las del registro si ya existe (aunque el vehículo haya cambiado después).
+    private var unidadCantidad: UnidadCantidad {
+        registro?.unidadCantidad ?? (vehiculo.combustible == .electrico ? .kwh : .l)
+    }
+    private var unidadDistancia: UnidadDistancia { registro?.unidadDistancia ?? vehiculo.unidadDistancia }
 
     var body: some View {
         Form {
@@ -38,15 +43,19 @@ struct FormRegistro: View {
                 }
             }
             Section {
-                CampoNumero(titulo: vehiculo.unidadDistancia == .km ? "Kilómetros" : "Millas", texto: $km,
+                CampoNumero(titulo: Formato.campoDistancia(unidadDistancia), texto: $km,
                             teclado: .numberPad, valido: kmValido)
                 if tipo != .lectura {
                     CampoNumero(titulo: "Importe", texto: $importe, teclado: .decimalPad, valido: importeValido)
                 }
                 if tipo == .repostaje {
-                    CampoNumero(titulo: unidadCantidad == .kwh ? "kWh" : "Litros", texto: $cantidad,
+                    CampoNumero(titulo: Formato.campoCantidad(unidadCantidad), texto: $cantidad,
                                 teclado: .decimalPad, valido: cantidadValida)
-                    Toggle("Depósito lleno", isOn: $lleno)
+                    Picker("Depósito lleno", selection: $lleno) {
+                        Text("Sí").tag(Bool?.some(true))
+                        Text("No").tag(Bool?.some(false))
+                        Text("Sin indicar").tag(Bool?.none)
+                    }
                 }
             } footer: {
                 if tipo == .repostaje {
@@ -92,7 +101,7 @@ struct FormRegistro: View {
         km = r.odometro.map(String.init) ?? ""
         importe = r.importeCentimos.map { Numeros.textoEditable(centimos: $0) } ?? ""
         cantidad = r.cantidadMilesimas.map { Numeros.textoEditable(milesimas: $0) } ?? ""
-        lleno = r.depositoLleno ?? false
+        lleno = r.depositoLleno
         notas = r.notas ?? ""
     }
 
@@ -104,19 +113,20 @@ struct FormRegistro: View {
             titulo: tipo == .lectura ? nil : Formato.limpio(titulo),
             proveedor: tipo == .lectura ? nil : Formato.limpio(proveedor),
             notas: Formato.limpio(notas), odometro: Formato.limpio(km).flatMap(Numeros.kilometros),
-            unidadDistancia: registro?.unidadDistancia ?? vehiculo.unidadDistancia,
+            unidadDistancia: unidadDistancia,
             importeCentimos: tipo == .lectura ? nil : Formato.limpio(importe).flatMap(Numeros.centimos),
             moneda: registro?.moneda,
             cantidadMilesimas: milesimas,
-            unidadCantidad: milesimas == nil ? nil : (registro?.unidadCantidad ?? unidadCantidad),
+            unidadCantidad: milesimas == nil ? nil : unidadCantidad,
             depositoLleno: esRepostaje ? lleno : nil)
+        let guardado: Bool
         if let r = registro {
-            libreta.hacer(.cambiarRegistro(r.id, datos))
+            guardado = libreta.hacer(.cambiarRegistro(r.id, datos))
         } else {
             datos.id = UUID()
-            libreta.hacer(.crearRegistro(vehiculo: vehiculo.id, datos))
+            guardado = libreta.hacer(.crearRegistro(vehiculo: vehiculo.id, datos))
         }
-        cerrar()
+        if guardado { cerrar() }
     }
 }
 

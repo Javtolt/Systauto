@@ -16,6 +16,8 @@ final class ServidorFalso: Transporte, @unchecked Sendable {
     /// Si se pone, la petición número N se procesa pero la respuesta «se pierde».
     var perderRespuestaEn: Int?
     var rechazar: Set<String> = []
+    /// La cuenta de la sesión (la que devuelve `/api/yo`).
+    var cuentaId = UUID()
 
     func enviar(_ p: URLRequest) async throws -> (Data, HTTPURLResponse) {
         try procesar(p)
@@ -50,7 +52,7 @@ final class ServidorFalso: Transporte, @unchecked Sendable {
 
         switch (metodo, forma) {
         case ("GET", "api/yo"):
-            return responde(200, ["id": UUID().uuidString, "email": "prueba@example.org", "es_admin": true,
+            return responde(200, ["id": cuentaId.uuidString, "email": "prueba@example.org", "es_admin": true,
                                   "idioma": "es", "moneda": "EUR", "unidad_distancia": "km",
                                   "creado_en": "2026-12-18T10:00:00.123456Z"])
         case ("GET", "api/vehiculos"):
@@ -369,6 +371,15 @@ final class FallosDeAndroidTests: XCTestCase {
                      "y se ha borrado del iPhone")
     }
 
+    func testUnaCopiaQueNoSeLeeNoSeBorra() throws {
+        let carpeta = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: carpeta, withIntermediateDirectories: true)
+        let almacen = AlmacenCopia(url: carpeta.appendingPathComponent("copia.json"))
+        try Data(#"{"pendientes": "de otra versión"}"#.utf8).write(to: almacen.url)
+        XCTAssertNil(almacen.leer(dueno: "x"))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: carpeta.appendingPathComponent("copia.danada.json").path))
+    }
+
     func testLoAceptadoSigueVisibleSiSeCortaLaDescarga() async {
         let servidor = ServidorFalso()
         let cliente = ClienteAPI(servidor: URL(string: "https://casa.example.org")!, token: "secreto",
@@ -393,5 +404,128 @@ final class FallosDeAndroidTests: XCTestCase {
                                     unidadDistancia: .mi, depositoLleno: true)]
         XCTAssertEqual(copia.kmUltimoLleno(de: v, en: .km), 1609)
         XCTAssertEqual(copia.kmUltimoLleno(de: v, en: .mi), 1000)
+    }
+}
+
+/// Hallazgos de las dos revisiones a mano de la PR 9, cada uno con su prueba.
+final class RevisionManualTests: XCTestCase {
+    let hoy = FechaDia(anio: 2026, mes: 12, dia: 18)!
+
+    func copiaConAviso() -> (Copia, UUID) {
+        var copia = Copia()
+        let v = UUID(), a = UUID()
+        copia.vehiculos = [Vehiculo(id: v, nombre: "Golf", unidadDistancia: .km, permiso: .propietario)]
+        copia.avisos = [Aviso(id: a, vehiculoId: v, tipo: .mantenimiento, titulo: "Aceite", proximaFecha: hoy,
+                              cadaMeses: 6, unidadDistancia: .km, antelacionDias: 30, antelacionDistancia: 1000)]
+        return (copia, a)
+    }
+
+    func datosAviso(cada meses: Int) -> DatosAviso {
+        DatosAviso(tipo: .mantenimiento, titulo: "Aceite", proximaFecha: hoy, cadaMeses: meses)
+    }
+
+    func testCambiarHechoYCambiarNoSeJuntanPorEncimaDelHecho() {
+        var (copia, a) = copiaConAviso()
+        copia.hacer(.cambiarAviso(a, datosAviso(cada: 12)), hoy: hoy)
+        copia.hacer(.avisoHecho(a, Hecho(fecha: hoy)), hoy: hoy)
+        copia.hacer(.cambiarAviso(a, datosAviso(cada: 24)), hoy: hoy)
+        XCTAssertEqual(copia.pendientes, [.cambiarAviso(a, datosAviso(cada: 12)), .avisoHecho(a, Hecho(fecha: hoy)),
+                                          .cambiarAviso(a, datosAviso(cada: 24))],
+                       "el «hecho» se calcula con la repetición de 12 meses, no con la de 24")
+    }
+
+    func testCrearHechoYCambiarMantienenElOrden() {
+        var copia = Copia()
+        let v = UUID(), a = UUID()
+        copia.vehiculos = [Vehiculo(id: v, nombre: "Golf", unidadDistancia: .km, permiso: .propietario)]
+        var alta = datosAviso(cada: 12)
+        alta.id = a
+        copia.hacer(.crearAviso(vehiculo: v, alta), hoy: hoy)
+        copia.hacer(.avisoHecho(a, Hecho(fecha: hoy)), hoy: hoy)
+        copia.hacer(.cambiarAviso(a, datosAviso(cada: 24)), hoy: hoy)
+        XCTAssertEqual(copia.pendientes, [.crearAviso(vehiculo: v, alta), .avisoHecho(a, Hecho(fecha: hoy)),
+                                          .cambiarAviso(a, datosAviso(cada: 24))])
+        // Dos cambios seguidos sí se siguen juntando.
+        copia.hacer(.cambiarAviso(a, datosAviso(cada: 36)), hoy: hoy)
+        XCTAssertEqual(copia.pendientes.last, .cambiarAviso(a, datosAviso(cada: 36)))
+        XCTAssertEqual(copia.pendientes.count, 3)
+    }
+
+    func testNoSeMandaMonedaSinImporteNiUnidadSinCantidad() {
+        var copia = Copia()
+        let v = UUID(), r = UUID()
+        copia.vehiculos = [Vehiculo(id: v, nombre: "Golf", unidadDistancia: .km, permiso: .propietario)]
+        copia.registros = [Registro(id: r, vehiculoId: v, tipo: .repostaje, fecha: hoy, unidadDistancia: .km)]
+        // Se quitó el importe y los litros de un repostaje que tenía moneda y unidad.
+        copia.hacer(.cambiarRegistro(r, DatosRegistro(tipo: .repostaje, fecha: hoy, moneda: "EUR",
+                                                      unidadCantidad: .l)), hoy: hoy)
+        guard case .cambiarRegistro(_, let d)? = copia.pendientes.first else { return XCTFail() }
+        XCTAssertNil(d.moneda, "el servidor rechaza moneda sin importe y se perdería el cambio")
+        XCTAssertNil(d.unidadCantidad)
+        // Con importe y cantidad, se mandan.
+        copia.hacer(.cambiarRegistro(r, DatosRegistro(tipo: .repostaje, fecha: hoy, importeCentimos: 100,
+                                                      moneda: "EUR", cantidadMilesimas: 1000,
+                                                      unidadCantidad: .l)), hoy: hoy)
+        guard case .cambiarRegistro(_, let e)? = copia.pendientes.first else { return XCTFail() }
+        XCTAssertEqual(e.moneda, "EUR")
+        XCTAssertEqual(e.unidadCantidad, .l)
+    }
+
+    func testElUltimoLlenoSeEligePorKmEnLaMismaUnidad() {
+        var copia = Copia()
+        let v = UUID(), enMillas = UUID(), enKm = UUID()
+        copia.vehiculos = [Vehiculo(id: v, nombre: "Golf", unidadDistancia: .km, permiso: .propietario)]
+        // Mismo día: 1000 mi son 1609 km, más que 1500 km.
+        copia.registros = [
+            Registro(id: enKm, vehiculoId: v, tipo: .repostaje, fecha: hoy, odometro: 1500, unidadDistancia: .km,
+                     depositoLleno: true),
+            Registro(id: enMillas, vehiculoId: v, tipo: .repostaje, fecha: hoy, odometro: 1000, unidadDistancia: .mi,
+                     depositoLleno: true),
+        ]
+        XCTAssertEqual(copia.ultimoLleno(de: v)?.id, enMillas)
+        XCTAssertEqual(copia.registros(de: v).first?.id, enMillas)
+        // Empate: no hay base clara para el trip y la app pide los km totales.
+        copia.registros[0].odometro = 1609
+        XCTAssertNil(copia.ultimoLleno(de: v))
+    }
+
+    func testUnaSesionDeOtraCuentaNoSubeNada() async {
+        let servidor = ServidorFalso()
+        let cliente = ClienteAPI(servidor: URL(string: "https://casa.example.org")!, token: "secreto",
+                                 transporte: servidor)
+        var copia = Copia()
+        copia.hacer(.crearVehiculo(DatosVehiculo(id: UUID(), nombre: "Golf")), hoy: hoy)
+        // La copia era de una cuenta que se borró; la sesión es de otra nueva con el mismo correo.
+        let r = await Sincronizacion.sincronizar(pendientes: copia.pendientes, cliente: cliente, hoy: hoy,
+                                                 cuenta: UUID())
+        XCTAssertEqual(r.error, .otraCuenta)
+        XCTAssertTrue(r.procesados.isEmpty)
+        XCTAssertEqual(servidor.peticiones, ["GET /api/yo"])
+        XCTAssertTrue(servidor.vehiculos.isEmpty)
+
+        let bien = await Sincronizacion.sincronizar(pendientes: copia.pendientes, cliente: cliente, hoy: hoy,
+                                                    cuenta: servidor.cuentaId)
+        XCTAssertNil(bien.error)
+        XCTAssertEqual(servidor.vehiculos.count, 1)
+    }
+
+    func testNoSeSigueNingunaRedireccion() {
+        let sesion = URLSession(configuration: .ephemeral)
+        let tarea = sesion.dataTask(with: URL(string: "https://casa.example.org/api/yo")!)
+        let respuesta = HTTPURLResponse(url: URL(string: "https://casa.example.org/api/yo")!, statusCode: 302,
+                                        httpVersion: nil, headerFields: ["Location": "http://otro.example.org/"])!
+        let seguida = Caja()
+        SinRedirecciones().urlSession(sesion, task: tarea, willPerformHTTPRedirection: respuesta,
+                                      newRequest: URLRequest(url: URL(string: "http://otro.example.org/")!)) {
+            seguida.peticion = $0
+            seguida.llamada = true
+        }
+        XCTAssertTrue(seguida.llamada)
+        XCTAssertNil(seguida.peticion, "ni a otro sitio ni por HTTP")
+    }
+
+    final class Caja: @unchecked Sendable {
+        var llamada = false
+        var peticion: URLRequest?
     }
 }

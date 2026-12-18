@@ -27,6 +27,24 @@ enum Formato {
         return unidad == .kwh ? "\(valor) kWh/100 km" : "\(valor) l/100 km"
     }
 
+    /// Etiqueta de un campo de distancia en la unidad en que se guardará.
+    static func campoDistancia(_ u: UnidadDistancia, total: Bool = false) -> String {
+        switch u {
+        case .km: total ? "Kilómetros totales" : "Kilómetros"
+        case .mi: total ? "Millas totales" : "Millas"
+        }
+    }
+
+    /// Etiqueta de un campo de cantidad en la unidad en que se guardará.
+    static func campoCantidad(_ u: UnidadCantidad) -> String {
+        switch u {
+        case .l: "Litros"
+        case .galUs: "Galones (EE. UU.)"
+        case .galUk: "Galones (R. U.)"
+        case .kwh: "kWh"
+        }
+    }
+
     static func nombre(_ u: UnidadCantidad) -> String {
         switch u {
         case .l: "l"

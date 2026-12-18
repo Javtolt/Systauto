@@ -7,7 +7,7 @@ enum Llavero {
     private static var consulta: [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "app.systauto.sesion",
+            kSecAttrService as String: "io.github.javtolt.systauto.sesion",
             kSecAttrAccount as String: "token",
         ]
     }

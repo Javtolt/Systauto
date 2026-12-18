@@ -234,6 +234,14 @@ public struct DatosRegistro: Codable, Equatable, Sendable {
         self.depositoLleno = depositoLleno
     }
 
+    /// Sin moneda si no hay importe ni unidad si no hay cantidad: el servidor exige que vayan juntos.
+    public var normalizado: DatosRegistro {
+        var d = self
+        if d.importeCentimos == nil { d.moneda = nil }
+        if d.cantidadMilesimas == nil { d.unidadCantidad = nil }
+        return d
+    }
+
     public init(_ r: Registro) {
         self.init(tipo: r.tipo, fecha: r.fecha, titulo: r.titulo, proveedor: r.proveedor, notas: r.notas,
                   odometro: r.odometro, unidadDistancia: r.unidadDistancia, importeCentimos: r.importeCentimos,

@@ -93,7 +93,7 @@ struct MarcarHecho: View {
         NavigationStack {
             Form {
                 DatePicker("Fecha", selection: $fecha, displayedComponents: .date)
-                CampoNumero(titulo: aviso.unidadDistancia == .km ? "Kilómetros" : "Millas", texto: $km,
+                CampoNumero(titulo: Formato.campoDistancia(aviso.unidadDistancia), texto: $km,
                             teclado: .numberPad, valido: kmValido)
             }
             .navigationTitle(aviso.titulo)
@@ -102,9 +102,10 @@ struct MarcarHecho: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { cerrar() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Hecho") {
-                        libreta.hacer(.avisoHecho(aviso.id, Hecho(fecha: FechaDia(fecha),
-                                                                  odometro: Numeros.kilometros(km))))
-                        cerrar()
+                        if libreta.hacer(.avisoHecho(aviso.id, Hecho(fecha: FechaDia(fecha),
+                                                                     odometro: Numeros.kilometros(km)))) {
+                            cerrar()
+                        }
                     }
                     .disabled(!kmValido)
                 }
@@ -128,6 +129,9 @@ struct FormAviso: View {
     @Environment(\.dismiss) private var cerrar
     let vehiculo: Vehiculo
     let aviso: Aviso?
+
+    /// La unidad en que se guarda: la del aviso si ya existe.
+    private var unidadDistancia: UnidadDistancia { aviso?.unidadDistancia ?? vehiculo.unidadDistancia }
 
     @State private var tipo: TipoAviso = .mantenimiento
     @State private var titulo = ""
@@ -155,14 +159,14 @@ struct FormAviso: View {
                 if conFecha {
                     DatePicker("Fecha", selection: $fecha, displayedComponents: .date)
                 }
-                CampoNumero(titulo: vehiculo.unidadDistancia == .km ? "A los km" : "A las millas", texto: $km,
+                CampoNumero(titulo: unidadDistancia == .km ? "A los km" : "A las millas", texto: $km,
                             teclado: .numberPad, valido: Formato.limpio(km) == nil || Numeros.kilometros(km) != nil)
             }
             Section {
                 Stepper(cadaMeses == 0 ? "Cada: sin repetir por fecha" : "Cada \(cadaMeses) meses",
                         value: $cadaMeses, in: 0...240)
                     .disabled(!conFecha)
-                CampoNumero(titulo: "Cada (km)", texto: $cadaDistancia, teclado: .numberPad,
+                CampoNumero(titulo: unidadDistancia == .km ? "Cada (km)" : "Cada (mi)", texto: $cadaDistancia, teclado: .numberPad,
                             valido: Formato.limpio(cadaDistancia) == nil || Numeros.kilometros(cadaDistancia) != nil)
                 Stepper("Avisar \(antelacionDias) días antes", value: $antelacionDias, in: 0...365, step: 5)
             } header: {
@@ -176,8 +180,7 @@ struct FormAviso: View {
             if let aviso, !soloLectura {
                 Section {
                     Button("Borrar aviso", role: .destructive) {
-                        libreta.hacer(.borrarAviso(aviso.id))
-                        cerrar()
+                        if libreta.hacer(.borrarAviso(aviso.id)) { cerrar() }
                     }
                 }
             }
@@ -238,14 +241,15 @@ struct FormAviso: View {
             proximaFecha: conFecha ? FechaDia(fecha) : nil, proximoOdometro: Numeros.kilometros(km),
             cadaMeses: conFecha && cadaMeses > 0 ? cadaMeses : nil,
             cadaDistancia: Formato.limpio(cadaDistancia).flatMap(Numeros.kilometros),
-            unidadDistancia: aviso?.unidadDistancia ?? vehiculo.unidadDistancia,
+            unidadDistancia: unidadDistancia,
             antelacionDias: antelacionDias, antelacionDistancia: aviso?.antelacionDistancia)
+        let guardado: Bool
         if let a = aviso {
-            libreta.hacer(.cambiarAviso(a.id, datos))
+            guardado = libreta.hacer(.cambiarAviso(a.id, datos))
         } else {
             datos.id = UUID()
-            libreta.hacer(.crearAviso(vehiculo: vehiculo.id, datos))
+            guardado = libreta.hacer(.crearAviso(vehiculo: vehiculo.id, datos))
         }
-        cerrar()
+        if guardado { cerrar() }
     }
 }

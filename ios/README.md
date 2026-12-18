@@ -17,8 +17,8 @@ consumo y repostaje con fotos, y funciona sin conexión con una copia completa
 ## Abrirla y probarla en un iPhone (en un Mac)
 
 1. Abre `ios/Systauto.xcodeproj` con Xcode 16 o superior.
-2. En el objetivo **Systauto → Signing & Capabilities**, elige tu equipo de desarrollo. El identificador
-   `app.systauto.ios` es provisional: cámbialo por uno tuyo si Xcode lo pide.
+2. En el objetivo **Systauto → Signing & Capabilities**, elige tu equipo de desarrollo. El identificador es
+   `io.github.javtolt.systauto`; para probarla con otra cuenta de Apple, cámbialo por uno tuyo.
 3. Conecta el iPhone y pulsa Ejecutar. Al entrar, escribe la dirección de tu servidor; el iPhone solo se conecta
    por **HTTPS** (con Tailscale, activa los certificados HTTPS de tu red privada; punto 19 del traspaso).
 

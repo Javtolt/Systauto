@@ -27,9 +27,10 @@ public struct FechaDia: Hashable, Comparable, Sendable, Codable, CustomStringCon
         self.init(anio: a, mes: m, dia: d)
     }
 
-    /// El día de `instante` en el calendario y la zona del usuario.
+    /// El día de `instante` en la zona horaria de `calendario`, siempre contado en el calendario gregoriano: con el
+    /// calendario hebreo o el japonés del iPhone, «mes 13» o «año 8» no son fechas para el servidor.
     public init(_ instante: Date, calendario: Calendar = .current) {
-        let c = calendario.dateComponents([.year, .month, .day], from: instante)
+        let c = FechaDia.gregoriano(calendario).dateComponents([.year, .month, .day], from: instante)
         anio = c.year ?? 1970
         mes = c.month ?? 1
         dia = c.day ?? 1
@@ -41,7 +42,13 @@ public struct FechaDia: Hashable, Comparable, Sendable, Codable, CustomStringCon
 
     /// Mediodía de ese día en `calendario`, para enseñarlo en un `DatePicker` sin que cambie de día.
     public func instante(calendario: Calendar = .current) -> Date {
-        calendario.date(from: DateComponents(year: anio, month: mes, day: dia, hour: 12)) ?? Date()
+        FechaDia.gregoriano(calendario).date(from: DateComponents(year: anio, month: mes, day: dia, hour: 12)) ?? Date()
+    }
+
+    static func gregoriano(_ calendario: Calendar) -> Calendar {
+        var g = Calendar(identifier: .gregorian)
+        g.timeZone = calendario.timeZone
+        return g
     }
 
     public var texto: String {

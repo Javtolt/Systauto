@@ -78,10 +78,10 @@ struct Repostaje: View {
                 Group {
                     if paso < 3 {
                         Button("Siguiente") { withAnimation { paso += 1 } }
-                            .disabled(paso == 2 && kmFinal == nil && hayKm)
+                            .disabled(paso == 1 && !ticketValido || paso == 2 && kmFinal == nil && hayKm)
                     } else {
                         Button("Guardar repostaje", action: guardar)
-                            .disabled(kmFinal == nil && hayKm || lleno == nil)
+                            .disabled(!ticketValido || kmFinal == nil && hayKm || lleno == nil)
                     }
                 }
                 .buttonStyle(BotonPrincipal())
@@ -120,10 +120,9 @@ struct Repostaje: View {
             Button { foto = .ticket } label: {
                 Label("Hacer la foto", systemImage: "doc.text.viewfinder")
             }
-            CampoNumero(titulo: unidad == .kwh ? "kWh" : "Litros", texto: $cantidad,
-                        valido: Formato.limpio(cantidad) == nil || Numeros.milesimas(cantidad) != nil)
-            CampoNumero(titulo: "Importe", texto: $importe,
-                        valido: Formato.limpio(importe) == nil || Numeros.centimos(importe) != nil)
+            CampoNumero(titulo: Formato.campoCantidad(unidad), texto: $cantidad,
+                        valido: cantidadValida)
+            CampoNumero(titulo: "Importe", texto: $importe, valido: importeValido)
             DatePicker("Fecha", selection: $fecha, displayedComponents: .date)
         } footer: {
             if let precio {
@@ -141,7 +140,7 @@ struct Repostaje: View {
                 CampoNumero(titulo: "Trip", texto: $trip, teclado: .numberPad,
                             valido: Formato.limpio(trip) == nil || Numeros.kilometros(trip) != nil)
             } else {
-                CampoNumero(titulo: "Kilómetros totales", texto: $km, teclado: .numberPad,
+                CampoNumero(titulo: Formato.campoDistancia(vehiculo.unidadDistancia, total: true), texto: $km, teclado: .numberPad,
                             valido: Formato.limpio(km) == nil || Numeros.kilometros(km) != nil)
                 if candidatos.count > 1 {
                     Picker("Otros números de la foto", selection: $km) {
@@ -163,7 +162,7 @@ struct Repostaje: View {
                 }
                 .pickerStyle(.inline)
                 if tripACero == true, let t = Numeros.kilometros(trip) {
-                    LabeledContent("Kilómetros totales",
+                    LabeledContent(Formato.campoDistancia(vehiculo.unidadDistancia, total: true),
                                    value: Lectura.kmDesdeTrip(kmUltimoLleno: baseKm, trip: t).formatted())
                 }
             } footer: {
@@ -195,6 +194,14 @@ struct Repostaje: View {
             LabeledContent("Fecha", value: fecha.formatted(date: .abbreviated, time: .omitted))
         }
     }
+
+    /// Lo escrito se guarda tal cual o no se deja guardar: nunca se tira en silencio un número mal escrito. La
+    /// cantidad tiene que ser mayor que cero (el servidor la rechazaría y se perdería el repostaje entero).
+    private var cantidadValida: Bool {
+        Formato.limpio(cantidad) == nil || Numeros.milesimas(cantidad).map { $0 > 0 } == true
+    }
+    private var importeValido: Bool { Formato.limpio(importe) == nil || Numeros.centimos(importe) != nil }
+    private var ticketValido: Bool { cantidadValida && importeValido }
 
     /// Hay algo escrito en el campo de km (o del trip).
     private var hayKm: Bool { Formato.limpio(usarTrip ? trip : km) != nil }
@@ -248,8 +255,11 @@ struct Repostaje: View {
             importeCentimos: Formato.limpio(importe).flatMap(Numeros.centimos),
             cantidadMilesimas: milesimas, unidadCantidad: milesimas == nil ? nil : unidad,
             depositoLleno: lleno)
-        libreta.hacer(.crearRegistro(vehiculo: vehiculo.id, datos))
-        cerrar()
+        if libreta.hacer(.crearRegistro(vehiculo: vehiculo.id, datos)) {
+            cerrar()
+        } else {
+            mensaje = "No se ha podido guardar en el iPhone. Inténtalo otra vez."
+        }
     }
 }
 

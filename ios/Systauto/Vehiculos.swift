@@ -233,8 +233,7 @@ struct DetalleVehiculo: View {
         .confirmationDialog("¿Borrar «\(v.nombre)» con todo su historial?", isPresented: $confirmarBorrado,
                             titleVisibility: .visible) {
             Button("Borrar", role: .destructive) {
-                libreta.hacer(.borrarVehiculo(v.id))
-                cerrar()
+                if libreta.hacer(.borrarVehiculo(v.id)) { cerrar() }
             }
         }
     }
@@ -394,12 +393,13 @@ struct FormVehiculo: View {
                                   combustible: combustible, unidadDistancia: unidad,
                                   matricula: Formato.limpio(matricula)?.uppercased(),
                                   bastidor: Formato.limpio(bastidor)?.uppercased())
+        let guardado: Bool
         if let v = vehiculo {
-            libreta.hacer(.cambiarVehiculo(v.id, datos))
+            guardado = libreta.hacer(.cambiarVehiculo(v.id, datos))
         } else {
             datos.id = UUID()
-            libreta.hacer(.crearVehiculo(datos))
+            guardado = libreta.hacer(.crearVehiculo(datos))
         }
-        cerrar()
+        if guardado { cerrar() }
     }
 }

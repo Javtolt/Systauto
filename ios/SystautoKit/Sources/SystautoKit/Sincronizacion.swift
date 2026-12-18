@@ -19,9 +19,22 @@ public enum Sincronizacion {
     ///   el servidor. Borrar algo que ya no existe cuenta como hecho.
     /// - Sin conexión, con la sesión caducada o con un fallo del servidor, se para y lo que falta queda para la
     ///   próxima vez, en el mismo orden.
-    public static func sincronizar(pendientes: [Cambio], cliente: ClienteAPI,
-                                   hoy: FechaDia) async -> ResultadoSincronizacion {
+    /// - `cuenta`: la cuenta de la copia, si se conoce. Antes de subir nada se comprueba que la sesión es de esa
+    ///   misma cuenta (no basta el correo: una cuenta borrada y creada otra vez con el mismo correo es otra).
+    public static func sincronizar(pendientes: [Cambio], cliente: ClienteAPI, hoy: FechaDia,
+                                   cuenta: UUID? = nil) async -> ResultadoSincronizacion {
         var resultado = ResultadoSincronizacion()
+        if let cuenta {
+            do {
+                guard try await cliente.yo().id == cuenta else {
+                    resultado.error = .otraCuenta
+                    return resultado
+                }
+            } catch {
+                resultado.error = (error as? ErrorAPI) ?? .respuestaRara
+                return resultado
+            }
+        }
         for cambio in pendientes {
             do {
                 try await subir(cambio, cliente: cliente, hoy: hoy)

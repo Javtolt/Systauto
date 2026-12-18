@@ -21,6 +21,8 @@ public enum ErrorAPI: Error, Equatable, Sendable {
     case servidor(Int)
     /// La respuesta no se entiende (otra versión del servidor, o no es un servidor de Systauto).
     case respuestaRara
+    /// La sesión es de otra cuenta que la de la copia guardada: no se sube nada de esa copia.
+    case otraCuenta
 
     /// Si el cambio que la provocó no se arreglará repitiéndolo: el servidor lo ha rechazado por su contenido.
     public var esDefinitivo: Bool {
@@ -37,6 +39,7 @@ public enum ErrorAPI: Error, Equatable, Sendable {
         case .noEncontrado: "Ya no existe o no tienes acceso."
         case .servidor(let codigo): "El servidor ha fallado (\(codigo))."
         case .respuestaRara: "El servidor ha respondido algo que la app no entiende."
+        case .otraCuenta: "La sesión es de otra cuenta. Vuelve a entrar."
         }
     }
 }
@@ -62,7 +65,7 @@ public struct TransporteURLSession: Transporte {
             #endif
             config.urlCache = nil
             config.httpCookieStorage = nil
-            self.sesion = URLSession(configuration: config)
+            self.sesion = URLSession(configuration: config, delegate: SinRedirecciones(), delegateQueue: nil)
         }
     }
 
@@ -78,6 +81,15 @@ public struct TransporteURLSession: Transporte {
                 }
             }.resume()
         }
+    }
+}
+
+/// La API nunca redirige. Seguir una redirección podría mandar la sesión o los datos a otro sitio (o por HTTP), así
+/// que no se sigue ninguna: la respuesta 3xx llega tal cual y cuenta como fallo del servidor.
+final class SinRedirecciones: NSObject, URLSessionTaskDelegate, Sendable {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        completionHandler(nil)
     }
 }
 

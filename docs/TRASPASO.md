@@ -69,11 +69,17 @@ siguiente (último usado: 23).
     - Guardar las fotos del repostaje como documentos cuando exista el punto 17 (hoy solo se leen y se descartan).
     - Diseño «E · Limpia» aplicado ([`diseno-apps.md`](diseno-apps.md)). Falta la foto opcional del vehículo en la
       tarjeta, cuando el servidor la guarde, y pulir el icono (hoy es el boceto de la guía).
-    - Identificador definitivo (`app.systauto.ios` es provisional), equipo de firma y ficha de la App Store
-      (necesita el servidor de demostración, punto 20).
+    - Equipo de firma y ficha de la App Store (necesita el servidor de demostración, punto 20). El identificador ya
+      es el definitivo, `io.github.javtolt.systauto` (decidido el 18-dic).
+    - Avisar dentro de los formularios si no se pudo guardar en el iPhone (hoy el formulario no se cierra y el
+      aviso sale en la lista de vehículos; solo pasa con el disco lleno).
     - Compartir vehículos (punto 12) y exportar o borrar la cuenta (punto 16) cuando lleguen a la API.
     - Pasar la app a Swift 6 estricto (hoy el núcleo ya lo está; la app compila en modo Swift 5).
     - Crear la primera cuenta desde la app (hoy se crea desde la API o la web).
+27. **«Hecho» de un aviso que no se pueda repetir encima de una edición posterior** (servidor, `avisos.rs`): si el
+    móvil manda «hecho», la respuesta se pierde y antes del reintento alguien cambia el aviso en la web, el
+    reintento recalcula y pisa ese cambio. Arreglo: un id de operación que el servidor recuerde (o una versión del
+    aviso como condición). Poco probable con un solo usuario; afecta a iPhone y Android a la vez.
 
 ## Qué es
 

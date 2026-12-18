@@ -12,6 +12,20 @@ final class FechaYNumerosTests: XCTestCase {
         XCTAssertEqual(String(data: json, encoding: .utf8), #"["2026-12-18"]"#)
     }
 
+    func testCalendarioDelIphoneNoGregoriano() throws {
+        var hebreo = Calendar(identifier: .hebrew)
+        hebreo.timeZone = try XCTUnwrap(TimeZone(identifier: "Europe/Madrid"))
+        var japones = Calendar(identifier: .japanese)
+        japones.timeZone = hebreo.timeZone
+        let f = try XCTUnwrap(FechaDia(anio: 2027, mes: 3, dia: 15))
+        for calendario in [hebreo, japones] {
+            let instante = f.instante(calendario: calendario)
+            XCTAssertEqual(FechaDia(instante, calendario: calendario), f)
+        }
+        let datos = try JSON.codificador.encode([FechaDia(f.instante(calendario: hebreo), calendario: hebreo)])
+        XCTAssertEqual(try JSON.decodificador.decode([FechaDia].self, from: datos), [f])
+    }
+
     func testSumarMesesSeQuedaEnElUltimoDia() {
         XCTAssertEqual(FechaDia(anio: 2026, mes: 1, dia: 31)!.sumandoMeses(1), FechaDia(anio: 2026, mes: 2, dia: 28))
         XCTAssertEqual(FechaDia(anio: 2027, mes: 11, dia: 15)!.sumandoMeses(14), FechaDia(anio: 2029, mes: 1, dia: 15))
@@ -34,6 +48,18 @@ final class FechaYNumerosTests: XCTestCase {
         XCTAssertEqual(Numeros.centimos("1,234.56"), 123_456)
         XCTAssertEqual(Numeros.centimos("60"), 6000)
         XCTAssertNil(Numeros.centimos("4,5678"))
+        // Revisión manual: nada de convertir un error de tecleo en otro importe válido.
+        XCTAssertNil(Numeros.centimos("12,3,4"))
+        XCTAssertNil(Numeros.centimos("45.30.0"))
+        XCTAssertNil(Numeros.centimos("0,123"), "tres decimales no es un importe")
+        XCTAssertNil(Numeros.centimos("1,599"), "un precio por litro no es un importe")
+        XCTAssertNil(Numeros.centimos("1.234"), "ambiguo: ¿mil doscientos o uno con algo?")
+        XCTAssertNil(Numeros.centimos("1.23.456,00"))
+        XCTAssertNil(Numeros.centimos("01.234,00"))
+        XCTAssertEqual(Numeros.centimos("1.234.567"), 123_456_700)
+        XCTAssertEqual(Numeros.centimos("1.234.567,8"), 123_456_780)
+        XCTAssertEqual(Numeros.centimos("0,5"), 50)
+        XCTAssertEqual(Numeros.centimos(",5"), 50)
         XCTAssertNil(Numeros.centimos("abc"))
         XCTAssertNil(Numeros.centimos(""))
     }
@@ -43,6 +69,8 @@ final class FechaYNumerosTests: XCTestCase {
         XCTAssertEqual(Numeros.milesimas("1.459"), 1459)
         XCTAssertEqual(Numeros.milesimas("40"), 40000)
         XCTAssertNil(Numeros.milesimas("1,4567"))
+        XCTAssertNil(Numeros.milesimas("1,2,3"))
+        XCTAssertEqual(Numeros.milesimas("1.234,5"), 1_234_500)
         XCTAssertEqual(Numeros.textoEditable(milesimas: 38520, locale: Locale(identifier: "es_ES")), "38,52")
         XCTAssertEqual(Numeros.textoEditable(centimos: 4505, locale: Locale(identifier: "es_ES")), "45,05")
     }
@@ -51,6 +79,9 @@ final class FechaYNumerosTests: XCTestCase {
         XCTAssertEqual(Numeros.kilometros("123.456"), 123_456)
         XCTAssertEqual(Numeros.kilometros("123 456"), 123_456)
         XCTAssertNil(Numeros.kilometros("12a"))
+        XCTAssertNil(Numeros.kilometros("12.3.4"))
+        XCTAssertNil(Numeros.kilometros("123,45"))
+        XCTAssertEqual(Numeros.kilometros("1.234.567"), 1_234_567)
     }
 
     func testMillasAKmComoElServidor() {

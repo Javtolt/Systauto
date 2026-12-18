@@ -11,18 +11,30 @@ public struct AlmacenCopia: Sendable {
 
     /// `Application Support/Systauto/copia.json` del usuario.
     public static func predeterminado() throws -> AlmacenCopia {
-        let carpeta = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+        var carpeta = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                                   appropriateFor: nil, create: true)
             .appendingPathComponent("Systauto", isDirectory: true)
         try FileManager.default.createDirectory(at: carpeta, withIntermediateDirectories: true)
+        // Fuera de las copias de iCloud: matrículas, bastidores y gastos no salen del iPhone. Si se pierde el
+        // teléfono, todo está en el servidor.
+        var valores = URLResourceValues()
+        valores.isExcludedFromBackup = true
+        try? carpeta.setResourceValues(valores)
         return AlmacenCopia(url: carpeta.appendingPathComponent("copia.json"))
     }
 
-    /// La copia de `dueno` (ver `Copia.dueno`). `nil` si no hay, no se puede leer (otra versión) o es de otra
-    /// cuenta u otro servidor: en ese caso se borra y se vuelve a descargar.
+    /// La copia de `dueno` (ver `Copia.dueno`). `nil` si no hay, si es de otra cuenta u otro servidor (se borra) o
+    /// si no se puede leer. Una copia que no se puede leer no se borra: se aparta a `copia.danada.json`, porque puede
+    /// tener cambios sin subir.
     public func leer(dueno: String) -> Copia? {
         guard let datos = try? Data(contentsOf: url) else { return nil }
-        guard let copia = try? JSON.decodificador.decode(Copia.self, from: datos), copia.dueno == dueno else {
+        guard let copia = try? JSON.decodificador.decode(Copia.self, from: datos) else {
+            let apartada = url.deletingLastPathComponent().appendingPathComponent("copia.danada.json")
+            try? FileManager.default.removeItem(at: apartada)
+            try? FileManager.default.moveItem(at: url, to: apartada)
+            return nil
+        }
+        guard copia.dueno == dueno else {
             borrar()
             return nil
         }
