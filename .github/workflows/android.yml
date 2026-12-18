@@ -13,7 +13,8 @@ on:
       - ".github/workflows/android.yml"
 
 concurrency:
-  group: android-${{ github.event.pull_request.number }}
+  # Con la etiqueta en el grupo: poner otra etiqueta (que aquí se salta) no cancela esta.
+  group: android-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
   cancel-in-progress: true
 
 permissions:

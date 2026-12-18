@@ -11,7 +11,8 @@ on:
     types: [labeled]
 
 concurrency:
-  group: capturas-${{ github.ref }}
+  # Con la etiqueta en el grupo: poner otra etiqueta (que aquí se salta) no cancela esta.
+  group: capturas-${{ github.ref }}-${{ github.event.label.name }}
   cancel-in-progress: true
 
 permissions:
