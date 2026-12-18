@@ -41,6 +41,12 @@ class GuardaSesion(context: Context) {
         prefs.edit().remove(TOKEN).apply()
     }
 
+    /** Olvida todo (dirección, token, cuenta y la clave que cifraba el token): tras borrar la cuenta. */
+    fun olvidarTodo() {
+        prefs.edit().clear().apply()
+        runCatching { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(ALIAS) }
+    }
+
     private fun clave(): SecretKey {
         val almacen = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (almacen.getKey(ALIAS, null) as? SecretKey)?.let { return it }

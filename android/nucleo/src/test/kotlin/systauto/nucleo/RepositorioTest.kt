@@ -15,6 +15,7 @@ import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import java.io.IOException
 import java.time.Clock
@@ -35,6 +36,9 @@ private class ServidorFalso {
     /** Tras la siguiente escritura aceptada, se corta la red (la descarga de después falla). */
     var cortarTrasEscribir = false
     var tokenValido = "bueno"
+    var contrasena = "la buena"
+    /** Responde 429 a la siguiente petición (demasiados intentos). */
+    var limitar = false
     val peticiones = mutableListOf<String>()
     /** Se ejecuta una vez al llegar la siguiente petición (antes de responderla). */
     var alLlegar: (() -> Unit)? = null
@@ -58,6 +62,16 @@ private class ServidorFalso {
         val json = cuerpo?.let { JsonApi.parseToJsonElement(it).jsonObject }
         val partes = ruta.trim('/').split('/')
         val r: Response = when {
+            limitar -> resp(chain, 429, """{"error":"demasiados intentos fallidos; prueba más tarde"}""").also { limitar = false }
+            ruta == "/api/yo" && p.method == "DELETE" ->
+                if (json?.keys == setOf("contrasena") && json["contrasena"]!!.jsonPrimitive.content == contrasena) {
+                    vehiculos.clear()
+                    registros.clear()
+                    tokenValido = "ninguno" // las sesiones se borran con la cuenta
+                    resp(chain, 204, "")
+                } else {
+                    resp(chain, 403, """{"error":"la contraseña no es correcta"}""")
+                }
             ruta == "/api/yo" -> resp(chain, 200, """{"id":"u1","email":"a@ejemplo.com"}""")
             ruta == "/api/vehiculos" && p.method == "GET" ->
                 resp(chain, 200, vehiculos.values.joinToString(",", "[", "]"))
@@ -116,7 +130,13 @@ private class AlmacenMemoria : Almacen {
         if (lleno) throw IOException("sin espacio")
         this.texto = texto
     }
+    var apartado: String? = null
     override fun borrar() { texto = null }
+    override fun apartar(texto: String) { apartado = texto }
+    override fun borrarTodo() {
+        texto = null
+        apartado = null
+    }
 }
 
 class RepositorioTest {
@@ -240,6 +260,60 @@ class RepositorioTest {
         r.cerrarSesion()
         assertEquals(null, almacen.texto)
         assertTrue(r.vista.value.datos.vehiculos.isEmpty())
+    }
+
+    @Test
+    fun borrarCuenta_conLaContrasenaBuena_borraServidorYMovil() = runTest {
+        val r = repo()
+        r.apuntar(Cambio.CrearVehiculo(coche))
+        r.sincronizar()
+        almacen.apartado = "copia vieja que no se pudo leer"
+        servidor.sinRed = true
+        r.apuntar(Cambio.CambiarVehiculo(coche.id!!, coche.copy(id = null, nombre = "Sin mandar")))
+        servidor.sinRed = false
+        var avisado = false
+        r.borrarCuenta("la buena") { avisado = true }
+        assertTrue(avisado)
+        assertTrue(servidor.vehiculos.isEmpty())
+        assertEquals(null, almacen.texto)
+        assertEquals(null, almacen.apartado)
+        assertEquals(Vista(), r.vista.value)
+        // Una sincronización que llegue tarde no vuelve a escribir nada en el móvil.
+        r.sincronizar()
+        assertEquals(null, almacen.texto)
+    }
+
+    @Test
+    fun borrarCuenta_conLaContrasenaMala_noTocaNada() = runTest {
+        val r = repo()
+        r.apuntar(Cambio.CrearVehiculo(coche))
+        r.sincronizar()
+        val antes = almacen.texto
+        try {
+            r.borrarCuenta("otra")
+            fail("con la contraseña mala no debe borrar")
+        } catch (e: FalloApi.Rechazado) {
+            assertEquals(403, e.codigo)
+            assertEquals("la contraseña no es correcta", e.message)
+        }
+        assertEquals(antes, almacen.texto)
+        assertEquals(1, servidor.vehiculos.size)
+        assertEquals(listOf("Coche"), r.vista.value.datos.vehiculos.map { it.nombre })
+    }
+
+    @Test
+    fun borrarCuenta_sinConexionODemasiadosIntentos_noTocaNada() = runTest {
+        val r = repo()
+        r.apuntar(Cambio.CrearVehiculo(coche))
+        r.sincronizar()
+        val antes = almacen.texto
+        servidor.sinRed = true
+        assertTrue(runCatching { r.borrarCuenta("la buena") }.exceptionOrNull() is FalloApi.SinConexion)
+        servidor.sinRed = false
+        servidor.limitar = true
+        assertTrue(runCatching { r.borrarCuenta("la buena") }.exceptionOrNull() is FalloApi.DemasiadosIntentos)
+        assertEquals(antes, almacen.texto)
+        assertEquals(1, servidor.vehiculos.size)
     }
 
     @Test

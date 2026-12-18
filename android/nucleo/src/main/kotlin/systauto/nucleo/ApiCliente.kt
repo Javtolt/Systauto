@@ -2,8 +2,10 @@ package systauto.nucleo
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -26,6 +28,9 @@ sealed class FalloApi(mensaje: String) : Exception(mensaje) {
 
     /** El servidor ha dicho que no (400, 403, 404, 409…). El texto es el suyo, corto y sin datos. */
     class Rechazado(val codigo: Int, texto: String) : FalloApi(texto)
+
+    /** Demasiados intentos fallidos con la contraseña (429): hay que esperar un rato. */
+    class DemasiadosIntentos : FalloApi("Demasiados intentos fallidos. Prueba dentro de un rato.")
 
     /** Fallo del servidor (5xx) o respuesta que no se entiende. Se reintenta luego. */
     class Servidor(val codigo: Int) : FalloApi("El servidor ha fallado ($codigo)")
@@ -89,6 +94,14 @@ class ApiCliente(
 
     suspend fun yo(token: String): Cuenta = JsonApi.decodeFromString(llamar("GET", "api/yo", token, null)!!)
 
+    /**
+     * Borra la cuenta en el servidor, con todos sus vehículos y lo que cuelga de ellos. Pide la contraseña otra vez:
+     * si no es la buena, `Rechazado(403)`; tras varios fallos, `DemasiadosIntentos`. No se puede deshacer.
+     */
+    suspend fun borrarCuenta(token: String, contrasena: String) {
+        llamar("DELETE", "api/yo", token, buildJsonObject { put("contrasena", contrasena) }.toString())
+    }
+
     suspend fun vehiculos(token: String): List<Vehiculo> =
         JsonApi.decodeFromString(llamar("GET", "api/vehiculos", token, null)!!)
 
@@ -128,6 +141,7 @@ class ApiCliente(
                 when {
                     r.isSuccessful -> texto.ifEmpty { null }
                     r.code == 401 -> throw FalloApi.NoAutenticado(textoDeError(texto) ?: "Vuelve a iniciar sesión")
+                    r.code == 429 -> throw FalloApi.DemasiadosIntentos()
                     r.code in 400..499 && r.code != 408 && r.code != 429 ->
                         throw FalloApi.Rechazado(r.code, textoDeError(texto) ?: "Petición rechazada (${r.code})")
                     else -> throw FalloApi.Servidor(r.code)

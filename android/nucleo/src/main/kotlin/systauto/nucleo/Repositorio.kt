@@ -23,6 +23,9 @@ interface Almacen {
 
     /** Guarda aparte una copia que no se pudo leer (por ejemplo, de otra versión), para no perder lo pendiente. */
     fun apartar(texto: String) {}
+
+    /** Borra la copia y todo lo que haya dejado aparte o a medias (al borrar la cuenta no debe quedar nada). */
+    fun borrarTodo() = borrar()
 }
 
 /** Archivo privado de la app. Se escribe en uno temporal y se renombra, para no dejarlo a medias si se corta. */
@@ -44,6 +47,12 @@ class AlmacenArchivo(private val archivo: File) : Almacen {
 
     override fun apartar(texto: String) {
         File(archivo.parentFile, archivo.name + ".no-leido").writeText(texto)
+    }
+
+    override fun borrarTodo() {
+        archivo.delete()
+        File(archivo.parentFile, archivo.name + ".tmp").delete()
+        File(archivo.parentFile, archivo.name + ".no-leido").delete()
     }
 }
 
@@ -239,6 +248,22 @@ class Repositorio(
         }
         val copia = Copia(cuenta, vehiculos, registros, avisos, consumos)
         guardar { it.copy(servidor = copia, sincronizadoEn = Instant.now(reloj)) }
+    }
+
+    /**
+     * Borra la cuenta en el servidor y, solo si el servidor lo confirma, todo lo del móvil (copia, cambios sin mandar y
+     * lo que se apartó). Si falla (contraseña mala, sin conexión, sesión caducada…), lanza el `FalloApi` y no toca
+     * nada del móvil. Después no se vuelve a escribir nada.
+     */
+    suspend fun borrarCuenta(contrasena: String, alBorrar: () -> Unit = {}) {
+        api.borrarCuenta(token, contrasena)
+        cerrojo.withLock {
+            cerrado = true
+            guardado = EstadoGuardado(servidorUrl = api.base.toString(), cuentaId = cuentaId)
+            almacen.borrarTodo()
+            _vista.value = Vista()
+        }
+        alBorrar()
     }
 
     /**

@@ -21,10 +21,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import systauto.nucleo.Vista
 
-/** Servidor, cuenta, estado de la sincronización y cerrar sesión. */
+/** Servidor, cuenta, estado de la sincronización, cerrar sesión y borrar la cuenta. */
 @Composable
 fun PantallaAjustes(vista: Vista, acciones: Acciones) {
     var salir by rememberSaveable { mutableStateOf(false) }
+    var borrarCuenta by rememberSaveable { mutableStateOf(false) }
     Scaffold(topBar = { Barra("Ajustes", atras = acciones.nav::atras) }) { relleno ->
         Column(
             Modifier.padding(relleno).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -56,6 +57,14 @@ fun PantallaAjustes(vista: Vista, acciones: Acciones) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             TextButton(onClick = { salir = true }) { Text("Cerrar sesión", color = MaterialTheme.colorScheme.error) }
+            TextButton(onClick = { borrarCuenta = true }) { Text("Borrar cuenta", color = MaterialTheme.colorScheme.error) }
+        }
+    }
+
+    if (borrarCuenta) {
+        DialogoBorrarCuenta(acciones.contenedor, vista.pendientes) {
+            borrarCuenta = false
+            acciones.nav.alInicio()
         }
     }
 

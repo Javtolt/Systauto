@@ -74,7 +74,8 @@ siguiente (último usado: 25; el 23 es de la app de iPhone).
       de operación) o una versión del aviso; vale para las dos apps.
     - Sincronizar en segundo plano (WorkManager) y avisos como notificaciones; hoy sincroniza al abrir la app, tras
       cada cambio y al volver la red con la app abierta.
-    - Compartir vehículos (punto 12) y exportar o borrar la cuenta (punto 16) cuando lleguen a la API.
+    - Compartir vehículos (punto 12) y exportar los datos (punto 16) cuando lleguen a la API. Borrar la cuenta ya
+      está en Ajustes (pide la contraseña y borra también la copia del móvil).
 ## Qué es
 
 Aplicación libre (AGPL-3.0) de mantenimiento de vehículos para particulares. Gratis autoalojada (Docker o add-on

@@ -7,6 +7,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -130,6 +131,23 @@ class Contenedor(private val app: Application) {
     fun olvidarRechazados() {
         val r = _repo.value ?: return
         ambito.launch { r.olvidarRechazados() }
+    }
+
+    /**
+     * Borra la cuenta en el servidor y, solo si el servidor lo confirma, todo lo de este móvil: copia, cambios sin
+     * mandar, fotos temporales, dirección del servidor y sesión. Si falla, lanza el `FalloApi` y no toca nada.
+     */
+    suspend fun borrarCuenta(contrasena: String) {
+        val r = _repo.value ?: return
+        // En el ámbito de la app, no en el de la pantalla: si se sale de ella a mitad, el servidor puede haber borrado
+        // ya la cuenta y lo del móvil tiene que borrarse igual.
+        ambito.async {
+            r.borrarCuenta(contrasena) {
+                guarda.olvidarTodo()
+                Ocr.borrarFotos(app)
+                if (_repo.value === r) _repo.value = null
+            }
+        }.await()
     }
 
     /** Cierra la sesión y borra los datos del móvil (lo pendiente se pierde: la pantalla avisa antes). */
