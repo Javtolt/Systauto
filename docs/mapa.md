@@ -50,6 +50,8 @@ mueve o renombra algo importante.
 ## Workflows y scripts
 
 - `.github/workflows/servidor.yml`: formato, clippy, pruebas e imagen, una vez por PR que toque `servidor/`.
+- `.github/workflows/capturas.yml` + `android/capturas/`: capturas de Google Play con datos inventados (servidor de
+  prueba y emulador). La prueba que recorre la app está en `android/app/src/androidTest/`.
 - `.github/workflows/android.yml`: pruebas del núcleo, compilación, lint y APK de depuración, una vez por PR que toque
   `android/` (etiqueta «compilar» para repetir, también en borrador).
 - `.github/workflows/neon.yml`: arranca `main` contra la base de Neon (al fusionar o a mano).
