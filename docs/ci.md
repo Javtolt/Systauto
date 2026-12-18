@@ -8,6 +8,8 @@ los repositorios privados.
 | --- | --- | --- |
 | Revisión de IA (`revision-ia.yml`): Gemini (Groq de reserva), solo planes gratis | una vez por PR de una rama del repositorio (no de forks): al abrirla, reabrirla o marcarla lista; no si solo toca documentación, pantallas, estilos o tests | ~2-4 |
 | Servidor (`servidor.yml`): formato, clippy, pruebas con Postgres e imagen de Docker | una vez por PR que toque `servidor/`, `compose.yaml` o el propio workflow; etiqueta «compilar» para repetir | ~3-6 (con caché) |
+| Android (`android.yml`): pruebas del núcleo, compilación de la app, lint y APK de depuración | una vez por PR que toque `android/` o el propio workflow; etiqueta «compilar» para repetir, también en borrador (la app no compila en el entorno de Claude: no llega al SDK de Android) | ~6-10 (con caché) |
+| Capturas de Android (`capturas.yml`): servidor con datos inventados + emulador; capturas en claro y oscuro para Google Play | solo a mano: etiqueta «capturas» o «Run workflow» | ~20-30 |
 | Prueba en Neon (`neon.yml`): arranca el servidor contra la base alojada | al fusionar en `main` cambios de `servidor/`, o a mano | ~2-4 |
 | Codex | integración de Codex con GitHub: corre en los servidores de OpenAI | 0 |
 

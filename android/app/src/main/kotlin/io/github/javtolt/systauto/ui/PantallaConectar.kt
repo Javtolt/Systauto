@@ -1,0 +1,133 @@
+package io.github.javtolt.systauto.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import io.github.javtolt.systauto.Contenedor
+import kotlinx.coroutines.launch
+import systauto.nucleo.FalloApi
+
+/**
+ * Entrar en tu servidor. Con `reentrar` (la sesión caducó), el servidor no se puede cambiar y lo pendiente se
+ * conserva.
+ */
+@Composable
+fun PantallaConectar(contenedor: Contenedor, reentrar: Boolean) {
+    var servidor by rememberSaveable { mutableStateOf(contenedor.servidorGuardado.orEmpty()) }
+    var email by rememberSaveable { mutableStateOf("") }
+    var contrasena by rememberSaveable { mutableStateOf("") }
+    var crearCuenta by rememberSaveable { mutableStateOf(false) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
+    var ocupado by rememberSaveable { mutableStateOf(false) }
+    val ambito = rememberCoroutineScope()
+
+    fun entrar() {
+        ocupado = true
+        error = null
+        ambito.launch {
+            try {
+                contenedor.entrar(servidor, email, contrasena, crearCuenta)
+            } catch (e: IllegalArgumentException) {
+                error = "Revisa la dirección del servidor. Tiene que ser https (por ejemplo, la de Tailscale)."
+            } catch (e: FalloApi.NoAutenticado) {
+                error = "Correo o contraseña incorrectos."
+            } catch (e: FalloApi.SinConexion) {
+                error = "No se llega al servidor. ¿Estás en casa o con Tailscale encendido?"
+            } catch (e: FalloApi) {
+                error = e.message
+            } catch (e: Exception) {
+                error = "Esa dirección no parece un servidor de Systauto."
+            } finally {
+                ocupado = false
+            }
+        }
+    }
+
+    Surface(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .safeDrawingPadding()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Spacer(Modifier.height(32.dp))
+            Text("Systauto", style = MaterialTheme.typography.displaySmall)
+            Text(
+                when {
+                    reentrar -> "Tu sesión ha caducado. Vuelve a entrar: no se pierde nada de lo apuntado."
+                    crearCuenta -> "Crea tu cuenta en tu servidor. La primera cuenta es la de administración."
+                    else -> "Entra en tu servidor de Systauto."
+                },
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = servidor,
+                onValueChange = { servidor = it },
+                label = { Text("Servidor") },
+                placeholder = { Text("casa.tu-red.ts.net") },
+                singleLine = true,
+                enabled = !reentrar,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = email,
+                onValueChange = { email = it },
+                label = { Text("Correo") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = contrasena,
+                onValueChange = { contrasena = it },
+                label = { Text("Contraseña") },
+                supportingText = if (crearCuenta) { { Text("Al menos 12 caracteres.") } } else null,
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            Button(
+                onClick = ::entrar,
+                enabled = !ocupado && servidor.isNotBlank() && email.isNotBlank() && contrasena.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(if (crearCuenta) "Crear cuenta" else "Entrar") }
+            if (!reentrar) {
+                TextButton(onClick = { crearCuenta = !crearCuenta }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (crearCuenta) "Ya tengo cuenta" else "Crear una cuenta")
+                }
+            }
+        }
+    }
+}

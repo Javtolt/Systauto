@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solo HTTPS: la contraseña y el token no viajan nunca en claro. Los certificados de Tailscale valen tal cual. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>
