@@ -5,10 +5,13 @@
 //! - `POST /api/sesiones`: iniciar sesión con correo y contraseña; devuelve un token.
 //! - `DELETE /api/sesiones/actual`: cerrar la sesión del token usado.
 //! - `GET /api/yo`: la cuenta de la sesión.
+//! - `DELETE /api/yo`: borrar la cuenta y todo lo suyo (pide la contraseña).
+//! - `GET /api/yo/exportar`: todos sus datos en JSON.
 
 use axum::Json;
 use axum::extract::State;
-use axum::http::StatusCode;
+use axum::http::{StatusCode, header};
+use axum::response::IntoResponse;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -135,17 +138,20 @@ async fn hay_cuentas(estado: &Estado) -> Result<bool, ErrorApi> {
         .await?)
 }
 
-pub async fn iniciar_sesion(
-    State(estado): State<Estado>,
-    Json(datos): Json<Credenciales>,
-) -> Result<(StatusCode, Json<NuevaSesion>), ErrorApi> {
-    const INCORRECTAS: ErrorApi = ErrorApi::NoAutenticado("correo o contraseña incorrectos");
+const INCORRECTAS: ErrorApi = ErrorApi::NoAutenticado("correo o contraseña incorrectos");
+
+/// Comprueba correo y contraseña con el límite de intentos. Devuelve la cuenta si son correctos.
+async fn comprobar_credenciales(estado: &Estado, email: &str, contrasena: String) -> Result<Uuid, ErrorApi> {
     // Un correo o una contraseña con mala forma no pueden ser correctos; se responde igual que si lo fueran.
-    let Ok(email) = normalizar_email(&datos.email) else {
+    let Ok(email) = normalizar_email(email) else {
         return Err(INCORRECTAS);
     };
-    if datos.contrasena.len() > MAX_CONTRASENA_BYTES {
+    if contrasena.len() > MAX_CONTRASENA_BYTES {
         return Err(INCORRECTAS);
+    }
+    // Bloqueada por demasiados fallos: se corta antes del cálculo caro.
+    if let Some(espera) = estado.intentos.espera(&email) {
+        return Err(ErrorApi::DemasiadosIntentos(espera.as_secs().max(1)));
     }
 
     let fila: Option<(Uuid, String)> = sqlx::query_as("SELECT id, hash_contrasena FROM usuarios WHERE email = $1")
@@ -157,10 +163,24 @@ pub async fn iniciar_sesion(
         None => (None, None),
     };
     // Si el correo no existe, se comprueba igualmente contra un señuelo: la respuesta tarda lo mismo.
-    let correcta = auth::comprobar_contrasena(&estado, datos.contrasena, hash).await?;
-    let (true, Some(usuario_id)) = (correcta, usuario_id) else {
-        return Err(INCORRECTAS);
-    };
+    let correcta = auth::comprobar_contrasena(estado, contrasena, hash).await?;
+    match (correcta, usuario_id) {
+        (true, Some(id)) => {
+            estado.intentos.exito(&email);
+            Ok(id)
+        }
+        _ => {
+            estado.intentos.fallo(&email);
+            Err(INCORRECTAS)
+        }
+    }
+}
+
+pub async fn iniciar_sesion(
+    State(estado): State<Estado>,
+    Json(datos): Json<Credenciales>,
+) -> Result<(StatusCode, Json<NuevaSesion>), ErrorApi> {
+    let usuario_id = comprobar_credenciales(&estado, &datos.email, datos.contrasena).await?;
 
     let token = auth::nuevo_token();
     let mut tx = estado.pool.begin().await?;
@@ -198,6 +218,126 @@ pub async fn yo(State(estado): State<Estado>, sesion: Sesion) -> Result<Json<Cue
         // La sesión se borra con la cuenta, así que esto no debería pasar.
         .ok_or(ErrorApi::NoAutenticado("hace falta iniciar sesión"))?;
     Ok(Json(cuenta))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Confirmacion {
+    pub contrasena: String,
+}
+
+/// `DELETE /api/yo`: borra la cuenta de verdad, con sus sesiones, sus vehículos (y lo que cuelgue de ellos) y los
+/// accesos que tenía a vehículos de otros. Pide la contraseña otra vez, con el mismo límite de intentos que al entrar.
+pub async fn borrar_cuenta(
+    State(estado): State<Estado>,
+    sesion: Sesion,
+    Json(datos): Json<Confirmacion>,
+) -> Result<StatusCode, ErrorApi> {
+    let email: String = sqlx::query_scalar("SELECT email FROM usuarios WHERE id = $1")
+        .bind(sesion.usuario_id)
+        .fetch_one(&estado.pool)
+        .await?;
+    let id = comprobar_credenciales(&estado, &email, datos.contrasena)
+        .await
+        .map_err(|e| match e {
+            ErrorApi::NoAutenticado(_) => ErrorApi::Prohibido("la contraseña no es correcta"),
+            otro => otro,
+        })?;
+    if id != sesion.usuario_id {
+        return Err(ErrorApi::Interno);
+    }
+    // Las claves ajenas con ON DELETE CASCADE se llevan todo lo demás.
+    sqlx::query("DELETE FROM usuarios WHERE id = $1")
+        .bind(sesion.usuario_id)
+        .execute(&estado.pool)
+        .await?;
+    tracing::info!("cuenta borrada a petición de su dueño");
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// `GET /api/yo/exportar`: todos los datos de la cuenta en JSON (RGPD). Los documentos se añadirán cuando existan.
+pub async fn exportar(State(estado): State<Estado>, sesion: Sesion) -> Result<impl IntoResponse, ErrorApi> {
+    let cuenta = sqlx::query_as::<_, Cuenta>(concat!("SELECT ", columnas_cuenta!(), " FROM usuarios WHERE id = $1"))
+        .bind(sesion.usuario_id)
+        .fetch_one(&estado.pool)
+        .await?;
+    let vehiculos = sqlx::query_as::<_, VehiculoExportado>(
+        "SELECT id, nombre, marca, modelo, anio, combustible, unidad_distancia, matricula, bastidor, creado_en,
+                actualizado_en
+         FROM vehiculos WHERE propietario_id = $1 ORDER BY creado_en, id",
+    )
+    .bind(sesion.usuario_id)
+    .fetch_all(&estado.pool)
+    .await?;
+    let compartidos_por_mi = sqlx::query_as::<_, AccesoExportado>(
+        "SELECT a.vehiculo_id, u.email, a.permiso, a.creado_en
+         FROM vehiculo_accesos a JOIN vehiculos v ON v.id = a.vehiculo_id JOIN usuarios u ON u.id = a.usuario_id
+         WHERE v.propietario_id = $1 ORDER BY a.creado_en",
+    )
+    .bind(sesion.usuario_id)
+    .fetch_all(&estado.pool)
+    .await?;
+    let compartidos_conmigo = sqlx::query_as::<_, CompartidoConmigo>(
+        "SELECT a.vehiculo_id, v.nombre, a.permiso, a.creado_en
+         FROM vehiculo_accesos a JOIN vehiculos v ON v.id = a.vehiculo_id
+         WHERE a.usuario_id = $1 ORDER BY a.creado_en",
+    )
+    .bind(sesion.usuario_id)
+    .fetch_all(&estado.pool)
+    .await?;
+    Ok((
+        [(
+            header::CONTENT_DISPOSITION,
+            "attachment; filename=\"systauto-datos.json\"",
+        )],
+        Json(Exportacion {
+            exportado_en: Utc::now(),
+            cuenta,
+            vehiculos,
+            compartidos_por_mi,
+            compartidos_conmigo,
+        }),
+    ))
+}
+
+#[derive(Serialize)]
+pub struct Exportacion {
+    pub exportado_en: DateTime<Utc>,
+    pub cuenta: Cuenta,
+    pub vehiculos: Vec<VehiculoExportado>,
+    pub compartidos_por_mi: Vec<AccesoExportado>,
+    pub compartidos_conmigo: Vec<CompartidoConmigo>,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+pub struct VehiculoExportado {
+    pub id: Uuid,
+    pub nombre: String,
+    pub marca: Option<String>,
+    pub modelo: Option<String>,
+    pub anio: Option<i16>,
+    pub combustible: Option<String>,
+    pub unidad_distancia: String,
+    pub matricula: Option<String>,
+    pub bastidor: Option<String>,
+    pub creado_en: DateTime<Utc>,
+    pub actualizado_en: DateTime<Utc>,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+pub struct AccesoExportado {
+    pub vehiculo_id: Uuid,
+    pub email: String,
+    pub permiso: String,
+    pub creado_en: DateTime<Utc>,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+pub struct CompartidoConmigo {
+    pub vehiculo_id: Uuid,
+    pub nombre: String,
+    pub permiso: String,
+    pub creado_en: DateTime<Utc>,
 }
 
 #[cfg(test)]

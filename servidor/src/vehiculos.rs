@@ -205,7 +205,7 @@ pub async fn listar(State(estado): State<Estado>, sesion: Sesion) -> Result<Json
 }
 
 /// Lee un vehículo si la sesión tiene algún permiso sobre él.
-async fn leer(estado: &Estado, usuario_id: Uuid, id: Uuid) -> Result<Option<Vehiculo>, ErrorApi> {
+pub(crate) async fn leer(estado: &Estado, usuario_id: Uuid, id: Uuid) -> Result<Option<Vehiculo>, ErrorApi> {
     Ok(sqlx::query_as::<_, Vehiculo>(concat!(
         "SELECT * FROM (SELECT ",
         columnas_vehiculo!(),

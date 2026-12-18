@@ -1,10 +1,12 @@
 //! Servidor de Systauto: API y, más adelante, la web estática.
 
 pub mod auth;
+pub mod compartir;
 pub mod config;
 pub mod cuentas;
 pub mod db;
 pub mod error;
+pub mod limites;
 pub mod salud;
 pub mod vehiculos;
 
@@ -24,6 +26,8 @@ pub struct Estado {
     pub registro_abierto: bool,
     /// Cálculos de contraseña (Argon2, unos 19 MB cada uno) que pueden ir a la vez.
     pub calculos_contrasena: Arc<Semaphore>,
+    /// Intentos fallidos de contraseña por cuenta.
+    pub intentos: Arc<limites::LimiteIntentos>,
 }
 
 impl Estado {
@@ -33,6 +37,7 @@ impl Estado {
             pool,
             registro_abierto,
             calculos_contrasena: Arc::new(Semaphore::new(nucleos.clamp(1, 8))),
+            intentos: Arc::default(),
         }
     }
 }
@@ -42,12 +47,20 @@ pub fn app(estado: Estado) -> Router {
         .route("/cuentas", post(cuentas::crear_cuenta))
         .route("/sesiones", post(cuentas::iniciar_sesion))
         .route("/sesiones/actual", delete(cuentas::cerrar_sesion))
-        .route("/yo", get(cuentas::yo))
+        .route("/yo", get(cuentas::yo).delete(cuentas::borrar_cuenta))
+        .route("/yo/exportar", get(cuentas::exportar))
         .route("/vehiculos", get(vehiculos::listar).post(vehiculos::crear))
         .route(
             "/vehiculos/{id}",
             get(vehiculos::ver).put(vehiculos::cambiar).delete(vehiculos::borrar),
-        );
+        )
+        .route(
+            "/vehiculos/{id}/invitaciones",
+            post(compartir::invitar).delete(compartir::anular_invitaciones),
+        )
+        .route("/vehiculos/{id}/accesos", get(compartir::listar_accesos))
+        .route("/vehiculos/{id}/accesos/{usuario_id}", delete(compartir::quitar_acceso))
+        .route("/invitaciones/aceptar", post(compartir::aceptar));
     Router::new()
         .route("/health", get(salud::salud))
         .nest("/api", api)
