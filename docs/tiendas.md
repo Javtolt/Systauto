@@ -63,9 +63,9 @@ privacidad está en [`privacidad.md`](privacidad.md); su dirección pública, un
   demostración y una cuenta de prueba (ver «Lo que falta»).
 - **Anuncios**: no tiene.
 - **Clasificación de contenido** (cuestionario IARC): categoría «Todas las demás tipos de aplicaciones»; sin
-  violencia, sexo, lenguaje, drogas ni apuestas. ¿Los usuarios interactúan o comparten contenido? Sí, de forma
-  limitada: solo se comparten vehículos con otras cuentas del mismo servidor que el dueño invita. ¿Comparte la
-  ubicación? No. ¿Compras digitales? No. Resultado esperado: PEGI 3.
+  violencia, sexo, lenguaje, drogas ni apuestas. ¿Los usuarios se comunican por voz, texto, imágenes o audio? No
+  (compartir un vehículo con otra cuenta no es comunicarse). ¿Contenido en línea? No. ¿Comparte la ubicación? No.
+  ¿Compras digitales? No. Enviado el 18-dic (correo `javtolt@gmail.com`).
 - **Público objetivo**: 18 años o más (es para conductores). No atrae a niños.
 - **App de noticias, gubernamental, sanitaria, financiera, de VPN**: no.
 - **Seguridad de los datos**. Para Google, «recopilar» es que un dato salga del móvil, aunque vaya al servidor del
@@ -101,8 +101,9 @@ privacidad está en [`privacidad.md`](privacidad.md); su dirección pública, un
 Bloquea la publicación:
 
 1. **Borrar la cuenta desde la app** y desde una página web. La app de Android deja crear cuenta, y Google Play y
-   Apple exigen que también se pueda borrar (ya era una decisión del 11-dic: «borrar todo desde la app»). Falta en
-   el servidor (`DELETE` de la cuenta con todos sus datos y archivos) y en las dos apps.
+   Apple exigen que también se pueda borrar (ya era una decisión del 11-dic: «borrar todo desde la app»). El
+   servidor ya lo permite (PR 5); faltan la opción en las dos apps y una página pública con los pasos, cuya URL va en
+   «Seguridad de los datos» de Play.
 2. **Servidor de demostración** público con HTTPS y una cuenta de prueba con datos de ejemplo (sin matrículas
    reales), para las revisiones de Google y Apple. La contraseña va en el formulario de la tienda, nunca al repo.
 3. **Prueba cerrada en Google Play**: la cuenta de desarrollador es personal, así que una app nueva necesita 12
