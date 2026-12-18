@@ -72,8 +72,21 @@ public struct Copia: Codable, Equatable, Sendable {
     public var pendientes: [Cambio] = []
     public var problemas: [Problema] = []
     public var ultimaSincronizacion: Date?
+    /// Altas que ya salieron hacia el servidor sin confirmación: pueden estar guardadas allí aunque no llegara la
+    /// respuesta. Sus altas pendientes no se juntan con cambios posteriores ni se anulan al borrar, porque el
+    /// servidor no aplicaría los datos nuevos a algo que ya existe, o lo dejaría vivo. Se vacía al descargar todo.
+    public var quizaEnServidor: Set<UUID> = []
 
     public init() {}
+
+    /// Lo que hay que subir ahora. Desde este momento, sus altas pueden llegar al servidor aunque no llegue la
+    /// respuesta, así que ya no se juntan con lo que se haga después.
+    public mutating func empezarSincronizacion() -> [Cambio] {
+        for c in pendientes where c.esAlta {
+            quizaEnServidor.insert(c.objetivo)
+        }
+        return pendientes
+    }
 
     // MARK: Consultas
 
@@ -216,10 +229,12 @@ public struct Copia: Codable, Equatable, Sendable {
     /// crear y luego cambiar es crear con los datos nuevos; crear y luego borrar es no hacer nada.
     mutating func encolar(_ cambio: Cambio) {
         let id = cambio.objetivo
+        let intocable = quizaEnServidor.contains(id)
         func esCrear(_ c: Cambio) -> Bool {
+            guard !intocable else { return false }
             switch c {
-            case .crearVehiculo, .crearRegistro, .crearAviso: c.objetivo == id
-            default: false
+            case .crearVehiculo, .crearRegistro, .crearAviso: return c.objetivo == id
+            default: return false
             }
         }
         func esCambiar(_ c: Cambio) -> Bool {
@@ -255,7 +270,8 @@ public struct Copia: Codable, Equatable, Sendable {
             } else { [] }
             let estabaSinSubir = pendientes.contains(where: esCrear)
             pendientes.removeAll { c in
-                c.objetivo == id || hijos.contains(c.objetivo) || c.vehiculoPadre == id
+                if intocable, c.objetivo == id, c.esAlta { return false }
+                return c.objetivo == id || hijos.contains(c.objetivo) || c.vehiculoPadre == id
             }
             if estabaSinSubir { return }
         default:
@@ -314,6 +330,13 @@ public struct Copia: Codable, Equatable, Sendable {
 }
 
 extension Cambio {
+    var esAlta: Bool {
+        switch self {
+        case .crearVehiculo, .crearRegistro, .crearAviso: true
+        default: false
+        }
+    }
+
     /// Vehículo del que cuelga un registro o aviso nuevo.
     var vehiculoPadre: UUID? {
         switch self {

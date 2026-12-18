@@ -106,6 +106,7 @@ extension Copia {
         avisos = descarga.avisos
         consumos = descarga.consumos
         ultimaSincronizacion = ahora
+        quizaEnServidor = []
         pendientes = []
         for var c in restantes {
             // Si se cambió algo nuevo justo mientras subía, ya existe en el servidor: hay que mandarlo como cambio,

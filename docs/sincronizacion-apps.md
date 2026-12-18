@@ -17,6 +17,9 @@ tienen que cumplir esto mismo y tener pruebas equivalentes. En iPhone vive en
 1. Se aplica a la copia al momento (se ve sin esperar al servidor) y se añade a la cola.
 2. La cola se compacta: crear y luego cambiar = crear con los datos nuevos; crear y luego borrar = nada; dos
    cambios seguidos del mismo elemento = el último; borrar un vehículo quita de la cola lo que colgaba de él.
+   **Solo se compactan altas que nunca han salido del móvil**: si un alta se mandó y no llegó la respuesta, puede
+   estar guardada en el servidor, y un alta repetida no aplica datos nuevos ni se deshace sola. Esas altas se
+   quedan en la cola y lo posterior va detrás como cambio o borrado.
 3. Los avisos recalculan su estado en el móvil con la misma regla que el servidor (`calcular_estado`), para que
    «vencido» y «pronto» sean correctos sin conexión.
 
@@ -29,6 +32,8 @@ tienen que cumplir esto mismo y tener pruebas equivalentes. En iPhone vive en
    - Sin conexión, sesión caducada (401) o fallo del servidor (5xx): se para aquí; lo que queda se sube la próxima
      vez en el mismo orden. Con 401 se pide volver a entrar sin borrar nada.
    - Repetir una alta no duplica: el servidor acepta el `id` del móvil y responde con lo que ya existe.
+   - «Hecho» de un aviso también se puede repetir: el siguiente se calcula desde la fecha y los km que se mandan,
+     no desde el aviso anterior, así que dos veces dan lo mismo.
 2. **Descargar todo** (`/api/yo`, `/api/vehiculos`, los registros de cada vehículo, su consumo si tiene repostajes y
    `/api/avisos?hoy=`), solo si la subida terminó. Lo descargado **sustituye** a la copia: así se entera también de
    lo borrado o cambiado en la web. Es la regla «manda el servidor y gana el último cambio».

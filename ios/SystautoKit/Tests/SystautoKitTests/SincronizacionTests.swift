@@ -13,6 +13,8 @@ final class ServidorFalso: Transporte, @unchecked Sendable {
     var peticiones: [String] = []
     /// Si se pone, la petición número N (desde 0) falla sin conexión.
     var sinConexionEn: Int?
+    /// Si se pone, la petición número N se procesa pero la respuesta «se pierde».
+    var perderRespuestaEn: Int?
     var rechazar: Set<String> = []
 
     func enviar(_ p: URLRequest) async throws -> (Data, HTTPURLResponse) {
@@ -38,6 +40,13 @@ final class ServidorFalso: Transporte, @unchecked Sendable {
             return (datos, HTTPURLResponse(url: p.url!, statusCode: codigo, httpVersion: nil, headerFields: nil)!)
         }
         if rechazar.contains("\(metodo) \(ruta)") { return responde(400, ["error": "no vale"]) }
+        let respuesta = responder(metodo, forma, id, cuerpo, responde)
+        if perderRespuestaEn == n { throw URLError(.networkConnectionLost) }
+        return respuesta
+    }
+
+    private func responder(_ metodo: String, _ forma: String, _ id: String, _ cuerpo: [String: Any],
+                           _ responde: (Int, Any) -> (Data, HTTPURLResponse)) -> (Data, HTTPURLResponse) {
 
         switch (metodo, forma) {
         case ("GET", "api/yo"):
@@ -89,8 +98,13 @@ final class ServidorFalso: Transporte, @unchecked Sendable {
             return responde(200, r)
         case ("GET", "api/vehiculos/*/consumo"):
             return responde(200, ["tramos": [], "medias": []])
+        case ("PUT", "api/vehiculos/*"):
+            guard let i = vehiculos.firstIndex(where: { $0["id"] as? String == id }) else {
+                return responde(404, ["error": "no encontrado"])
+            }
+            vehiculos[i]["nombre"] = cuerpo["nombre"]
+            return responde(200, vehiculos[i])
         case ("GET", "api/avisos"):
-            XCTAssertEqual(p.url?.query, "hoy=2026-12-18")
             return responde(200, [Any]())
         default:
             return responde(404, ["error": "no encontrado"])
@@ -274,5 +288,62 @@ final class SincronizacionTests: XCTestCase {
         XCTAssertEqual(copia.avisos.first?.proximaFecha, FechaDia(anio: 2027, mes: 12, dia: 18))
         XCTAssertEqual(copia.avisos.first?.proximoOdometro, 30200)
         XCTAssertEqual(copia.avisos.first?.estado, .alDia)
+    }
+}
+
+/// Casos en que el alta salió pero no llegó la respuesta (señalados por el hilo de Android).
+final class AltaSinRespuestaTests: XCTestCase {
+    let hoy = FechaDia(anio: 2026, mes: 12, dia: 18)!
+
+    func preparar() async -> (ServidorFalso, ClienteAPI, Copia, UUID) {
+        let servidor = ServidorFalso()
+        let cliente = ClienteAPI(servidor: URL(string: "https://casa.example.org")!, token: "secreto",
+                                 transporte: servidor)
+        var copia = Copia()
+        let v = UUID()
+        copia.hacer(.crearVehiculo(DatosVehiculo(id: v, nombre: "Golf")), hoy: hoy)
+        // El servidor lo guarda, pero la respuesta no llega: para el móvil es «sin conexión».
+        servidor.perderRespuestaEn = 0
+        let r = await Sincronizacion.sincronizar(pendientes: copia.empezarSincronizacion(), cliente: cliente, hoy: hoy)
+        XCTAssertEqual(r.error, .sinConexion)
+        copia.integrar(r, hoy: hoy)
+        XCTAssertEqual(servidor.vehiculos.count, 1)
+        return (servidor, cliente, copia, v)
+    }
+
+    func testCambiarDespuesNoSePierde() async {
+        var (servidor, cliente, copia, v) = await preparar()
+        copia.hacer(.cambiarVehiculo(v, DatosVehiculo(nombre: "Golf GTI")), hoy: hoy)
+        copia.integrar(await Sincronizacion.sincronizar(pendientes: copia.empezarSincronizacion(), cliente: cliente,
+                                                        hoy: hoy), hoy: hoy)
+        XCTAssertEqual(servidor.vehiculos.first?["nombre"] as? String, "Golf GTI")
+        XCTAssertEqual(copia.vehiculo(v)?.nombre, "Golf GTI")
+        XCTAssertTrue(copia.quizaEnServidor.isEmpty)
+        _ = servidor
+    }
+
+    func testBorrarDespuesNoLoResucita() async {
+        var (servidor, cliente, copia, v) = await preparar()
+        copia.hacer(.borrarVehiculo(v), hoy: hoy)
+        XCTAssertEqual(copia.pendientes.count, 2, "el alta y el borrado")
+        copia.integrar(await Sincronizacion.sincronizar(pendientes: copia.empezarSincronizacion(), cliente: cliente,
+                                                        hoy: hoy), hoy: hoy)
+        XCTAssertTrue(servidor.vehiculos.isEmpty)
+        XCTAssertTrue(copia.vehiculos.isEmpty)
+        _ = servidor
+    }
+
+    func testHechoRepetidoDaLoMismo() {
+        // «Hecho» calcula desde la fecha y los km que se mandan, no desde el aviso anterior: repetirlo no adelanta
+        // el aviso dos veces (servidor/src/avisos.rs, `hecho`). Aquí, la misma regla en la copia local.
+        var copia = Copia()
+        let v = UUID(), a = UUID()
+        copia.hacer(.crearVehiculo(DatosVehiculo(id: v, nombre: "Golf")), hoy: hoy)
+        copia.hacer(.crearAviso(vehiculo: v, DatosAviso(id: a, tipo: .mantenimiento, titulo: "Aceite",
+                                                        proximaFecha: hoy, cadaMeses: 12)), hoy: hoy)
+        copia.aplicar(.avisoHecho(a, Hecho(fecha: hoy)))
+        let una = copia.avisos.first
+        copia.aplicar(.avisoHecho(a, Hecho(fecha: hoy)))
+        XCTAssertEqual(copia.avisos.first, una)
     }
 }

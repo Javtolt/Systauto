@@ -115,7 +115,8 @@ final class Libreta {
         repeat {
             repetirSincronizacion = false
             let hoy = FechaDia.hoy()
-            let resultado = await Sincronizacion.sincronizar(pendientes: copia.pendientes, cliente: cliente, hoy: hoy)
+            let enviando = copia.empezarSincronizacion()
+            let resultado = await Sincronizacion.sincronizar(pendientes: enviando, cliente: cliente, hoy: hoy)
             copia.integrar(resultado, hoy: hoy)
             guardar()
             switch resultado.error {
