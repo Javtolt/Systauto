@@ -4,6 +4,7 @@ import SystautoKit
 struct Ajustes: View {
     @EnvironmentObject private var libreta: Libreta
     @State private var confirmarSalida = false
+    @State private var borrarCuenta = false
 
     var body: some View {
         NavigationStack {
@@ -55,6 +56,9 @@ struct Ajustes: View {
 
                 Section {
                     Button("Cerrar sesión", role: .destructive) { confirmarSalida = true }
+                    if libreta.conectado {
+                        Button("Borrar cuenta", role: .destructive) { borrarCuenta = true }
+                    }
                 } footer: {
                     Text("Systauto es software libre (AGPL-3.0).")
                 }
@@ -63,6 +67,7 @@ struct Ajustes: View {
             .confirmationDialog(textoSalida, isPresented: $confirmarSalida, titleVisibility: .visible) {
                 Button("Cerrar sesión", role: .destructive) { Task { await libreta.salir() } }
             }
+            .sheet(isPresented: $borrarCuenta) { BorrarCuenta().environmentObject(libreta) }
         }
     }
 

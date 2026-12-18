@@ -94,8 +94,27 @@ final class Libreta: ObservableObject {
 
     /// Cierra la sesión en el servidor (si se llega) y borra del iPhone el token y la copia.
     func salir() async {
-        generacion += 1
         if let cliente { try? await cliente.cerrarSesion() }
+        olvidarTodo()
+    }
+
+    /// Borra la cuenta en el servidor y, solo si el servidor lo confirma, todo lo de este iPhone (copia, cambios sin
+    /// subir, token, servidor y correo). Si falla (contraseña, sin conexión…), el iPhone no toca nada y lanza el motivo.
+    func borrarCuenta(contrasena: String) async throws {
+        guard let cliente else { throw MensajeError("Vuelve a entrar antes de borrar la cuenta.") }
+        do {
+            try await cliente.borrarCuenta(contrasena: contrasena)
+        } catch ErrorAPI.sinConexion {
+            // Puede que la petición llegara y se perdiera la respuesta: no se afirma que no se haya borrado.
+            throw MensajeError("No se llega a tu servidor. Hace falta conexión para borrar la cuenta.")
+        } catch ErrorAPI.noAutenticado(_) {
+            throw MensajeError("La sesión ya no vale. Vuelve a entrar y repítelo.")
+        }
+        olvidarTodo()
+    }
+
+    private func olvidarTodo() {
+        generacion += 1
         Llavero.borrar()
         almacen?.borrar()
         token = nil

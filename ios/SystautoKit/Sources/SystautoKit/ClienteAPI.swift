@@ -17,6 +17,8 @@ public enum ErrorAPI: Error, Equatable, Sendable {
     case noEncontrado
     /// 409
     case conflicto(String)
+    /// 429: demasiados intentos fallidos con la contraseña; hay que esperar.
+    case demasiadosIntentos
     /// 5xx u otra respuesta inesperada.
     case servidor(Int)
     /// La respuesta no se entiende (otra versión del servidor, o no es un servidor de Systauto).
@@ -37,6 +39,7 @@ public enum ErrorAPI: Error, Equatable, Sendable {
         case .sinConexion: "No se puede conectar con el servidor."
         case .noAutenticado(let t), .noValida(let t), .prohibido(let t), .conflicto(let t): t.prefix(1).uppercased() + t.dropFirst()
         case .noEncontrado: "Ya no existe o no tienes acceso."
+        case .demasiadosIntentos: "Demasiados intentos fallidos. Prueba dentro de un rato."
         case .servidor(let codigo): "El servidor ha fallado (\(codigo))."
         case .respuestaRara: "El servidor ha respondido algo que la app no entiende."
         case .otraCuenta: "La sesión es de otra cuenta. Vuelve a entrar."
@@ -123,6 +126,13 @@ public struct ClienteAPI: Sendable {
 
     public func yo() async throws -> Cuenta {
         try await pedir("GET", "yo")
+    }
+
+    /// Borra la cuenta en el servidor, con todos sus vehículos y lo que cuelga de ellos. Pide la contraseña otra vez:
+    /// si no es la buena responde `prohibido`, y tras varios fallos, `demasiadosIntentos`. No se puede deshacer.
+    public func borrarCuenta(contrasena: String) async throws {
+        struct Confirmacion: Encodable { let contrasena: String }
+        let _: Vacio = try await pedir("DELETE", "yo", cuerpo: Confirmacion(contrasena: contrasena))
     }
 
     // MARK: Vehículos
@@ -239,6 +249,7 @@ public struct ClienteAPI: Sendable {
         case 403: throw ErrorAPI.prohibido(Self.texto(datos))
         case 404: throw ErrorAPI.noEncontrado
         case 409: throw ErrorAPI.conflicto(Self.texto(datos))
+        case 429: throw ErrorAPI.demasiadosIntentos
         // 422: el servidor (Axum) no ha podido leer el cuerpo. Es definitivo, igual que un 400.
         case 422: throw ErrorAPI.noValida(Self.texto(datos))
         default: throw ErrorAPI.servidor(respuesta.statusCode)

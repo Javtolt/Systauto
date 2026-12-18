@@ -105,5 +105,22 @@ final class ServidorRealTests: XCTestCase {
         } catch let error as ErrorAPI {
             guard case .noAutenticado = error else { return XCTFail("\(error)") }
         }
+
+        // Borrar la cuenta: con la contraseña mala no hace nada; con la buena, se borra y ya no se puede entrar.
+        cliente.token = try await cliente.iniciarSesion(email: email, contrasena: contrasena).token
+        do {
+            try await cliente.borrarCuenta(contrasena: "otra contraseña cualquiera")
+            XCTFail("con la contraseña mala no debe borrar")
+        } catch let error as ErrorAPI {
+            guard case .prohibido = error else { return XCTFail("\(error)") }
+        }
+        _ = try await cliente.yo()
+        try await cliente.borrarCuenta(contrasena: contrasena)
+        do {
+            _ = try await cliente.iniciarSesion(email: email, contrasena: contrasena)
+            XCTFail("la cuenta borrada no debe poder entrar")
+        } catch let error as ErrorAPI {
+            guard case .noAutenticado = error else { return XCTFail("\(error)") }
+        }
     }
 }

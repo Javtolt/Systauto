@@ -73,7 +73,8 @@ siguiente (último usado: 23).
       es el definitivo, `io.github.javtolt.systauto` (decidido el 18-dic).
     - Avisar dentro de los formularios si no se pudo guardar en el iPhone (hoy el formulario no se cierra y el
       aviso sale en la lista de vehículos; solo pasa con el disco lleno).
-    - Compartir vehículos (punto 12) y exportar o borrar la cuenta (punto 16) cuando lleguen a la API.
+    - Compartir vehículos (punto 12) y exportar los datos (punto 16) cuando lleguen a la API. Borrar la cuenta ya
+      está en Ajustes (pide la contraseña y borra también la copia del iPhone).
     - Pasar la app a Swift 6 estricto (hoy el núcleo ya lo está; la app compila en modo Swift 5).
     - Crear la primera cuenta desde la app (hoy se crea desde la API o la web).
 27. **«Hecho» de un aviso que no se pueda repetir encima de una edición posterior** (servidor, `avisos.rs`): si el
