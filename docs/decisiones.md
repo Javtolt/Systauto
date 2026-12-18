@@ -4,6 +4,8 @@ Lo que se decidió y por qué. Al revisar, no se propone deshacerlo sin hablarlo
 
 | Fecha | Decisión | Por qué |
 | --- | --- | --- |
+| 2026-12-18 | **Compartir con invitaciones de un solo uso** (token que caduca a los 7 días), no buscando a la otra persona por su correo | Buscar por correo dejaría averiguar quién tiene cuenta. El token se manda por donde se quiera y en la base solo queda su SHA-256 |
+| 2026-12-18 | **Límite de intentos de contraseña por cuenta, en memoria**: 5 fallos en 15 minutos bloquean esa cuenta (429) hasta que pase la ventana; cuenta también los correos que no existen | Frena la fuerza bruta sin depender de la IP (detrás de un proxy todas son la misma). Coste: alguien puede bloquear el acceso de otro durante 15 minutos, y con varios procesos cada uno lleva su cuenta |
 | 2026-12-16 | **Contraseñas con Argon2id y sesiones con token opaco** (32 bytes aleatorios; en la base solo su SHA-256), de 30 días | Argon2id es lo que recomienda OWASP. Un token opaco se puede revocar al momento (cerrar sesión, borrar la cuenta), cosa que un JWT no permite sin una lista aparte; y quien lea la base no puede usar los tokens |
 | 2026-12-16 | **La primera cuenta es la de administración; el registro está cerrado por defecto** (`SYSTAUTO_REGISTRO_ABIERTO`) | Sin usuario ni contraseña por defecto. Coste: en una instalación nueva expuesta, quien llegue primero crea la cuenta; por eso escucha solo en el propio equipo hasta que el usuario lo cambie |
 | 2026-12-16 | **Permisos de vehículo en el propio SQL**: propietario, edición o lectura; un vehículo ajeno responde 404, igual que uno que no existe | La regla vive en un solo trozo de SQL que usan todas las consultas, sin hueco entre comprobar y cambiar; el 404 no revela lo que es de otro |
