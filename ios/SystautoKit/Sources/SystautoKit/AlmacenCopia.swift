@@ -18,10 +18,15 @@ public struct AlmacenCopia: Sendable {
         return AlmacenCopia(url: carpeta.appendingPathComponent("copia.json"))
     }
 
-    /// `nil` si no hay copia o no se puede leer (otra versión): se vuelve a descargar.
-    public func leer() -> Copia? {
+    /// La copia de `dueno` (ver `Copia.dueno`). `nil` si no hay, no se puede leer (otra versión) o es de otra
+    /// cuenta u otro servidor: en ese caso se borra y se vuelve a descargar.
+    public func leer(dueno: String) -> Copia? {
         guard let datos = try? Data(contentsOf: url) else { return nil }
-        return try? JSON.decodificador.decode(Copia.self, from: datos)
+        guard let copia = try? JSON.decodificador.decode(Copia.self, from: datos), copia.dueno == dueno else {
+            borrar()
+            return nil
+        }
+        return copia
     }
 
     public func guardar(_ copia: Copia) throws {

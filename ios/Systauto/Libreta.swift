@@ -28,7 +28,7 @@ final class Libreta {
         servidor = preferencias.string(forKey: "servidor").flatMap(URL.init(string:))
         email = preferencias.string(forKey: "email")
         token = Llavero.leer()
-        if servidor != nil, let guardada = almacen?.leer() {
+        if let servidor, let email, let guardada = almacen?.leer(dueno: Copia.dueno(servidor: servidor, email: email)) {
             copia = guardada
             copia.recalcularAvisos(hoy: .hoy())
         }
@@ -61,9 +61,11 @@ final class Libreta {
         }
         let sesion = try await anonimo.iniciarSesion(email: correo, contrasena: contrasena)
 
-        let mismaCuenta = url == servidor && correo == self.email
-        if !mismaCuenta {
+        let dueno = Copia.dueno(servidor: url, email: correo)
+        if copia.dueno != dueno {
+            // Otra cuenta u otro servidor: nada de la copia anterior se enseña ni se sube.
             copia = Copia()
+            copia.dueno = dueno
             almacen?.borrar()
         }
         Llavero.guardar(sesion.token)
@@ -105,7 +107,9 @@ final class Libreta {
 
     /// Sube lo pendiente y descarga todo. Si ya hay una en marcha, se repite al terminar.
     func sincronizar() async {
-        guard let cliente else { return }
+        guard let cliente, let email, copia.dueno == Copia.dueno(servidor: cliente.servidor, email: email) else {
+            return
+        }
         if sincronizando {
             repetirSincronizacion = true
             return
@@ -117,6 +121,7 @@ final class Libreta {
             let hoy = FechaDia.hoy()
             let enviando = copia.empezarSincronizacion()
             let resultado = await Sincronizacion.sincronizar(pendientes: enviando, cliente: cliente, hoy: hoy)
+            guard copia.dueno == Copia.dueno(servidor: cliente.servidor, email: email) else { return }
             copia.integrar(resultado, hoy: hoy)
             guardar()
             switch resultado.error {

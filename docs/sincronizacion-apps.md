@@ -10,6 +10,8 @@ tienen que cumplir esto mismo y tener pruebas equivalentes. En iPhone vive en
 - Una **copia completa**: cuenta, vehículos, registros, avisos y el último consumo calculado de cada vehículo.
 - Una **cola de cambios pendientes**, en orden. Todo lo que se crea en el móvil lleva ya su UUID.
 - Los **problemas**: cambios que el servidor rechazó, para enseñárselos al usuario.
+- La copia lleva **de quién es** (servidor y correo). Si al abrir o al entrar no coincide con la sesión, se borra
+  sin enseñarla ni subir sus cambios.
 - El token de sesión va aparte, en el almacén seguro del sistema (Llavero en iPhone), nunca en la copia.
 
 ## Al cambiar algo
@@ -37,6 +39,8 @@ tienen que cumplir esto mismo y tener pruebas equivalentes. En iPhone vive en
 2. **Descargar todo** (`/api/yo`, `/api/vehiculos`, los registros de cada vehículo, su consumo si tiene repostajes y
    `/api/avisos?hoy=`), solo si la subida terminó. Lo descargado **sustituye** a la copia: así se entera también de
    lo borrado o cambiado en la web. Es la regla «manda el servidor y gana el último cambio».
+   Si la subida terminó pero la descarga se corta, lo aceptado sale de la cola y sigue en la copia tal como se
+   apuntó (no desaparece de la pantalla).
 3. **Volver a aplicar** encima solo los cambios hechos mientras tanto. Si uno es un alta de algo que ya existe en
    el servidor (se editó justo mientras subía), se convierte en un cambio, porque un alta repetida no toca los datos.
 

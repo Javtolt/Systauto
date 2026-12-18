@@ -30,6 +30,8 @@ struct Repostaje: View {
 
     private var unidad: UnidadCantidad { vehiculo.combustible == .electrico ? .kwh : .l }
     private var ultimoLleno: Registro? { libreta.copia.ultimoLleno(de: vehiculo.id) }
+    /// Km del último lleno en la unidad del vehículo (la del trip).
+    private var kmUltimoLleno: Int? { libreta.copia.kmUltimoLleno(de: vehiculo.id, en: vehiculo.unidadDistancia) }
 
     var body: some View {
         NavigationStack {
@@ -76,7 +78,7 @@ struct Repostaje: View {
                     Text("Se propone el número más parecido a los últimos km apuntados. Compruébalo.")
                 }
 
-                if usarTrip, let base = ultimoLleno, let baseKm = base.odometro {
+                if usarTrip, let base = ultimoLleno, let baseKm = kmUltimoLleno {
                     Section {
                         Picker("¿Pusiste el trip a cero en el último lleno (\(Formato.fecha(base.fecha)))?",
                                selection: $tripACero) {
@@ -136,7 +138,7 @@ struct Repostaje: View {
     /// Km totales que se guardarán: los escritos, o los del último lleno más el trip si se puso a cero.
     private var kmFinal: Int? {
         if usarTrip {
-            guard tripACero == true, let t = Numeros.kilometros(trip), let base = ultimoLleno?.odometro else { return nil }
+            guard tripACero == true, let t = Numeros.kilometros(trip), let base = kmUltimoLleno else { return nil }
             return Lectura.kmDesdeTrip(kmUltimoLleno: base, trip: t)
         }
         return Numeros.kilometros(km)

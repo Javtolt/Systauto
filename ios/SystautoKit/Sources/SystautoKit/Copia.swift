@@ -76,6 +76,13 @@ public struct Copia: Codable, Equatable, Sendable {
     /// respuesta. Sus altas pendientes no se juntan con cambios posteriores ni se anulan al borrar, porque el
     /// servidor no aplicaría los datos nuevos a algo que ya existe, o lo dejaría vivo. Se vacía al descargar todo.
     public var quizaEnServidor: Set<UUID> = []
+    /// De quién es esta copia («servidor|correo»). Una copia de otra cuenta u otro servidor no se usa nunca: ni se
+    /// enseña ni se suben sus cambios.
+    public var dueno: String?
+
+    public static func dueno(servidor: URL, email: String) -> String {
+        "\(servidor.absoluteString)|\(email.lowercased())"
+    }
 
     public init() {}
 
@@ -109,6 +116,12 @@ public struct Copia: Codable, Equatable, Sendable {
             guard let o = r.odometro else { return nil }
             return Distancia.convertir(o, de: r.unidadDistancia, a: unidad)
         }.max()
+    }
+
+    /// Km del último lleno pasados a `unidad`, para sumarle el trip (que el cuadro da en la unidad del vehículo).
+    public func kmUltimoLleno(de vehiculo: UUID, en unidad: UnidadDistancia) -> Int? {
+        guard let r = ultimoLleno(de: vehiculo), let o = r.odometro else { return nil }
+        return Distancia.convertir(o, de: r.unidadDistancia, a: unidad)
     }
 
     /// Último repostaje con el depósito lleno y km apuntados (base para el trip).

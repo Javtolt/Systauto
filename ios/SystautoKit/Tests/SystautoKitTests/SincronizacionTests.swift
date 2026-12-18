@@ -347,3 +347,51 @@ final class AltaSinRespuestaTests: XCTestCase {
         XCTAssertEqual(copia.avisos.first, una)
     }
 }
+
+/// Fallos que Codex encontró en Android (PR 10), comprobados aquí.
+final class FallosDeAndroidTests: XCTestCase {
+    let hoy = FechaDia(anio: 2026, mes: 12, dia: 18)!
+
+    func testLaCopiaDeOtraCuentaNoSeLee() throws {
+        let carpeta = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: carpeta, withIntermediateDirectories: true)
+        let almacen = AlmacenCopia(url: carpeta.appendingPathComponent("copia.json"))
+        let casa = URL(string: "https://casa.example.org")!
+        var copia = Copia()
+        copia.dueno = Copia.dueno(servidor: casa, email: "A@example.org")
+        copia.hacer(.crearVehiculo(DatosVehiculo(id: UUID(), nombre: "De A")), hoy: hoy)
+        try almacen.guardar(copia)
+
+        XCTAssertNotNil(almacen.leer(dueno: Copia.dueno(servidor: casa, email: "a@example.org")))
+        XCTAssertNil(almacen.leer(dueno: Copia.dueno(servidor: casa, email: "b@example.org")),
+                     "ni sus datos ni sus cambios pendientes")
+        XCTAssertNil(almacen.leer(dueno: Copia.dueno(servidor: casa, email: "a@example.org")),
+                     "y se ha borrado del iPhone")
+    }
+
+    func testLoAceptadoSigueVisibleSiSeCortaLaDescarga() async {
+        let servidor = ServidorFalso()
+        let cliente = ClienteAPI(servidor: URL(string: "https://casa.example.org")!, token: "secreto",
+                                 transporte: servidor)
+        var copia = Copia()
+        let v = UUID()
+        copia.hacer(.crearVehiculo(DatosVehiculo(id: v, nombre: "Golf")), hoy: hoy)
+        servidor.sinConexionEn = 1  // el alta llega; la descarga (GET /api/yo) se corta
+        let r = await Sincronizacion.sincronizar(pendientes: copia.empezarSincronizacion(), cliente: cliente, hoy: hoy)
+        XCTAssertEqual(r.error, .sinConexion)
+        copia.integrar(r, hoy: hoy)
+        XCTAssertTrue(copia.pendientes.isEmpty, "ya está en el servidor")
+        XCTAssertEqual(copia.vehiculo(v)?.nombre, "Golf", "y se sigue viendo")
+    }
+
+    func testElTripSeSumaEnLaUnidadDelVehiculo() {
+        var copia = Copia()
+        let v = UUID()
+        copia.vehiculos = [Vehiculo(id: v, nombre: "Mustang", unidadDistancia: .km, permiso: .propietario)]
+        // El último lleno se apuntó cuando el vehículo iba en millas.
+        copia.registros = [Registro(id: UUID(), vehiculoId: v, tipo: .repostaje, fecha: hoy, odometro: 1000,
+                                    unidadDistancia: .mi, depositoLleno: true)]
+        XCTAssertEqual(copia.kmUltimoLleno(de: v, en: .km), 1609)
+        XCTAssertEqual(copia.kmUltimoLleno(de: v, en: .mi), 1000)
+    }
+}
