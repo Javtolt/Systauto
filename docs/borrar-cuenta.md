@@ -1,0 +1,82 @@
+# Cómo borrar tu cuenta de Systauto
+
+Última actualización: 18 de diciembre de 2026.
+
+Esta página explica cómo borrar tu cuenta de **Systauto** (apps de iPhone y Android, desarrollador: Javtolt) y qué
+pasa con tus datos. Es la página que enlazan las fichas de Google Play y de la App Store.
+
+## Antes de nada: dónde están tus datos
+
+Systauto es un programa libre que cada uno instala en **su propio servidor** (en casa, en Home Assistant o en un
+servidor que gestiona otra persona). Tu cuenta y tus datos están **en ese servidor**, no en uno del desarrollador.
+Por eso la cuenta se borra en tu servidor, y lo puedes hacer tú mismo de cualquiera de estas formas.
+
+## 1. Desde la app (lo más fácil)
+
+1. Abre Systauto y entra en **Ajustes**.
+2. Pulsa **Borrar cuenta**.
+3. Lee lo que se va a borrar, escribe tu **contraseña** y confirma.
+
+Hace falta conexión con tu servidor. Si la contraseña no es correcta, no se borra nada; tras varios intentos
+fallidos hay que esperar un rato.
+
+## 2. Sin la app
+
+Si ya no tienes la app instalada, puedes borrarla desde un ordenador con estas dos órdenes (cambia la dirección del
+servidor, tu correo y tu contraseña):
+
+```sh
+# 1. Entrar y obtener una sesión
+curl -s -X POST https://tu-servidor/api/sesiones \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"tu@correo","contrasena":"tu contraseña"}'
+# Responde con {"token":"…"}: copia ese valor.
+
+# 2. Borrar la cuenta (vuelve a pedir la contraseña)
+curl -s -X DELETE https://tu-servidor/api/yo \
+  -H 'Authorization: Bearer EL_TOKEN' \
+  -H 'Content-Type: application/json' \
+  -d '{"contrasena":"tu contraseña"}'
+```
+
+Si no te ves con esto, **pídeselo a quien administre tu servidor**, que puede borrarla por ti. Si el servidor
+es tuyo, borrarlo entero (por ejemplo, el contenedor de Docker y su volumen de datos) también borra todo.
+
+¿Quieres guardar una copia antes? Con la sesión del paso 1, `GET https://tu-servidor/api/yo/exportar` devuelve todos
+tus datos en un archivo JSON.
+
+## Qué se borra
+
+Al borrar la cuenta se borran **de verdad y al momento** (no se marcan como borrados ni se guardan aparte):
+
+- Tu cuenta: correo, contraseña (guardada cifrada) y preferencias.
+- Todas tus sesiones abiertas, en cualquier móvil u ordenador.
+- **Tus vehículos** con todo lo suyo: registros, gastos, repostajes, avisos y consumo. Si compartías alguno con otra
+  persona, **también desaparece para ella**.
+- Tus accesos a vehículos que otras personas compartían contigo (esos vehículos siguen siendo de su dueño).
+- En el móvil desde el que lo borras: la copia de los datos, los cambios aún sin subir, la sesión y la dirección del
+  servidor.
+
+## Qué se queda
+
+- **Copias de seguridad del servidor**: si quien administra tu servidor hace copias de seguridad, tus datos pueden
+  seguir en ellas hasta que esas copias se borren o se sustituyan. Depende de cómo las haga; pregúntale.
+- **Otros móviles** en los que tuvieras la sesión abierta: su sesión deja de valer al momento, pero la copia local
+  se queda en ese móvil hasta que cierres sesión en él o desinstales la app.
+- El desarrollador de Systauto **no tiene ninguna copia** de tus datos: la app no se conecta a ningún servidor suyo.
+
+## Dudas
+
+Escribe a **javtolt@gmail.com**. Más información en la [política de privacidad](privacidad.md).
+
+---
+
+## In English (summary)
+
+Systauto stores your account on **the server you chose** (usually your own), not on a server run by the developer.
+To delete your account: open the app → **Settings (Ajustes)** → **Delete account (Borrar cuenta)** → enter your
+password and confirm. Without the app, send `DELETE /api/yo` with your password to your server (commands above), or
+ask your server's administrator. Deletion is immediate and permanent: your account, sessions, vehicles and all their
+records, reminders and expenses are deleted (shared vehicles you own disappear for the people you shared them with),
+plus the copy on the phone you delete it from. Your data may remain in your server's backups until they are rotated;
+the developer holds no copy. Contact: javtolt@gmail.com.

@@ -24,6 +24,7 @@ mueve o renombra algo importante.
 - `docs/CLA.md`: acuerdo de licencia de colaborador. `docs/consejo-alcance-v1.md`: consejo sobre el alcance de la
   primera versión.
 - `docs/neon.md`: base de pruebas alojada y cómo se configura su secreto.
+- `docs/borrar-cuenta.md`: página pública de cómo borrar la cuenta (la enlazan Google Play y la App Store).
 
 ## Workflows y scripts
 
