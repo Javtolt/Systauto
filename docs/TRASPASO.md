@@ -69,6 +69,9 @@ siguiente (último usado: 25; el 23 es de la app de iPhone).
       artefacto de la CI de cada PR.
     - Icono definitivo, firma de la versión de publicación (clave fuera del repositorio) y ficha de Google Play (necesita
       el servidor de demostración, punto 20).
+    - «Hecho» repetido tras perderse la respuesta: si entre medias otro dispositivo cambia la repetición del aviso, el
+      servidor recalcula con la regla nueva. Arreglarlo necesita que el servidor reconozca la operación repetida (un id
+      de operación) o una versión del aviso; vale para las dos apps.
     - Sincronizar en segundo plano (WorkManager) y avisos como notificaciones; hoy sincroniza al abrir la app, tras
       cada cambio y al volver la red con la app abierta.
     - Compartir vehículos (punto 12) y exportar o borrar la cuenta (punto 16) cuando lleguen a la API.

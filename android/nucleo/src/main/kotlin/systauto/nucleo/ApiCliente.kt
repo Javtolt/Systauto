@@ -50,6 +50,10 @@ class ApiCliente(
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(30, TimeUnit.SECONDS)
+            // Sin seguir redirecciones: una 307/308 reenviaría la contraseña o los datos a otra dirección (y quizá
+            // sin HTTPS). Una redirección se trata como fallo del servidor: no se pierde nada y se reintenta luego.
+            .followRedirects(false)
+            .followSslRedirects(false)
             .build()
 
         /**

@@ -85,11 +85,10 @@ fun FormAviso(p: Pantalla.EditarAviso, vista: Vista, acciones: Acciones) {
             antelacionDistancia = antes?.antelacionDistancia,
         )
         if (antes == null) {
-            acciones.cambiar(Cambio.CrearAviso(v.id, d.copy(id = Repositorio.nuevoId())))
+            acciones.cambiar(Cambio.CrearAviso(v.id, d.copy(id = Repositorio.nuevoId()))) { acciones.nav.atras() }
         } else {
-            acciones.cambiar(Cambio.CambiarAviso(antes.id, d))
+            acciones.cambiar(Cambio.CambiarAviso(antes.id, d)) { acciones.nav.atras() }
         }
-        acciones.nav.atras()
     }
 
     Scaffold(
@@ -126,8 +125,7 @@ fun FormAviso(p: Pantalla.EditarAviso, vista: Vista, acciones: Acciones) {
             "Se borra el aviso «${antes.titulo}».",
             alConfirmar = {
                 borrar = false
-                acciones.cambiar(Cambio.BorrarAviso(antes.id, antes.titulo))
-                acciones.nav.atras()
+                acciones.cambiar(Cambio.BorrarAviso(antes.id, antes.titulo)) { acciones.nav.atras() }
             },
             alCancelar = { borrar = false },
         )
@@ -155,9 +153,10 @@ fun FormAviso(p: Pantalla.EditarAviso, vista: Vista, acciones: Acciones) {
                         kmHecho.isNotBlank() && (kmNum == null || kmNum > 9_000_000) -> error = "Km no válidos."
                         antes.cadaDistancia != null && kmNum == null -> error = "Este aviso se repite por km: escribe los km."
                         else -> {
-                            acciones.cambiar(Cambio.MarcarHecho(antes.id, antes.titulo, Hecho(fechaHecho, kmNum)))
                             hecho = false
-                            acciones.nav.atras()
+                            acciones.cambiar(Cambio.MarcarHecho(antes.id, antes.titulo, Hecho(fechaHecho, kmNum))) {
+                                acciones.nav.atras()
+                            }
                         }
                     }
                 }) { Text("Hecho") }

@@ -3,6 +3,7 @@ package io.github.javtolt.systauto
 import android.app.Application
 import android.net.ConnectivityManager
 import android.net.Network
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -97,10 +98,31 @@ class Contenedor(private val app: Application) {
         ambito.launch { r.sincronizar() }
     }
 
-    fun cambiar(cambio: Cambio) {
+    private val _fallo = MutableStateFlow<String?>(null)
+
+    /** Un cambio que no se pudo guardar en el móvil, para avisar (el formulario se queda abierto). */
+    val fallo: StateFlow<String?> = _fallo.asStateFlow()
+
+    fun olvidarFallo() {
+        _fallo.value = null
+    }
+
+    /**
+     * Apunta un cambio. Solo cuando ya está escrito en el archivo se llama a `despues` (cerrar el formulario): si no
+     * se puede guardar (por ejemplo, sin espacio), se avisa y no se da por hecho.
+     */
+    fun cambiar(cambio: Cambio, despues: () -> Unit) {
         val r = _repo.value ?: return
         ambito.launch {
-            r.apuntar(cambio)
+            try {
+                r.apuntar(cambio)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _fallo.value = "No se ha podido guardar en el móvil. ¿Queda espacio libre? El cambio no se ha apuntado."
+                return@launch
+            }
+            despues()
             r.sincronizar()
         }
     }

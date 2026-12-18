@@ -21,29 +21,48 @@ object Numeros {
         if (t.isEmpty() || t.length > 20 || !t.matches(Regex("""[0-9.,]+"""))) return null
         val ultimaComa = t.lastIndexOf(',')
         val ultimoPunto = t.lastIndexOf('.')
+        // Miles bien agrupados: «1.234.567» sí, «12,3,4» no (antes se leía como 1234).
+        fun miles(entero: String, sep: Char) = entero.matches(Regex("""[0-9]{1,3}(\Q$sep\E[0-9]{3})*"""))
         val normal = when {
             ultimaComa >= 0 && ultimoPunto >= 0 -> {
                 // El que va último es el decimal; el otro, de miles.
-                if (ultimaComa > ultimoPunto) t.replace(".", "").replace(',', '.') else t.replace(",", "")
+                val (dec, mil) = if (ultimaComa > ultimoPunto) ',' to '.' else '.' to ','
+                val corte = t.lastIndexOf(dec)
+                val entero = t.substring(0, corte)
+                val fraccion = t.substring(corte + 1)
+                if (!miles(entero, mil) || fraccion.isEmpty() || !fraccion.all(Char::isDigit)) return null
+                entero.replace(mil.toString(), "") + "." + fraccion
             }
             ultimaComa >= 0 || ultimoPunto >= 0 -> {
                 val sep = if (ultimaComa >= 0) ',' else '.'
                 // Un separador una sola vez es el decimal («45.670» litros son 45,67); repetido, de miles.
-                if (t.count { it == sep } > 1) t.replace(sep.toString(), "") else t.replace(sep, '.')
+                if (t.count { it == sep } > 1) {
+                    if (!miles(t, sep)) return null
+                    t.replace(sep.toString(), "")
+                } else {
+                    t.replace(sep, '.')
+                }
             }
             else -> t
         }
-        if (normal.count { it == '.' } > 1 || normal == ".") return null
+        if (normal.count { it == '.' } > 1 || normal.startsWith('.') || normal.endsWith('.')) return null
         return normal.toBigDecimalOrNull()
     }
 
-    /** Importe en céntimos («12,34» → 1234). Redondea al céntimo más cercano. `null` si no es válido o es negativo. */
-    fun centimos(texto: String): Long? =
-        decimal(texto)?.let { d -> runCatching { d.movePointRight(2).setScale(0, RoundingMode.HALF_UP).longValueExact() }.getOrNull() }
+    /**
+     * Importe en céntimos («12,34» → 1234). `null` si no es válido, es negativo o lleva más de dos decimales
+     * («12,3456» no se redondea en silencio: se pide que se corrija).
+     */
+    fun centimos(texto: String): Long? = exacto(texto, 2)
 
-    /** Cantidad en milésimas («45,67» litros → 45670). */
-    fun milesimas(texto: String): Long? =
-        decimal(texto)?.let { d -> runCatching { d.movePointRight(3).setScale(0, RoundingMode.HALF_UP).longValueExact() }.getOrNull() }
+    /** Cantidad en milésimas («45,67» litros → 45670). Como mucho tres decimales. */
+    fun milesimas(texto: String): Long? = exacto(texto, 3)
+
+    private fun exacto(texto: String, decimales: Int): Long? {
+        val d = decimal(texto) ?: return null
+        if (d.stripTrailingZeros().scale() > decimales) return null
+        return runCatching { d.movePointRight(decimales).setScale(0, RoundingMode.UNNECESSARY).longValueExact() }.getOrNull()
+    }
 
     /** Cuentakilómetros entero («123.456» → 123456). Los decimales no cuentan. */
     fun entero(texto: String): Long? {

@@ -133,17 +133,21 @@ class Repositorio(
         sincronizadoEn = g.sincronizadoEn,
     )
 
-    /** Cambia lo guardado, lo escribe en el archivo y actualiza la vista. */
+    /**
+     * Cambia lo guardado: primero lo escribe en el archivo y solo después lo da por bueno. Si no se puede escribir
+     * (sin espacio), lanza el fallo y nada cambia, ni en memoria ni en pantalla.
+     */
     private suspend fun guardar(cambiar: (EstadoGuardado) -> EstadoGuardado) = cerrojo.withLock {
         if (cerrado) return@withLock
-        guardado = cambiar(guardado)
-        almacen.escribir(JsonLocal.encodeToString(guardado))
+        val nuevo = cambiar(guardado)
+        almacen.escribir(JsonLocal.encodeToString(nuevo))
+        guardado = nuevo
         _vista.update { vistaDe(guardado, it) }
     }
 
     fun hoy(): LocalDate = LocalDate.now(reloj)
 
-    /** Apunta un cambio: se ve al momento y se manda en la próxima sincronización. */
+    /** Apunta un cambio: se ve al momento y se manda en la próxima sincronización. Lanza el fallo si no se guarda. */
     suspend fun apuntar(cambio: Cambio) = guardar { it.copy(pendientes = it.pendientes + cambio) }
 
     suspend fun olvidarRechazados() = guardar { it.copy(rechazados = emptyList()) }
@@ -166,13 +170,15 @@ class Repositorio(
         try {
             do {
                 otraVez = false
+                // Un 401 de un token viejo (ya renovado mientras tanto) no debe pedir otra vez la contraseña.
+                val tokenUsado = token
                 _vista.update { it.copy(sincronizando = true) }
                 val bien = try {
                     mandarPendientes()
                     bajarCopia()
                     true
                 } catch (e: FalloApi.NoAutenticado) {
-                    _vista.update { it.copy(sesionCaducada = true) }
+                    if (token == tokenUsado) _vista.update { it.copy(sesionCaducada = true) }
                     false
                 } catch (e: CancellationException) {
                     throw e

@@ -36,6 +36,8 @@ private class ServidorFalso {
     var cortarTrasEscribir = false
     var tokenValido = "bueno"
     val peticiones = mutableListOf<String>()
+    /** Se ejecuta una vez al llegar la siguiente petición (antes de responderla). */
+    var alLlegar: (() -> Unit)? = null
 
     private fun resp(chain: Interceptor.Chain, codigo: Int, cuerpo: String) = Response.Builder()
         .request(chain.request())
@@ -48,6 +50,7 @@ private class ServidorFalso {
     val interceptor = Interceptor { chain ->
         if (sinRed) throw IOException("sin red")
         val p = chain.request()
+        alLlegar?.also { alLlegar = null }?.invoke()
         val ruta = p.url.encodedPath
         peticiones += "${p.method} $ruta"
         if (p.header("Authorization") != "Bearer $tokenValido") return@Interceptor resp(chain, 401, """{"error":"sesión caducada"}""")
@@ -106,8 +109,13 @@ private class ServidorFalso {
 
 private class AlmacenMemoria : Almacen {
     var texto: String? = null
+    /** Simula el móvil sin espacio: escribir falla. */
+    var lleno = false
     override fun leer() = texto
-    override fun escribir(texto: String) { this.texto = texto }
+    override fun escribir(texto: String) {
+        if (lleno) throw IOException("sin espacio")
+        this.texto = texto
+    }
     override fun borrar() { texto = null }
 }
 
@@ -274,5 +282,41 @@ class RepositorioTest {
         assertEquals("http://10.0.2.2:8080/", ApiCliente.normalizarServidor("http://10.0.2.2:8080", permitirHttp = true)?.toString())
         assertEquals(null, ApiCliente.normalizarServidor("https://yo:clave@casa.ts.net"))
         assertEquals(null, ApiCliente.normalizarServidor(""))
+    }
+
+    @Test
+    fun sinEspacio_elCambioNoSeDaPorGuardado() = runTest {
+        val r = repo()
+        almacen.lleno = true
+        val fallo = runCatching { r.apuntar(Cambio.CrearVehiculo(coche)) }.exceptionOrNull()
+        assertTrue(fallo is IOException)
+        // Ni en pantalla ni en la cola: el formulario sigue abierto y no se pierde nada en silencio.
+        assertEquals(0, r.vista.value.pendientes)
+        assertTrue(r.vista.value.datos.vehiculos.isEmpty())
+        almacen.lleno = false
+        r.sincronizar()
+        assertTrue(servidor.vehiculos.isEmpty())
+    }
+
+    @Test
+    fun un401DelTokenViejo_noPideEntrarOtraVez() = runTest {
+        val r = repo(token = "viejo")
+        // Mientras la petición con el token viejo va de camino, el usuario vuelve a entrar.
+        servidor.alLlegar = { r.renovarSesion("bueno") }
+        r.sincronizar()
+        assertFalse(r.vista.value.sesionCaducada)
+        r.sincronizar()
+        assertFalse(r.vista.value.sesionCaducada)
+        // Y un 401 del token que está en uso sí la pide.
+        servidor.tokenValido = "otro"
+        r.sincronizar()
+        assertTrue(r.vista.value.sesionCaducada)
+    }
+
+    @Test
+    fun noSigueRedirecciones() {
+        val http = ApiCliente.clienteHttpPorDefecto()
+        assertFalse(http.followRedirects)
+        assertFalse(http.followSslRedirects)
     }
 }

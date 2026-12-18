@@ -13,7 +13,7 @@ class NumerosTest {
         assertEquals(123456L, Numeros.centimos("1.234,56"))
         assertEquals(123456L, Numeros.centimos("1,234.56"))
         assertEquals(4500L, Numeros.centimos("45"))
-        assertEquals(1L, Numeros.centimos("0,005"))
+        assertEquals(1L, Numeros.centimos("0,01"))
         // 0,1 + 0,2 en coma flotante no da 0,3; aquí no hay coma flotante.
         assertEquals(30L, Numeros.centimos("0,30"))
     }
@@ -34,6 +34,21 @@ class NumerosTest {
         assertNull(Numeros.centimos("1,2,3.4.5"))
         assertNull(Numeros.centimos("99999999999999999999999"))
         assertNull(Numeros.entero("12a"))
+    }
+
+    @Test
+    fun milesMalAgrupados_oDecimalesDeMas_noSeAdivinan() {
+        assertNull(Numeros.centimos("12,3,4"))
+        assertNull(Numeros.centimos("1.23.456"))
+        assertNull(Numeros.centimos("12.34,5.6"))
+        assertNull(Numeros.centimos("1,23.45"))
+        assertNull(Numeros.centimos("12,3456"))
+        assertNull(Numeros.centimos("0,005"))
+        assertNull(Numeros.milesimas("45,6789"))
+        assertNull(Numeros.centimos("12,"))
+        assertEquals(123456789L, Numeros.centimos("1.234.567,89"))
+        assertEquals(1234567L, Numeros.centimos("12,345.67"))
+        assertEquals(1250L, Numeros.centimos("12,500"))
     }
 
     @Test

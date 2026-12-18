@@ -17,7 +17,11 @@ data class Copia(
 
     /** Registros de un vehículo, del más nuevo al más viejo (como los ordena el servidor). */
     fun registrosDe(vehiculoId: String) = registros.filter { it.vehiculoId == vehiculoId }
-        .sortedWith(compareByDescending<Registro> { it.fecha }.thenByDescending { it.odometro ?: -1 })
+        .sortedWith(
+            compareByDescending<Registro> { it.fecha }
+                // El mismo día, por km de verdad: 6.300 mi son más que 10.000 km.
+                .thenByDescending { r -> r.odometro?.let { EstadoAvisos.convertir(it, r.unidadDistancia, "km") } ?: -1 },
+        )
 
     fun avisosDe(vehiculoId: String) = avisos.filter { it.vehiculoId == vehiculoId }
 

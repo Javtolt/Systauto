@@ -52,4 +52,16 @@ class CambiosTest {
         assertEquals("GBP", r.moneda)
         assertEquals("km", r.unidadDistancia)
     }
+
+    @Test
+    fun elMismoDia_ordenaPorKmDeVerdad() {
+        val dia = LocalDate.of(2027, 3, 1)
+        fun lleno(id: String, km: Long, unidad: String) = Registro(
+            id = id, vehiculoId = "v1", tipo = TiposRegistro.REPOSTAJE, fecha = dia, odometro = km,
+            unidadDistancia = unidad, depositoLleno = true,
+        )
+        // 6.300 mi son unos 10.138 km: va después de los 10.000 km aunque la cifra sea menor.
+        val c = copia.copy(registros = listOf(lleno("km", 10_000, "km"), lleno("mi", 6_300, "mi")))
+        assertEquals("mi", c.ultimoLleno("v1")?.id)
+    }
 }

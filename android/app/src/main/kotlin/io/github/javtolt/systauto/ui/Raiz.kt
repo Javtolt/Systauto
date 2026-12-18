@@ -1,6 +1,9 @@
 package io.github.javtolt.systauto.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -46,7 +49,8 @@ class Acciones(
     val contenedor: Contenedor,
     val nav: Navegacion,
 ) {
-    fun cambiar(c: Cambio) = contenedor.cambiar(c)
+    /** Apunta un cambio; `despues` (cerrar el formulario) solo si quedó guardado en el móvil. */
+    fun cambiar(c: Cambio, despues: () -> Unit) = contenedor.cambiar(c, despues)
     fun sincronizar() = contenedor.sincronizar()
 }
 
@@ -65,6 +69,14 @@ fun Raiz(contenedor: Contenedor) {
         return
     }
     val acciones = Acciones(contenedor, nav)
+    val fallo by contenedor.fallo.collectAsStateWithLifecycle()
+    fallo?.let { texto ->
+        AlertDialog(
+            onDismissRequest = contenedor::olvidarFallo,
+            text = { Text(texto) },
+            confirmButton = { TextButton(onClick = contenedor::olvidarFallo) { Text("Aceptar") } },
+        )
+    }
     BackHandler(enabled = nav.pila.size > 1) { nav.atras() }
     when (val p = nav.actual) {
         Pantalla.Inicio -> PantallaInicio(vista, acciones)

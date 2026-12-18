@@ -237,11 +237,10 @@ fun FormRegistro(p: Pantalla.EditarRegistro, vista: Vista, acciones: Acciones) {
             depositoLleno = lleno.takeIf { esRepostaje },
         )
         if (antes == null) {
-            acciones.cambiar(Cambio.CrearRegistro(v.id, datosRegistro.copy(id = Repositorio.nuevoId())))
+            acciones.cambiar(Cambio.CrearRegistro(v.id, datosRegistro.copy(id = Repositorio.nuevoId()))) { acciones.nav.atras() }
         } else {
-            acciones.cambiar(Cambio.CambiarRegistro(antes.id, datosRegistro))
+            acciones.cambiar(Cambio.CambiarRegistro(antes.id, datosRegistro)) { acciones.nav.atras() }
         }
-        acciones.nav.atras()
     }
 
     BackHandler(enabled = asistente && paso > 0) { paso-- }
@@ -414,8 +413,7 @@ fun FormRegistro(p: Pantalla.EditarRegistro, vista: Vista, acciones: Acciones) {
             "Se borra este registro del ${textoFecha(antes.fecha)}.",
             alConfirmar = {
                 borrar = false
-                acciones.cambiar(Cambio.BorrarRegistro(antes.id, antes.fecha))
-                acciones.nav.atras()
+                acciones.cambiar(Cambio.BorrarRegistro(antes.id, antes.fecha)) { acciones.nav.atras() }
             },
             alCancelar = { borrar = false },
         )

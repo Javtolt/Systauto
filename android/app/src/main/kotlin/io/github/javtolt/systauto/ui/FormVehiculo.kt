@@ -65,11 +65,10 @@ fun FormVehiculo(id: String?, vista: Vista, acciones: Acciones) {
             bastidor = bastidor.trim().ifEmpty { null },
         )
         if (antes == null) {
-            acciones.cambiar(Cambio.CrearVehiculo(datos.copy(id = Repositorio.nuevoId())))
+            acciones.cambiar(Cambio.CrearVehiculo(datos.copy(id = Repositorio.nuevoId()))) { acciones.nav.atras() }
         } else {
-            acciones.cambiar(Cambio.CambiarVehiculo(antes.id, datos))
+            acciones.cambiar(Cambio.CambiarVehiculo(antes.id, datos)) { acciones.nav.atras() }
         }
-        acciones.nav.atras()
     }
 
     Scaffold(
@@ -103,8 +102,7 @@ fun FormVehiculo(id: String?, vista: Vista, acciones: Acciones) {
             "Se borra «${antes.nombre}» con todos sus registros y avisos, también para quien lo comparta contigo.",
             alConfirmar = {
                 borrar = false
-                acciones.cambiar(Cambio.BorrarVehiculo(antes.id, antes.nombre))
-                acciones.nav.alInicio()
+                acciones.cambiar(Cambio.BorrarVehiculo(antes.id, antes.nombre)) { acciones.nav.alInicio() }
             },
             alCancelar = { borrar = false },
         )
