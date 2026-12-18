@@ -191,7 +191,7 @@ struct Repostaje: View {
                 Formato.limpio(cantidad).map { "\($0) \(unidad == .kwh ? "kWh" : "l")" },
                 Formato.limpio(importe).map { "\($0) €" },
             ].compactMap { $0 }.joined(separator: " · ").ifEmpty("Sin datos"))
-            LabeledContent("Cuadro", value: kmFinal.map { "\($0.formatted()) km" } ?? "Sin datos")
+            LabeledContent("Cuadro", value: kmFinal.flatMap { Formato.distancia($0, vehiculo.unidadDistancia) } ?? "Sin datos")
             LabeledContent("Fecha", value: fecha.formatted(date: .abbreviated, time: .omitted))
         }
     }
