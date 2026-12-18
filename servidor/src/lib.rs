@@ -3,6 +3,7 @@
 pub mod auth;
 pub mod avisos;
 pub mod config;
+pub mod consumo;
 pub mod cuentas;
 pub mod db;
 pub mod error;
@@ -54,6 +55,7 @@ pub fn app(estado: Estado) -> Router {
             "/vehiculos/{id}/registros",
             get(registros::listar).post(registros::crear),
         )
+        .route("/vehiculos/{id}/consumo", get(consumo::ver))
         .route(
             "/registros/{id}",
             get(registros::ver).put(registros::cambiar).delete(registros::borrar),
