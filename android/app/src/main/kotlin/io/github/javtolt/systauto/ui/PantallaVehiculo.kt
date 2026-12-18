@@ -152,7 +152,11 @@ fun PantallaVehiculo(id: String, vista: Vista, acciones: Acciones) {
                             if (i > 0) HorizontalDivider(Modifier.padding(start = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                             ListItem(
                                 headlineContent = { Text(a.titulo) },
-                                supportingContent = { Text(listOf(nombreTipoAviso(a.tipo), cuando(a)).filter { it.isNotEmpty() }.joinToString(" · ")) },
+                                supportingContent = {
+                                    // «Seguro · Seguro» no: el tipo solo si el título no lo dice ya.
+                                    val tipo = nombreTipoAviso(a.tipo).takeIf { !it.equals(a.titulo, ignoreCase = true) }
+                                    Text(listOfNotNull(tipo, cuando(a).ifEmpty { null }).joinToString(" · "))
+                                },
                                 trailingContent = { Text(nombreEstado(estado), color = colorEstado(estado)) },
                                 colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
                                 modifier = Modifier.clickable(enabled = v.puedeEditar) {
