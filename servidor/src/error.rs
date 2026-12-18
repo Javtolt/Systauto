@@ -18,6 +18,8 @@ pub enum ErrorApi {
     NoEncontrado,
     /// 409: choca con algo que ya existe.
     Conflicto(&'static str),
+    /// 413: el cuerpo supera el tamaño máximo.
+    DemasiadoGrande(&'static str),
     /// 503: este servidor no tiene configurado lo que hace falta (por ejemplo, el almacén de archivos).
     NoDisponible(&'static str),
     /// 500: fallo interno. El detalle ya se ha apuntado en el log.
@@ -32,6 +34,7 @@ impl IntoResponse for ErrorApi {
             ErrorApi::Prohibido(t) => (StatusCode::FORBIDDEN, t),
             ErrorApi::NoEncontrado => (StatusCode::NOT_FOUND, "no encontrado"),
             ErrorApi::Conflicto(t) => (StatusCode::CONFLICT, t),
+            ErrorApi::DemasiadoGrande(t) => (StatusCode::PAYLOAD_TOO_LARGE, t),
             ErrorApi::NoDisponible(t) => (StatusCode::SERVICE_UNAVAILABLE, t),
             ErrorApi::Interno => (StatusCode::INTERNAL_SERVER_ERROR, "error interno"),
         };

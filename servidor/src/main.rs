@@ -53,6 +53,8 @@ async fn arrancar(config: Config) -> Result<(), String> {
                 .con_carpeta(carpeta.clone())
                 .map_err(|e| format!("no se puede escribir en SYSTAUTO_ALMACEN ({}): {e}", carpeta.display()))?;
             tracing::info!(carpeta = %carpeta.display(), "almacén de archivos listo");
+            // Borrados del disco que quedaron pendientes (por un fallo o una parada).
+            archivos.borrar_pendientes(&pool).await;
         }
         None => tracing::warn!("sin SYSTAUTO_ALMACEN: no se podrán subir fotos ni documentos"),
     }

@@ -76,6 +76,34 @@ fn jpeg_con_exif(ancho: u32, alto: u32) -> Vec<u8> {
     salida
 }
 
+/// CRC-32 de PNG (para fabricar cabeceras válidas).
+fn crc32(datos: &[u8]) -> u32 {
+    let mut crc = 0xFFFF_FFFFu32;
+    for &b in datos {
+        crc ^= u32::from(b);
+        for _ in 0..8 {
+            crc = if crc & 1 != 0 {
+                (crc >> 1) ^ 0xEDB8_8320
+            } else {
+                crc >> 1
+            };
+        }
+    }
+    !crc
+}
+
+/// Un PNG de 1 × 1 cuya cabecera dice medir `ancho` × `alto`, con esa profundidad y tipo de color (CRC correcto).
+fn png_que_dice_medir(ancho: u32, alto: u32, bits: u8, color: u8) -> Vec<u8> {
+    let mut png = codificar(RgbImage::new(1, 1).into(), ImageFormat::Png);
+    png[16..20].copy_from_slice(&ancho.to_be_bytes());
+    png[20..24].copy_from_slice(&alto.to_be_bytes());
+    png[24] = bits;
+    png[25] = color;
+    let crc = crc32(&png[12..29]);
+    png[29..33].copy_from_slice(&crc.to_be_bytes());
+    png
+}
+
 fn contiene(pajar: &[u8], aguja: &[u8]) -> bool {
     pajar.windows(aguja.len()).any(|w| w == aguja)
 }
@@ -115,8 +143,12 @@ impl Prueba {
             .await
     }
 
+    /// Las URL de las fotos son relativas a la base del servidor (aquí, la raíz).
     async fn descargar(&self, url: &str) -> (StatusCode, axum::http::HeaderMap, Vec<u8>) {
-        self.api.pedir_bytes(Method::GET, url, None, Vec::new()).await
+        assert!(!url.starts_with('/'), "relativa a la base: {url}");
+        self.api
+            .pedir_bytes(Method::GET, &format!("/{url}"), None, Vec::new())
+            .await
     }
 }
 
@@ -132,7 +164,10 @@ async fn poner_ver_y_descargar_sin_metadatos(pool: PgPool) {
     let (codigo, v) = p.poner(&p.a, jpeg_con_exif(40, 20)).await;
     assert_eq!(codigo, StatusCode::OK, "{v}");
     let url = v["foto_url"].as_str().unwrap().to_owned();
-    assert!(url.starts_with("/api/archivos/"));
+    assert!(
+        url.starts_with("api/archivos/"),
+        "sin / delante, para servidores con prefijo"
+    );
     assert!(v["foto_cambiada_en"].is_string());
 
     // Se descarga sin sesión, solo con la URL firmada.
@@ -245,10 +280,15 @@ async fn tipo_y_tamano(pool: PgPool) {
     // Empieza como un JPEG pero no lo es.
     assert!(rechazada(p.poner(&p.a, b"\xFF\xD8\xFF\xE0basura".to_vec()).await).contains("no se puede leer"));
     // Una cabecera de PNG que dice medir 100.000 × 100.000: se rechaza sin intentar reservar la memoria.
-    let mut enorme = codificar(RgbImage::new(1, 1).into(), ImageFormat::Png);
-    enorme[16..20].copy_from_slice(&100_000u32.to_be_bytes());
-    enorme[20..24].copy_from_slice(&100_000u32.to_be_bytes());
+    let enorme = png_que_dice_medir(100_000, 100_000, 8, 2);
     assert!(rechazada(p.poner(&p.a, enorme).await).contains("no se puede leer"));
+    // Dentro del límite de lado (8000 px) pero RGBA de 16 bits: 512 MB de píxeles. Se rechaza antes de reservarlos.
+    let pesada = png_que_dice_medir(8000, 8000, 16, 6);
+    assert!(rechazada(p.poner(&p.a, pesada).await).contains("no se puede leer"));
+    // Una foto válida de 5200 × 5200 en RGBA de 16 bits (216 MB de píxeles, 200 KB comprimida): sin la
+    // comprobación de `total_bytes` se decodificaría entera.
+    let valida_pero_pesada = include_bytes!("datos/rgba16-5200.png").to_vec();
+    assert!(rechazada(p.poner(&p.a, valida_pero_pesada).await).contains("no se puede leer"));
     // Más grande que el máximo de subida.
     let (c, _) = p.poner(&p.a, vec![0xFF; MAX_SUBIDA + 1]).await;
     assert_eq!(c, StatusCode::PAYLOAD_TOO_LARGE);
@@ -270,6 +310,72 @@ async fn se_reduce_y_lo_transparente_queda_blanco(pool: PgPool) {
         img.get_pixel(10, 10).0.iter().all(|&c| c > 240),
         "transparente sobre blanco"
     );
+
+    // Grande y girada: se reduce primero y se gira después; el tamaño final es el mismo.
+    let (_, v) = p.poner(&p.a, jpeg_con_exif(3200, 1000)).await;
+    let (_, _, foto) = p.descargar(v["foto_url"].as_str().unwrap()).await;
+    let img = image::load_from_memory_with_format(&foto, ImageFormat::Jpeg).unwrap();
+    assert_eq!((img.width(), img.height()), (500, 1600));
+}
+
+#[sqlx::test]
+async fn el_permiso_va_antes_de_leer_el_cuerpo(pool: PgPool) {
+    let p = preparar(pool).await;
+    // Un cuerpo enorme de quien no puede editar no llega a leerse: 404 o 403, no 413.
+    let grande = vec![0xFF; MAX_SUBIDA + 1];
+    assert_eq!(p.poner(&p.b, grande.clone()).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(p.poner(&p.l, grande).await.0, StatusCode::FORBIDDEN);
+}
+
+#[cfg(unix)]
+#[sqlx::test]
+async fn almacen_privado(pool: PgPool) {
+    use std::os::unix::fs::PermissionsExt;
+    let p = preparar(pool).await;
+    p.poner(&p.a, codificar(RgbImage::new(8, 8).into(), ImageFormat::Png))
+        .await;
+    let modo = |r: &Path| std::fs::metadata(r).unwrap().permissions().mode() & 0o777;
+    let archivo = &archivos_en(&p.carpeta)[0];
+    assert_eq!(modo(&p.carpeta), 0o700);
+    assert_eq!(modo(archivo.parent().unwrap()), 0o700);
+    assert_eq!(modo(archivo), 0o600);
+}
+
+#[sqlx::test]
+async fn un_borrado_que_falla_se_reintenta(pool: PgPool) {
+    let p = preparar(pool).await;
+    let (_, v) = p
+        .poner(&p.a, codificar(RgbImage::new(8, 8).into(), ImageFormat::Png))
+        .await;
+    let url = v["foto_url"].as_str().unwrap().to_owned();
+    // El disco no deja borrarlo: en su sitio hay una carpeta con algo dentro (falla también como root).
+    let archivo = archivos_en(&p.carpeta).remove(0);
+    std::fs::remove_file(&archivo).unwrap();
+    std::fs::create_dir(&archivo).unwrap();
+    std::fs::write(archivo.join("x"), b"x").unwrap();
+
+    let ruta = format!("/api/vehiculos/{}/foto", p.vehiculo);
+    let (c, _, _) = p.api.pedir_bytes(Method::DELETE, &ruta, Some(&p.a), vec![]).await;
+    assert_eq!(c, StatusCode::NO_CONTENT);
+    let pendientes: i64 = sqlx::query_scalar("SELECT count(*) FROM archivos_por_borrar")
+        .fetch_one(p.api.pool())
+        .await
+        .unwrap();
+    assert_eq!(pendientes, 1, "queda apuntado para reintentarlo");
+    // La URL dada antes ya no sirve, aunque el archivo siga en el disco.
+    std::fs::remove_dir_all(&archivo).unwrap();
+    std::fs::write(&archivo, b"sigue aqui").unwrap();
+    assert_eq!(p.descargar(&url).await.0, StatusCode::NOT_FOUND);
+
+    // Al repetir el DELETE se reintenta y ahora sí se borra.
+    let (c, _, _) = p.api.pedir_bytes(Method::DELETE, &ruta, Some(&p.a), vec![]).await;
+    assert_eq!(c, StatusCode::NO_CONTENT);
+    assert!(archivos_en(&p.carpeta).is_empty());
+    let pendientes: i64 = sqlx::query_scalar("SELECT count(*) FROM archivos_por_borrar")
+        .fetch_one(p.api.pool())
+        .await
+        .unwrap();
+    assert_eq!(pendientes, 0);
 }
 
 #[sqlx::test]
@@ -302,14 +408,14 @@ async fn url_firmada_manipulada_o_caducada(pool: PgPool) {
     assert_eq!(p.descargar(&url.replace(&a, &b)).await.0, StatusCode::FORBIDDEN);
     // Rutas raras no llegan al disco.
     assert_eq!(
-        p.descargar(&format!("/api/archivos/..%2F..%2Fetc/passwd?{consulta}"))
+        p.descargar(&format!("api/archivos/..%2F..%2Fetc/passwd?{consulta}"))
             .await
             .0,
         StatusCode::NOT_FOUND
     );
 
     // Una URL firmada en el pasado ya no sirve.
-    let clave = ruta.strip_prefix("/api/archivos/").unwrap();
+    let clave = ruta.strip_prefix("api/archivos/").unwrap();
     let vieja = p
         .api
         .estado
@@ -328,4 +434,23 @@ async fn sin_almacen_responde_503(pool: PgPool) {
         .pedir_bytes(Method::PUT, &format!("/api/vehiculos/{v}/foto"), Some(&a), png)
         .await;
     assert_eq!(c, StatusCode::SERVICE_UNAVAILABLE);
+}
+
+#[sqlx::test]
+async fn borrar_la_cuenta_apunta_sus_fotos_para_borrar(pool: PgPool) {
+    let p = preparar(pool).await;
+    p.poner(&p.a, codificar(RgbImage::new(8, 8).into(), ImageFormat::Png))
+        .await;
+    // Como hará `DELETE /api/yo`: borrar el usuario se lleva sus vehículos en cascada.
+    sqlx::query("DELETE FROM usuarios WHERE email = 'a@ejemplo.test'")
+        .execute(p.api.pool())
+        .await
+        .unwrap();
+    let pendientes: i64 = sqlx::query_scalar("SELECT count(*) FROM archivos_por_borrar")
+        .fetch_one(p.api.pool())
+        .await
+        .unwrap();
+    assert_eq!(pendientes, 1);
+    p.api.estado.archivos.borrar_pendientes(p.api.pool()).await;
+    assert!(archivos_en(&p.carpeta).is_empty());
 }

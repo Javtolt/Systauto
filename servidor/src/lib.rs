@@ -70,9 +70,10 @@ pub fn app(estado: Estado) -> Router {
         .route("/vehiculos/{id}/consumo", get(consumo::ver))
         .route(
             "/vehiculos/{id}/foto",
+            // El tamaño máximo lo aplica `poner_foto` al leer el cuerpo (después de comprobar el permiso).
             put(vehiculos::poner_foto)
                 .delete(vehiculos::quitar_foto)
-                .layer(DefaultBodyLimit::max(estado.archivos.max_subida)),
+                .layer(DefaultBodyLimit::disable()),
         )
         .route("/archivos/{usuario}/{nombre}", get(archivos::descargar))
         .route(

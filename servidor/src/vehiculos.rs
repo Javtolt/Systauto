@@ -16,7 +16,7 @@
 //! `foto_cambiada_en`.
 
 use axum::Json;
-use axum::body::Bytes;
+use axum::body::Body;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use chrono::{DateTime, Datelike, Utc};
@@ -24,6 +24,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::Estado;
+use crate::archivos::leer_subida;
 use crate::auth::Sesion;
 use crate::error::ErrorApi;
 
@@ -343,55 +344,65 @@ pub async fn borrar(
     sesion: Sesion,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ErrorApi> {
-    let borrado: Option<Option<String>> =
-        sqlx::query_scalar("DELETE FROM vehiculos WHERE id = $1 AND propietario_id = $2 RETURNING foto")
-            .bind(id)
-            .bind(sesion.usuario_id)
-            .fetch_optional(&estado.pool)
-            .await?;
-    let Some(foto) = borrado else {
+    // El disparador de la migración 0004 apunta su foto en `archivos_por_borrar` en la misma transacción.
+    let borrado = sqlx::query("DELETE FROM vehiculos WHERE id = $1 AND propietario_id = $2")
+        .bind(id)
+        .bind(sesion.usuario_id)
+        .execute(&estado.pool)
+        .await?
+        .rows_affected()
+        == 1;
+    if !borrado {
         return Err(sin_permiso(&estado, sesion.usuario_id, id, "solo el propietario puede borrarlo").await);
-    };
-    if let Some(clave) = foto {
-        estado.archivos.borrar(&clave).await;
     }
+    estado.archivos.borrar_pendientes(&estado.pool).await;
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Cambia la foto de un vehículo (`None` la quita) si la sesión puede editarlo. Devuelve la foto que había, para
-/// borrarla del almacén, o `None` si no se pudo cambiar. El permiso y el cambio van en la misma sentencia, y la fila se
-/// bloquea para que dos cambios a la vez no se queden cada uno con la foto anterior equivocada.
+/// Cambia la foto de un vehículo (`None` la quita) si la sesión puede editarlo. Devuelve `Some` si se cambió y `None`
+/// si no tiene permiso o el vehículo no existe. En la misma sentencia (todo o nada): comprueba el permiso, bloquea la
+/// fila (dos cambios a la vez no se pisan) y, con el disparador de la migración 0004, apunta la foto anterior en
+/// `archivos_por_borrar`, para que su archivo se borre aunque el borrado del disco falle ahora.
 async fn cambiar_foto(
     estado: &Estado,
     usuario_id: Uuid,
     id: Uuid,
     nueva: Option<&str>,
-) -> Result<Option<Option<String>>, ErrorApi> {
-    Ok(sqlx::query_scalar(concat!(
-        "UPDATE vehiculos v SET foto = $3,
+) -> Result<Option<()>, ErrorApi> {
+    Ok(sqlx::query_scalar::<_, i32>(concat!(
+        "WITH a AS (SELECT id, foto AS anterior FROM vehiculos WHERE id = $2 FOR UPDATE),
+         c AS (
+            UPDATE vehiculos v SET foto = $3,
                 foto_cambiada_en = CASE WHEN a.anterior IS DISTINCT FROM $3 THEN now() ELSE v.foto_cambiada_en END,
                 actualizado_en = CASE WHEN a.anterior IS DISTINCT FROM $3 THEN now() ELSE v.actualizado_en END
-         FROM (SELECT id, foto AS anterior FROM vehiculos WHERE id = $2 FOR UPDATE) a
-         WHERE v.id = a.id AND (",
+            FROM a
+            WHERE v.id = a.id AND (",
         sql_permiso!(),
         ") IN ('propietario', 'edicion')
-         RETURNING a.anterior"
+            RETURNING a.anterior
+         )
+         SELECT 1 FROM c"
     ))
     .bind(usuario_id)
     .bind(id)
     .bind(nueva)
     .fetch_optional(&estado.pool)
-    .await?)
+    .await?
+    .map(|_| ()))
 }
 
 /// `PUT /api/vehiculos/{id}/foto`: el cuerpo es la imagen. Responde con el vehículo, ya con su `foto_url` nueva.
+///
+/// Orden: almacén, permiso y turno antes de leer el cuerpo; así una subida que no se va a aceptar no ocupa memoria, y
+/// las que esperan turno tampoco.
 pub async fn poner_foto(
     State(estado): State<Estado>,
     sesion: Sesion,
     Path(id): Path<Uuid>,
-    contenido: Bytes,
+    cuerpo: Body,
 ) -> Result<Json<Vehiculo>, ErrorApi> {
-    // Antes de procesar nada: ¿existe, lo puede editar y de quién es? (La foto va en la carpeta del propietario.)
+    estado.archivos.disponible()?;
+    // ¿Existe, lo puede editar y de quién es? (La foto va en la carpeta del propietario.)
     let fila: Option<(Uuid, Option<String>)> = sqlx::query_as(concat!(
         "SELECT v.propietario_id, ",
         sql_permiso!(),
@@ -406,25 +417,32 @@ pub async fn poner_foto(
         Some((_, Some(_))) => return Err(ErrorApi::Prohibido("solo puedes ver este vehículo")),
         _ => return Err(ErrorApi::NoEncontrado),
     };
+
+    let turno = estado.archivos.turno().await?;
+    let contenido = leer_subida(cuerpo, estado.archivos.max_subida).await?;
     if contenido.is_empty() {
         return Err(ErrorApi::NoValida("falta la foto"));
     }
-
-    let foto = estado.archivos.preparar_foto(contenido).await?;
+    let foto = estado.archivos.preparar_foto(turno, contenido).await?;
     let clave = estado.archivos.guardar(propietario, foto).await?;
     match cambiar_foto(&estado, sesion.usuario_id, id, Some(&clave)).await {
-        Ok(Some(anterior)) => {
-            if let Some(anterior) = anterior {
-                estado.archivos.borrar(&anterior).await;
-            }
-        }
+        Ok(Some(())) => estado.archivos.borrar_pendientes(&estado.pool).await,
         // Entre la comprobación y el cambio le han quitado el permiso o han borrado el vehículo.
         Ok(None) => {
-            estado.archivos.borrar(&clave).await;
+            estado.archivos.borrar_sin_usar(&clave).await;
             return Err(sin_permiso(&estado, sesion.usuario_id, id, "solo puedes ver este vehículo").await);
         }
+        // No se sabe si el cambio llegó a guardarse (por ejemplo, se cortó la conexión tras confirmarlo). Solo se
+        // borra el archivo nuevo si consta que la base no lo usa; si no se puede saber, se deja (como mucho, huérfano).
         Err(e) => {
-            estado.archivos.borrar(&clave).await;
+            let en_uso: Result<bool, sqlx::Error> =
+                sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM vehiculos WHERE foto = $1)")
+                    .bind(&clave)
+                    .fetch_one(&estado.pool)
+                    .await;
+            if matches!(en_uso, Ok(false)) {
+                estado.archivos.borrar_sin_usar(&clave).await;
+            }
             return Err(e);
         }
     }
@@ -434,17 +452,16 @@ pub async fn poner_foto(
     Ok(Json(vehiculo))
 }
 
-/// `DELETE /api/vehiculos/{id}/foto`: quita la foto. Quitarla dos veces no es un error (reintentos de las apps).
+/// `DELETE /api/vehiculos/{id}/foto`: quita la foto. Quitarla dos veces no es un error (reintentos de las apps), y
+/// cada vez se reintentan los borrados del disco que quedaron pendientes.
 pub async fn quitar_foto(
     State(estado): State<Estado>,
     sesion: Sesion,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ErrorApi> {
     match cambiar_foto(&estado, sesion.usuario_id, id, None).await? {
-        Some(anterior) => {
-            if let Some(anterior) = anterior {
-                estado.archivos.borrar(&anterior).await;
-            }
+        Some(()) => {
+            estado.archivos.borrar_pendientes(&estado.pool).await;
             Ok(StatusCode::NO_CONTENT)
         }
         None => Err(sin_permiso(&estado, sesion.usuario_id, id, "solo puedes ver este vehículo").await),

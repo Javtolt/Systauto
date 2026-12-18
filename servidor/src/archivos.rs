@@ -7,16 +7,19 @@
 //! - **Subida a través del servidor** (no directa al almacén): así el servidor ve el contenido, lo comprueba y le quita
 //!   los metadatos antes de guardarlo.
 //! - **Descarga con URL firmada que caduca** (`GET /api/archivos/...?caduca=...&firma=...`): sirve para `<img>` en la
-//!   web y para que las apps la descarguen sin cabeceras. La firma es HMAC-SHA256 con una clave que se genera al
+//!   web y para que las apps la descarguen sin cabeceras. Además, la clave tiene que seguir en uso en la base.
+//! - **Borrados apuntados**: al dejar de usar un archivo, su clave entra en `archivos_por_borrar` en la misma
+//!   sentencia que lo deja de usar; se borra del disco después y, si falla, se reintenta. La firma es HMAC-SHA256 con una clave que se genera al
 //!   arrancar y no se guarda en ningún sitio (al reiniciar, las URL viejas dejan de valer).
 //! - **Fotos**: solo JPEG, PNG o WebP, reconocidos por su contenido (no por la extensión ni el `Content-Type`). Se
-//!   decodifican con límites de tamaño, se giran según su orientación, se reducen a 1600 px como mucho y se vuelven a
+//!   decodifican con límites de tamaño, se reducen a 1600 px como mucho, se giran según su orientación y se vuelven a
 //!   codificar en JPEG. El JPEG nuevo no lleva EXIF (ni ubicación, ni modelo de móvil, ni fecha).
 
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use axum::body::{Body, Bytes};
 use axum::extract::{Path as RutaUrl, Query, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -24,7 +27,8 @@ use chrono::{DateTime, Duration, Utc};
 use hmac::{KeyInit, Mac};
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits};
 use serde::Deserialize;
-use tokio::sync::Semaphore;
+use sqlx::PgPool;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use uuid::Uuid;
 
 use crate::Estado;
@@ -38,8 +42,11 @@ pub const MINUTOS_URL: i64 = 15;
 pub const LADO_MAX_FOTO: u32 = 1600;
 /// Lado mayor de una foto que se acepta para decodificar (una foto de 48 Mpx de móvil mide unos 8064 px).
 const LADO_MAX_ENTRADA: u32 = 10_000;
-/// Memoria máxima para decodificar una foto (10.000 × 10.000 en RGB son 300 MB).
-const MEMORIA_MAX_DECODIFICAR: u64 = 320 * 1024 * 1024;
+/// Memoria máxima de los píxeles decodificados de una foto. Una de 48 Mpx en RGB de 8 bits son unos 145 MB; una de
+/// 16 bits o con transparencia de ese tamaño se rechaza. Se comprueba antes de decodificar (`total_bytes`).
+const MEMORIA_MAX_PIXELES: u64 = 200 * 1024 * 1024;
+/// Memoria máxima para el resto de lo que reserve el decodificador.
+const MEMORIA_MAX_DECODIFICADOR: u64 = 64 * 1024 * 1024;
 const CALIDAD_JPEG: u8 = 85;
 
 /// Almacén, clave de firma y límites. Se comparte entre todas las peticiones.
@@ -50,8 +57,14 @@ pub struct Archivos {
     clave: Arc<[u8; 32]>,
     /// Tamaño máximo de una subida, en bytes.
     pub max_subida: usize,
-    /// Fotos que se procesan a la vez (decodificar una foto grande ocupa cientos de MB).
+    /// Subidas que se leen y procesan a la vez. Una sola: decodificar una foto grande ocupa unos 200 MB, y así el pico
+    /// de memoria no crece con las peticiones (las demás esperan sin haber leído su cuerpo).
     procesando: Arc<Semaphore>,
+}
+
+/// Turno para leer y procesar una subida. Se suelta al terminar de procesarla, aunque la petición se cancele antes.
+pub struct Turno {
+    _permiso: OwnedSemaphorePermit,
 }
 
 impl Archivos {
@@ -63,13 +76,21 @@ impl Archivos {
             carpeta: None,
             clave: Arc::new(clave),
             max_subida,
-            procesando: Arc::new(Semaphore::new(2)),
+            procesando: Arc::new(Semaphore::new(1)),
         }
     }
 
-    /// Usa esta carpeta como almacén. La crea si no existe y comprueba que se puede escribir en ella.
+    /// Usa esta carpeta como almacén. La crea si no existe (solo para el usuario del servidor, `0700`), intenta
+    /// cerrar sus permisos si ya existía y comprueba que se puede escribir en ella.
     pub fn con_carpeta(mut self, carpeta: PathBuf) -> std::io::Result<Self> {
-        std::fs::create_dir_all(&carpeta)?;
+        crear_carpeta_privada(&carpeta)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            if let Err(e) = std::fs::set_permissions(&carpeta, std::fs::Permissions::from_mode(0o700)) {
+                tracing::warn!(error = %e, "no se pudieron cerrar los permisos del almacén (deberían ser 0700)");
+            }
+        }
         let prueba = carpeta.join(format!(".prueba-{}", Uuid::new_v4().simple()));
         std::fs::write(&prueba, b"")?;
         std::fs::remove_file(&prueba)?;
@@ -86,24 +107,47 @@ impl Archivos {
             ))
     }
 
-    /// Guarda una foto ya preparada en la carpeta del usuario y devuelve su clave.
+    /// Error 503 si no hay almacén. Se comprueba antes de leer o procesar nada.
+    pub fn disponible(&self) -> Result<(), ErrorApi> {
+        self.carpeta().map(|_| ())
+    }
+
+    /// Espera turno para leer y procesar una subida.
+    pub async fn turno(&self) -> Result<Turno, ErrorApi> {
+        Arc::clone(&self.procesando)
+            .acquire_owned()
+            .await
+            .map(|p| Turno { _permiso: p })
+            .map_err(|_| ErrorApi::Interno)
+    }
+
+    /// Guarda una foto ya preparada en la carpeta del usuario y devuelve su clave. Archivo `0600` y carpetas `0700`;
+    /// el archivo y las carpetas se sincronizan con el disco antes de devolver la clave, para que un corte de luz no
+    /// deje en la base una clave sin archivo.
     pub async fn guardar(&self, usuario_id: Uuid, contenido: Vec<u8>) -> Result<String, ErrorApi> {
-        let carpeta = self.carpeta()?;
+        let carpeta = self.carpeta()?.to_path_buf();
         // UUID v4 en 32 hex: 122 bits aleatorios del generador seguro del sistema.
         let clave = format!("{usuario_id}/{}.jpg", Uuid::new_v4().simple());
         let ruta = carpeta.join(&clave);
-        let escribir = async {
-            tokio::fs::create_dir_all(carpeta.join(usuario_id.to_string())).await?;
+        let ruta_hilo = ruta.clone();
+        let escribir = tokio::task::spawn_blocking(move || -> std::io::Result<()> {
+            use std::io::Write;
+            let del_usuario = carpeta.join(usuario_id.to_string());
+            crear_carpeta_privada(&del_usuario)?;
+            let mut opciones = std::fs::OpenOptions::new();
             // `create_new`: nunca pisa un archivo que ya exista.
-            let mut f = tokio::fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&ruta)
-                .await?;
-            tokio::io::AsyncWriteExt::write_all(&mut f, &contenido).await?;
-            f.sync_all().await
-        };
-        if let Err(e) = escribir.await {
+            opciones.write(true).create_new(true);
+            #[cfg(unix)]
+            std::os::unix::fs::OpenOptionsExt::mode(&mut opciones, 0o600);
+            let mut f = opciones.open(&ruta_hilo)?;
+            f.write_all(&contenido)?;
+            f.sync_all()?;
+            // La entrada del archivo en su carpeta, y la de la carpeta del usuario por si se acaba de crear.
+            sincronizar_carpeta(&del_usuario)?;
+            sincronizar_carpeta(&carpeta)
+        });
+        let resultado = escribir.await.unwrap_or_else(|e| Err(std::io::Error::other(e)));
+        if let Err(e) = resultado {
             tracing::error!(error = %e, "no se pudo guardar un archivo en el almacén");
             let _ = tokio::fs::remove_file(&ruta).await;
             return Err(ErrorApi::Interno);
@@ -111,16 +155,53 @@ impl Archivos {
         Ok(clave)
     }
 
-    /// Borra un archivo. Si ya no estaba, no pasa nada; otro fallo se apunta y se sigue (queda un archivo huérfano,
-    /// que no es accesible sin una firma válida).
-    pub async fn borrar(&self, clave: &str) {
-        let (Ok(carpeta), true) = (self.carpeta(), clave_valida(clave)) else {
+    /// Borra del disco un archivo que nunca llegó a estar en la base. Si falla, queda huérfano: no se puede descargar,
+    /// porque la descarga comprueba que la clave está en uso.
+    pub async fn borrar_sin_usar(&self, clave: &str) {
+        if let (Ok(carpeta), true) = (self.carpeta(), clave_valida(clave))
+            && let Err(e) = tokio::fs::remove_file(carpeta.join(clave)).await
+            && e.kind() != std::io::ErrorKind::NotFound
+        {
+            tracing::warn!(error = %e, "no se pudo borrar un archivo del almacén");
+        }
+    }
+
+    /// Borra del disco los archivos apuntados en `archivos_por_borrar` (los que han dejado de usarse) y quita de la
+    /// lista los que ya no están. Lo que falle se queda en la lista y se reintenta la próxima vez (al arrancar y en
+    /// cada cambio de foto). Nunca falla: es limpieza.
+    pub async fn borrar_pendientes(&self, pool: &PgPool) {
+        let Ok(carpeta) = self.carpeta() else {
             return;
         };
-        match tokio::fs::remove_file(carpeta.join(clave)).await {
-            Ok(()) => {}
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => tracing::warn!(error = %e, "no se pudo borrar un archivo del almacén"),
+        let claves: Vec<String> =
+            match sqlx::query_scalar("SELECT clave FROM archivos_por_borrar ORDER BY desde LIMIT 100")
+                .fetch_all(pool)
+                .await
+            {
+                Ok(c) => c,
+                Err(e) => {
+                    tracing::warn!(error = %e, "no se pudo leer la lista de archivos por borrar");
+                    return;
+                }
+            };
+        for clave in claves {
+            if clave_valida(&clave) {
+                match tokio::fs::remove_file(carpeta.join(&clave)).await {
+                    Ok(()) => {}
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(e) => {
+                        tracing::warn!(error = %e, "no se pudo borrar un archivo del almacén; se reintentará");
+                        continue;
+                    }
+                }
+            }
+            if let Err(e) = sqlx::query("DELETE FROM archivos_por_borrar WHERE clave = $1")
+                .bind(&clave)
+                .execute(pool)
+                .await
+            {
+                tracing::warn!(error = %e, "no se pudo quitar un archivo de la lista de borrados");
+            }
         }
     }
 
@@ -130,7 +211,11 @@ impl Archivos {
         mac
     }
 
-    /// URL firmada para descargar un archivo, válida `MINUTOS_URL` minutos. Es relativa al servidor.
+    /// URL firmada para descargar un archivo, válida `MINUTOS_URL` minutos.
+    ///
+    /// Es **relativa a la dirección base del servidor** y no empieza por `/` (`api/archivos/...`): el cliente la une a
+    /// la base que ya usa para la API (`https://casa.ejemplo/` o `https://ejemplo/systauto/`), así funciona también
+    /// detrás de un proxy con prefijo o del ingress de Home Assistant.
     pub fn url_firmada(&self, clave: &str) -> String {
         self.url_firmada_hasta(clave, Utc::now() + Duration::minutes(MINUTOS_URL))
     }
@@ -138,7 +223,7 @@ impl Archivos {
     pub fn url_firmada_hasta(&self, clave: &str, caduca: DateTime<Utc>) -> String {
         let caduca = caduca.timestamp();
         let firma = hex(&self.firma(clave, caduca).finalize().into_bytes());
-        format!("/api/archivos/{clave}?caduca={caduca}&firma={firma}")
+        format!("api/archivos/{clave}?caduca={caduca}&firma={firma}")
     }
 
     /// Si la firma es de esta clave y este momento, y aún no ha caducado. Compara en tiempo constante.
@@ -149,13 +234,50 @@ impl Archivos {
         caduca > Utc::now().timestamp() && self.firma(clave, caduca).verify_slice(&firma).is_ok()
     }
 
-    /// Comprueba, gira, reduce y vuelve a codificar una foto subida. Ver `preparar_foto`.
-    pub async fn preparar_foto(&self, contenido: axum::body::Bytes) -> Result<Vec<u8>, ErrorApi> {
-        let _turno = self.procesando.acquire().await.map_err(|_| ErrorApi::Interno)?;
-        tokio::task::spawn_blocking(move || preparar_foto(&contenido))
-            .await
-            .map_err(|_| ErrorApi::Interno)?
+    /// Comprueba, reduce, gira y vuelve a codificar una foto subida (ver `preparar_foto`). El turno se suelta cuando
+    /// termina el trabajo, no cuando se cancela la petición.
+    pub async fn preparar_foto(&self, turno: Turno, contenido: Bytes) -> Result<Vec<u8>, ErrorApi> {
+        tokio::task::spawn_blocking(move || {
+            let resultado = preparar_foto(&contenido);
+            drop(turno);
+            resultado
+        })
+        .await
+        .map_err(|_| ErrorApi::Interno)?
     }
+}
+
+/// Lee el cuerpo de una subida con un máximo de bytes: 413 si se pasa, 400 si se corta.
+pub async fn leer_subida(cuerpo: Body, max: usize) -> Result<Bytes, ErrorApi> {
+    match axum::body::to_bytes(cuerpo, max).await {
+        Ok(b) => Ok(b),
+        Err(e) => {
+            let demasiado = std::error::Error::source(&e).is_some_and(|f| f.is::<http_body_util::LengthLimitError>());
+            Err(if demasiado {
+                ErrorApi::DemasiadoGrande("el archivo supera el tamaño máximo")
+            } else {
+                ErrorApi::NoValida("no se pudo leer el archivo")
+            })
+        }
+    }
+}
+
+/// Crea una carpeta (y las que falten) solo para el usuario del servidor: `0700` en Unix.
+fn crear_carpeta_privada(carpeta: &Path) -> std::io::Result<()> {
+    let mut b = std::fs::DirBuilder::new();
+    b.recursive(true);
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut b, 0o700);
+    b.create(carpeta)
+}
+
+/// Lleva al disco la lista de archivos de una carpeta (en Unix; en otros sistemas no hace nada).
+fn sincronizar_carpeta(carpeta: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    std::fs::File::open(carpeta)?.sync_all()?;
+    #[cfg(not(unix))]
+    let _ = carpeta;
+    Ok(())
 }
 
 /// Una clave del almacén bien formada: `<uuid>/<32 hex>.jpg`. Lo que no cumple esto no llega nunca al disco (evita
@@ -223,17 +345,23 @@ pub fn preparar_foto(contenido: &[u8]) -> Result<Vec<u8>, ErrorApi> {
     let mut limites = Limits::default();
     limites.max_image_width = Some(LADO_MAX_ENTRADA);
     limites.max_image_height = Some(LADO_MAX_ENTRADA);
-    limites.max_alloc = Some(MEMORIA_MAX_DECODIFICAR);
+    limites.max_alloc = Some(MEMORIA_MAX_DECODIFICADOR);
     lector.limits(limites);
     let mut decodificador = lector.into_decoder().map_err(|_| NO_SE_LEE)?;
+    // `from_decoder` reserva los píxeles sin mirar `max_alloc`: se comprueba aquí, antes de reservar nada.
+    if decodificador.total_bytes() > MEMORIA_MAX_PIXELES {
+        return Err(NO_SE_LEE);
+    }
     // Sin orientación legible, la foto se deja como viene.
     let orientacion = decodificador.orientation().ok();
     let mut foto = DynamicImage::from_decoder(decodificador).map_err(|_| NO_SE_LEE)?;
-    if let Some(o) = orientacion {
-        foto.apply_orientation(o);
-    }
+    // Primero se reduce y después se gira: girar la foto entera duplicaría el pico de memoria. Como el límite es
+    // igual de ancho que de alto, el tamaño final es el mismo en cualquier orden.
     if foto.width() > LADO_MAX_FOTO || foto.height() > LADO_MAX_FOTO {
         foto = foto.resize(LADO_MAX_FOTO, LADO_MAX_FOTO, image::imageops::FilterType::Triangle);
+    }
+    if let Some(o) = orientacion {
+        foto.apply_orientation(o);
     }
     let rgb = sobre_blanco(foto);
 
@@ -293,6 +421,15 @@ pub async fn descargar(
     }
     if !estado.archivos.firma_valida(&clave, q.caduca, &q.firma) {
         return Err(ErrorApi::Prohibido("enlace caducado o no válido"));
+    }
+    // Una URL dada antes de cambiar o quitar la foto deja de servir aunque el archivo aún no se haya borrado.
+    // (Cuando haya documentos, se mirará también su tabla.)
+    let en_uso: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM vehiculos WHERE foto = $1)")
+        .bind(&clave)
+        .fetch_one(&estado.pool)
+        .await?;
+    if !en_uso {
+        return Err(ErrorApi::NoEncontrado);
     }
     let contenido = match tokio::fs::read(estado.archivos.carpeta()?.join(&clave)).await {
         Ok(c) => c,
