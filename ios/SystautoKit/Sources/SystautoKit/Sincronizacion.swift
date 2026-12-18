@@ -1,0 +1,134 @@
+import Foundation
+
+/// Lo que ha pasado al sincronizar. No lanza errores: aunque falle a medias, hay que saber qué cambios ya subieron.
+public struct ResultadoSincronizacion: Sendable {
+    /// Cambios que ya no hay que volver a subir: los aceptados y los que el servidor rechazó por su contenido.
+    public var procesados: [Cambio] = []
+    /// Los rechazados, para enseñarlos.
+    public var problemas: [Problema] = []
+    /// Todo lo del servidor, si se pudo descargar después de subir.
+    public var descarga: Copia?
+    /// Por qué se paró (sin conexión, sesión caducada…), si se paró.
+    public var error: ErrorAPI?
+}
+
+public enum Sincronizacion {
+    /// Sube los cambios pendientes en orden y, si todos han llegado, descarga todo.
+    ///
+    /// - Un cambio rechazado por su contenido (400, 403, 404, 409) no se reintenta: se apunta como problema y manda
+    ///   el servidor. Borrar algo que ya no existe cuenta como hecho.
+    /// - Sin conexión, con la sesión caducada o con un fallo del servidor, se para y lo que falta queda para la
+    ///   próxima vez, en el mismo orden.
+    public static func sincronizar(pendientes: [Cambio], cliente: ClienteAPI,
+                                   hoy: FechaDia) async -> ResultadoSincronizacion {
+        var resultado = ResultadoSincronizacion()
+        for cambio in pendientes {
+            do {
+                try await subir(cambio, cliente: cliente, hoy: hoy)
+                resultado.procesados.append(cambio)
+            } catch let error as ErrorAPI where error.esDefinitivo {
+                resultado.procesados.append(cambio)
+                if error == .noEncontrado, cambio.esBorrar { continue }
+                resultado.problemas.append(Problema(descripcion: cambio.descripcion, motivo: error.mensaje))
+            } catch {
+                resultado.error = (error as? ErrorAPI) ?? .respuestaRara
+                return resultado
+            }
+        }
+        do {
+            resultado.descarga = try await descargar(cliente: cliente, hoy: hoy)
+        } catch {
+            resultado.error = (error as? ErrorAPI) ?? .respuestaRara
+        }
+        return resultado
+    }
+
+    static func subir(_ cambio: Cambio, cliente: ClienteAPI, hoy: FechaDia) async throws {
+        switch cambio {
+        case .crearVehiculo(let d): _ = try await cliente.crearVehiculo(d)
+        case .cambiarVehiculo(let id, let d): _ = try await cliente.cambiarVehiculo(id, d)
+        case .borrarVehiculo(let id): try await cliente.borrarVehiculo(id)
+        case .crearRegistro(let v, let d): _ = try await cliente.crearRegistro(vehiculo: v, d)
+        case .cambiarRegistro(let id, let d): _ = try await cliente.cambiarRegistro(id, d)
+        case .borrarRegistro(let id): try await cliente.borrarRegistro(id)
+        case .crearAviso(let v, let d): _ = try await cliente.crearAviso(vehiculo: v, d, hoy: hoy)
+        case .cambiarAviso(let id, let d): _ = try await cliente.cambiarAviso(id, d, hoy: hoy)
+        case .borrarAviso(let id): try await cliente.borrarAviso(id)
+        case .avisoHecho(let id, let h): _ = try await cliente.avisoHecho(id, h, hoy: hoy)
+        }
+    }
+
+    /// Descarga completa. Mientras el servidor no tenga una ruta de «cambios desde» (punto 21 del traspaso), es la
+    /// única forma de enterarse también de lo borrado en otro sitio. Para los vehículos de un particular son pocas
+    /// peticiones.
+    public static func descargar(cliente: ClienteAPI, hoy: FechaDia) async throws -> Copia {
+        var copia = Copia()
+        copia.cuenta = try await cliente.yo()
+        copia.vehiculos = try await cliente.vehiculos()
+        for v in copia.vehiculos {
+            let registros = try await cliente.registros(vehiculo: v.id)
+            copia.registros += registros
+            if registros.contains(where: { $0.tipo == .repostaje }) {
+                copia.consumos[v.id] = try await cliente.consumo(vehiculo: v.id)
+            }
+        }
+        copia.avisos = try await cliente.avisos(hoy: hoy)
+        return copia
+    }
+}
+
+extension Cambio {
+    var esBorrar: Bool {
+        switch self {
+        case .borrarVehiculo, .borrarRegistro, .borrarAviso: true
+        default: false
+        }
+    }
+}
+
+extension Copia {
+    /// Junta el resultado de una sincronización con la copia actual, que puede tener cambios hechos mientras tanto.
+    public mutating func integrar(_ resultado: ResultadoSincronizacion, hoy: FechaDia, ahora: Date = Date()) {
+        var restantes = pendientes
+        for c in resultado.procesados {
+            if let i = restantes.firstIndex(of: c) { restantes.remove(at: i) }
+        }
+        problemas += resultado.problemas
+
+        guard let descarga = resultado.descarga else {
+            pendientes = restantes
+            recalcularAvisos(hoy: hoy)
+            return
+        }
+        cuenta = descarga.cuenta
+        vehiculos = descarga.vehiculos
+        registros = descarga.registros
+        avisos = descarga.avisos
+        consumos = descarga.consumos
+        ultimaSincronizacion = ahora
+        pendientes = []
+        for var c in restantes {
+            // Si se cambió algo nuevo justo mientras subía, ya existe en el servidor: hay que mandarlo como cambio,
+            // porque crear con un id que ya existe no toca los datos.
+            switch c {
+            case .crearVehiculo(let d) where vehiculo(c.objetivo) != nil:
+                c = .cambiarVehiculo(c.objetivo, DatosVehiculo(id: nil, nombre: d.nombre, marca: d.marca,
+                                                                modelo: d.modelo, anio: d.anio,
+                                                                combustible: d.combustible,
+                                                                unidadDistancia: d.unidadDistancia,
+                                                                matricula: d.matricula, bastidor: d.bastidor))
+            case .crearRegistro(_, var d) where registros.contains(where: { $0.id == c.objetivo }):
+                d.id = nil
+                c = .cambiarRegistro(c.objetivo, d)
+            case .crearAviso(_, var d) where avisos.contains(where: { $0.id == c.objetivo }):
+                d.id = nil
+                c = .cambiarAviso(c.objetivo, d)
+            default:
+                break
+            }
+            aplicar(c)
+            pendientes.append(c)
+        }
+        recalcularAvisos(hoy: hoy)
+    }
+}

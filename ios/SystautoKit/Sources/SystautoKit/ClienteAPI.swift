@@ -1,0 +1,262 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+/// Error de la API, con el texto corto que manda el servidor (`{"error": "..."}`).
+public enum ErrorAPI: Error, Equatable, Sendable {
+    /// No se llega al servidor (sin red, fuera de casa sin Tailscale, servidor apagado).
+    case sinConexion
+    /// 401: sesión caducada o cerrada, o credenciales incorrectas.
+    case noAutenticado(String)
+    /// 400
+    case noValida(String)
+    /// 403
+    case prohibido(String)
+    /// 404: no existe o no es tuyo.
+    case noEncontrado
+    /// 409
+    case conflicto(String)
+    /// 5xx u otra respuesta inesperada.
+    case servidor(Int)
+    /// La respuesta no se entiende (otra versión del servidor, o no es un servidor de Systauto).
+    case respuestaRara
+
+    /// Si el cambio que la provocó no se arreglará repitiéndolo: el servidor lo ha rechazado por su contenido.
+    public var esDefinitivo: Bool {
+        switch self {
+        case .noValida, .prohibido, .noEncontrado, .conflicto: true
+        default: false
+        }
+    }
+
+    public var mensaje: String {
+        switch self {
+        case .sinConexion: "No se puede conectar con el servidor."
+        case .noAutenticado(let t), .noValida(let t), .prohibido(let t), .conflicto(let t): t.prefix(1).uppercased() + t.dropFirst()
+        case .noEncontrado: "Ya no existe o no tienes acceso."
+        case .servidor(let codigo): "El servidor ha fallado (\(codigo))."
+        case .respuestaRara: "El servidor ha respondido algo que la app no entiende."
+        }
+    }
+}
+
+/// Quien hace las peticiones HTTP. En la app es `URLSession`; en las pruebas, uno falso.
+public protocol Transporte: Sendable {
+    func enviar(_ peticion: URLRequest) async throws -> (Data, HTTPURLResponse)
+}
+
+public struct TransporteURLSession: Transporte {
+    let sesion: URLSession
+
+    public init(sesion: URLSession? = nil) {
+        if let sesion {
+            self.sesion = sesion
+        } else {
+            let config = URLSessionConfiguration.ephemeral
+            // Tiempos cortos: fuera de casa, mejor saberlo pronto y seguir con la copia local.
+            config.timeoutIntervalForRequest = 15
+            config.timeoutIntervalForResource = 60
+            #if !canImport(FoundationNetworking)
+            config.waitsForConnectivity = false
+            #endif
+            config.urlCache = nil
+            config.httpCookieStorage = nil
+            self.sesion = URLSession(configuration: config)
+        }
+    }
+
+    public func enviar(_ peticion: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        try await withCheckedThrowingContinuation { continuacion in
+            sesion.dataTask(with: peticion) { datos, respuesta, error in
+                if let error {
+                    continuacion.resume(throwing: error)
+                } else if let http = respuesta as? HTTPURLResponse {
+                    continuacion.resume(returning: (datos ?? Data(), http))
+                } else {
+                    continuacion.resume(throwing: ErrorAPI.respuestaRara)
+                }
+            }.resume()
+        }
+    }
+}
+
+/// Cliente de la API de Systauto. Cada método es una ruta de `servidor/src/lib.rs`.
+public struct ClienteAPI: Sendable {
+    public let servidor: URL
+    public var token: String?
+    let transporte: Transporte
+
+    public init(servidor: URL, token: String? = nil, transporte: Transporte = TransporteURLSession()) {
+        self.servidor = servidor
+        self.token = token
+        self.transporte = transporte
+    }
+
+    // MARK: Cuenta
+
+    /// Comprueba que la dirección es un servidor de Systauto que responde.
+    public func salud() async throws {
+        let _: Vacio = try await pedir("GET", "health", sinApi: true)
+    }
+
+    public func iniciarSesion(email: String, contrasena: String) async throws -> NuevaSesion {
+        struct Credenciales: Encodable { let email: String; let contrasena: String }
+        return try await pedir("POST", "sesiones", cuerpo: Credenciales(email: email, contrasena: contrasena))
+    }
+
+    public func cerrarSesion() async throws {
+        let _: Vacio = try await pedir("DELETE", "sesiones/actual")
+    }
+
+    public func yo() async throws -> Cuenta {
+        try await pedir("GET", "yo")
+    }
+
+    // MARK: Vehículos
+
+    public func vehiculos() async throws -> [Vehiculo] {
+        try await pedir("GET", "vehiculos")
+    }
+
+    /// Con `datos.id` puesto, repetir la petición no duplica (el servidor responde con el que ya existe).
+    public func crearVehiculo(_ datos: DatosVehiculo) async throws -> Vehiculo {
+        try await pedir("POST", "vehiculos", cuerpo: datos)
+    }
+
+    public func cambiarVehiculo(_ id: UUID, _ datos: DatosVehiculo) async throws -> Vehiculo {
+        try await pedir("PUT", "vehiculos/\(id.uuidString.lowercased())", cuerpo: datos)
+    }
+
+    public func borrarVehiculo(_ id: UUID) async throws {
+        let _: Vacio = try await pedir("DELETE", "vehiculos/\(id.uuidString.lowercased())")
+    }
+
+    // MARK: Registros
+
+    public func registros(vehiculo: UUID) async throws -> [Registro] {
+        try await pedir("GET", "vehiculos/\(vehiculo.uuidString.lowercased())/registros")
+    }
+
+    public func crearRegistro(vehiculo: UUID, _ datos: DatosRegistro) async throws -> Registro {
+        try await pedir("POST", "vehiculos/\(vehiculo.uuidString.lowercased())/registros", cuerpo: datos)
+    }
+
+    public func cambiarRegistro(_ id: UUID, _ datos: DatosRegistro) async throws -> Registro {
+        try await pedir("PUT", "registros/\(id.uuidString.lowercased())", cuerpo: datos)
+    }
+
+    public func borrarRegistro(_ id: UUID) async throws {
+        let _: Vacio = try await pedir("DELETE", "registros/\(id.uuidString.lowercased())")
+    }
+
+    public func consumo(vehiculo: UUID) async throws -> Consumo {
+        try await pedir("GET", "vehiculos/\(vehiculo.uuidString.lowercased())/consumo")
+    }
+
+    // MARK: Avisos (siempre con la fecha local del usuario, para que el estado sea el de su día)
+
+    public func avisos(hoy: FechaDia) async throws -> [Aviso] {
+        try await pedir("GET", "avisos", hoy: hoy)
+    }
+
+    public func crearAviso(vehiculo: UUID, _ datos: DatosAviso, hoy: FechaDia) async throws -> Aviso {
+        try await pedir("POST", "vehiculos/\(vehiculo.uuidString.lowercased())/avisos", hoy: hoy, cuerpo: datos)
+    }
+
+    public func cambiarAviso(_ id: UUID, _ datos: DatosAviso, hoy: FechaDia) async throws -> Aviso {
+        try await pedir("PUT", "avisos/\(id.uuidString.lowercased())", hoy: hoy, cuerpo: datos)
+    }
+
+    public func borrarAviso(_ id: UUID) async throws {
+        let _: Vacio = try await pedir("DELETE", "avisos/\(id.uuidString.lowercased())")
+    }
+
+    public func avisoHecho(_ id: UUID, _ hecho: Hecho, hoy: FechaDia) async throws -> Aviso {
+        try await pedir("POST", "avisos/\(id.uuidString.lowercased())/hecho", hoy: hoy, cuerpo: hecho)
+    }
+
+    // MARK: Petición
+
+    struct Vacio: Decodable {}
+    private struct SinCuerpo: Encodable {}
+
+    private func pedir<R: Decodable>(_ metodo: String, _ ruta: String, hoy: FechaDia? = nil,
+                                     sinApi: Bool = false) async throws -> R {
+        try await pedir(metodo, ruta, hoy: hoy, sinApi: sinApi, cuerpo: Optional<SinCuerpo>.none)
+    }
+
+    private func pedir<C: Encodable, R: Decodable>(_ metodo: String, _ ruta: String, hoy: FechaDia? = nil,
+                                                   sinApi: Bool = false, cuerpo: C?) async throws -> R {
+        var url = servidor.appendingPathComponent(sinApi ? ruta : "api/" + ruta)
+        if let hoy, var partes = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+            partes.queryItems = [URLQueryItem(name: "hoy", value: hoy.texto)]
+            url = partes.url ?? url
+        }
+        var peticion = URLRequest(url: url)
+        peticion.httpMethod = metodo
+        peticion.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let token {
+            peticion.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+        if let cuerpo {
+            peticion.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            peticion.httpBody = try JSON.codificador.encode(cuerpo)
+        }
+
+        let datos: Data
+        let respuesta: HTTPURLResponse
+        do {
+            (datos, respuesta) = try await transporte.enviar(peticion)
+        } catch let error as ErrorAPI {
+            throw error
+        } catch {
+            throw ErrorAPI.sinConexion
+        }
+
+        switch respuesta.statusCode {
+        case 200..<300:
+            if R.self == Vacio.self { return Vacio() as! R }
+            do {
+                return try JSON.decodificador.decode(R.self, from: datos)
+            } catch {
+                throw ErrorAPI.respuestaRara
+            }
+        case 400: throw ErrorAPI.noValida(Self.texto(datos))
+        case 401: throw ErrorAPI.noAutenticado(Self.texto(datos))
+        case 403: throw ErrorAPI.prohibido(Self.texto(datos))
+        case 404: throw ErrorAPI.noEncontrado
+        case 409: throw ErrorAPI.conflicto(Self.texto(datos))
+        // 422: el servidor (Axum) no ha podido leer el cuerpo. Es definitivo, igual que un 400.
+        case 422: throw ErrorAPI.noValida(Self.texto(datos))
+        default: throw ErrorAPI.servidor(respuesta.statusCode)
+        }
+    }
+
+    private static func texto(_ datos: Data) -> String {
+        struct Cuerpo: Decodable { let error: String }
+        return (try? JSONDecoder().decode(Cuerpo.self, from: datos))?.error ?? "error"
+    }
+}
+
+/// Dirección del servidor que escribe el usuario: siempre HTTPS (iPhone bloquea HTTP), sin usuario ni contraseña
+/// en la dirección y sin parámetros. Admite una ruta (servidor detrás de un proxy en `/systauto`).
+public enum DireccionServidor {
+    public enum Problema: Error, Equatable {
+        case vacia, noValida, sinHTTPS
+    }
+
+    public static func normalizar(_ texto: String) throws(Problema) -> URL {
+        var t = texto.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { throw .vacia }
+        if !t.contains("://") { t = "https://" + t }
+        while t.hasSuffix("/") { t.removeLast() }
+        guard let partes = URLComponents(string: t), let esquema = partes.scheme?.lowercased(),
+              let host = partes.host, !host.isEmpty,
+              partes.user == nil, partes.password == nil, partes.query == nil, partes.fragment == nil
+        else { throw .noValida }
+        guard esquema == "https" else { throw .sinHTTPS }
+        guard let url = partes.url else { throw .noValida }
+        return url
+    }
+}

@@ -1,0 +1,39 @@
+import Foundation
+
+/// Guarda la copia local en un archivo JSON. En iPhone, con protección completa: cifrado mientras el teléfono está
+/// bloqueado (matrículas, bastidores y gastos son datos personales).
+public struct AlmacenCopia: Sendable {
+    public let url: URL
+
+    public init(url: URL) {
+        self.url = url
+    }
+
+    /// `Application Support/Systauto/copia.json` del usuario.
+    public static func predeterminado() throws -> AlmacenCopia {
+        let carpeta = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                                  appropriateFor: nil, create: true)
+            .appendingPathComponent("Systauto", isDirectory: true)
+        try FileManager.default.createDirectory(at: carpeta, withIntermediateDirectories: true)
+        return AlmacenCopia(url: carpeta.appendingPathComponent("copia.json"))
+    }
+
+    /// `nil` si no hay copia o no se puede leer (otra versión): se vuelve a descargar.
+    public func leer() -> Copia? {
+        guard let datos = try? Data(contentsOf: url) else { return nil }
+        return try? JSON.decodificador.decode(Copia.self, from: datos)
+    }
+
+    public func guardar(_ copia: Copia) throws {
+        let datos = try JSON.codificador.encode(copia)
+        #if os(iOS)
+        try datos.write(to: url, options: [.atomic, .completeFileProtection])
+        #else
+        try datos.write(to: url, options: .atomic)
+        #endif
+    }
+
+    public func borrar() {
+        try? FileManager.default.removeItem(at: url)
+    }
+}
