@@ -134,11 +134,21 @@ pub fn calcular(repostajes: &[Repostaje]) -> Consumo {
         )
     });
 
-    // Días en los que el orden no se puede saber: hay algún repostaje sin km y algo más que parciales con cantidad.
-    // El repostaje sin km pudo ser antes o después de un lleno de ese día, así que ese día corta la cadena entera.
+    // Días en los que el orden no se puede saber: dos repostajes del día sin un orden claro entre ellos (a alguno le
+    // faltan los km, o tienen los mismos) y que no sean los dos parciales con cantidad (entre esos el orden da igual).
+    // Uno de ellos pudo ser antes o después de un lleno, así que ese día corta la cadena entera.
     let mut dias_ambiguos = std::collections::HashSet::new();
     for dia in orden.chunk_by(|a, b| a.fecha == b.fecha) {
-        if dia.len() > 1 && dia.iter().any(|r| r.odometro.is_none()) && dia.iter().any(|r| !es_parcial_valido(r)) {
+        let ambiguo = dia.iter().enumerate().any(|(i, x)| {
+            dia[i + 1..].iter().any(|y| {
+                let sin_orden = match (x.km(), y.km()) {
+                    (Some(a), Some(b)) => a == b,
+                    _ => true,
+                };
+                sin_orden && !(es_parcial_valido(x) && es_parcial_valido(y))
+            })
+        });
+        if ambiguo {
             dias_ambiguos.insert(dia[0].fecha);
         }
     }
@@ -407,6 +417,28 @@ mod pruebas {
     }
 
     #[test]
+    fn un_parcial_con_los_mismos_km_que_un_lleno_del_dia_es_ambiguo() {
+        let c = calcular(&[
+            r(1, Some(10_000), Some(40.0), Some(true)),
+            r(8, Some(10_600), Some(30.0), Some(true)),
+            r(8, Some(10_600), Some(10.0), Some(false)),
+            r(15, Some(11_200), Some(36.0), Some(true)),
+        ]);
+        assert!(c.tramos.is_empty(), "{:?}", c.tramos);
+    }
+
+    #[test]
+    fn un_retroceso_entre_parciales_corta_el_tramo() {
+        let c = calcular(&[
+            r(1, Some(10_000), Some(40.0), Some(true)),
+            r(3, Some(10_400), Some(10.0), Some(false)),
+            r(5, Some(10_300), Some(10.0), Some(false)),
+            r(8, Some(11_000), Some(30.0), Some(true)),
+        ]);
+        assert!(c.tramos.is_empty(), "{:?}", c.tramos);
+    }
+
+    #[test]
     fn un_parcial_con_km_que_retroceden_corta_el_tramo() {
         for km in [9_500, 12_000] {
             let c = calcular(&[
@@ -432,6 +464,20 @@ mod pruebas {
         assert_eq!(c.tramos.len(), 2);
         assert_eq!(c.tramos[0].por_100km, 5.0);
         assert_eq!(c.tramos[1].por_100km, 5.0);
+    }
+
+    #[test]
+    fn parcial_en_km_antes_de_un_lleno_en_millas_el_mismo_dia() {
+        // 10 l a 10.100 km y luego lleno de 30 l a 6.400 mi (unos 10.299,8 km): 40 l en unos 399,8 km.
+        let mut lleno = r(8, Some(6_400), Some(30.0), Some(true));
+        lleno.unidad_distancia = "mi".into();
+        let c = calcular(&[
+            r(1, Some(9_900), Some(40.0), Some(true)),
+            lleno,
+            r(8, Some(10_100), Some(10.0), Some(false)),
+        ]);
+        assert_eq!(c.tramos.len(), 1);
+        assert_eq!(c.tramos[0].por_100km, 10.0);
     }
 
     #[test]
