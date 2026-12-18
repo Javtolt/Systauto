@@ -2,7 +2,7 @@ import SwiftUI
 import SystautoKit
 
 struct ListaAvisos: View {
-    @Environment(Libreta.self) private var libreta
+    @EnvironmentObject private var libreta: Libreta
 
     var body: some View {
         NavigationStack {
@@ -19,8 +19,8 @@ struct ListaAvisos: View {
             }
             .overlay {
                 if avisos.isEmpty {
-                    ContentUnavailableView("Sin avisos", systemImage: "bell",
-                                           description: Text("Añade la ITV, el seguro o el cambio de aceite desde cada vehículo."))
+                    Vacio(titulo: "Sin avisos", icono: "bell",
+                          texto: "Añade la ITV, el seguro o el cambio de aceite desde cada vehículo.")
                 }
             }
             .navigationTitle("Avisos")
@@ -31,7 +31,7 @@ struct ListaAvisos: View {
 }
 
 struct FilaAviso: View {
-    @Environment(Libreta.self) private var libreta
+    @EnvironmentObject private var libreta: Libreta
     let aviso: Aviso
     let mostrarVehiculo: Bool
     @State private var marcando = false
@@ -54,7 +54,7 @@ struct FilaAviso: View {
         }
         .swipeActions(edge: .leading) {
             if aviso.seRepite, vehiculo?.permiso.puedeEditar == true {
-                Button("Hecho", systemImage: "checkmark") { marcando = true }
+                Button("Hecho", icono: "checkmark") { marcando = true }
                     .tint(.green)
             }
         }
@@ -82,7 +82,7 @@ struct FilaAviso: View {
 
 /// «Hecho»: fecha y km de cuando se hizo; el siguiente lo calcula la repetición del aviso.
 struct MarcarHecho: View {
-    @Environment(Libreta.self) private var libreta
+    @EnvironmentObject private var libreta: Libreta
     @Environment(\.dismiss) private var cerrar
     let aviso: Aviso
     let vehiculo: Vehiculo
@@ -124,7 +124,7 @@ struct MarcarHecho: View {
 }
 
 struct FormAviso: View {
-    @Environment(Libreta.self) private var libreta
+    @EnvironmentObject private var libreta: Libreta
     @Environment(\.dismiss) private var cerrar
     let vehiculo: Vehiculo
     let aviso: Aviso?

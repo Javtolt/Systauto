@@ -3,15 +3,15 @@ import SystautoKit
 
 @main
 struct SystautoApp: App {
-    @State private var libreta = Libreta()
+    @StateObject private var libreta = Libreta()
     @Environment(\.scenePhase) private var fase
 
     var body: some Scene {
         WindowGroup {
             Raiz()
-                .environment(libreta)
+                .environmentObject(libreta)
         }
-        .onChange(of: fase) { _, nueva in
+        .onChange(of: fase) { nueva in
             // Al volver a la app (por ejemplo, al llegar a casa) se sincroniza sola.
             if nueva == .active { Task { await libreta.sincronizar() } }
         }
@@ -19,7 +19,7 @@ struct SystautoApp: App {
 }
 
 struct Raiz: View {
-    @Environment(Libreta.self) private var libreta
+    @EnvironmentObject private var libreta: Libreta
 
     var body: some View {
         if libreta.servidor == nil {
@@ -45,7 +45,7 @@ struct Raiz: View {
 /// Primera pantalla: dirección del servidor, correo y contraseña. Con `soloContrasena`, para volver a entrar
 /// cuando caduca la sesión sin perder lo apuntado.
 struct Entrar: View {
-    @Environment(Libreta.self) private var libreta
+    @EnvironmentObject private var libreta: Libreta
     var soloContrasena = false
 
     @State private var direccion = ""

@@ -2,7 +2,7 @@ import SwiftUI
 import SystautoKit
 
 struct ListaVehiculos: View {
-    @Environment(Libreta.self) private var libreta
+    @EnvironmentObject private var libreta: Libreta
     @State private var creando = false
 
     var body: some View {
@@ -20,11 +20,8 @@ struct ListaVehiculos: View {
             .background(Color(.systemGroupedBackground))
             .overlay {
                 if libreta.copia.vehiculos.isEmpty {
-                    ContentUnavailableView {
-                        Label("Sin vehículos", systemImage: "car")
-                    } description: {
-                        Text("Añade tu coche o tu moto para empezar a apuntar.")
-                    } actions: {
+                    Vacio(titulo: "Sin vehículos", icono: "car",
+                          texto: "Añade tu coche o tu moto para empezar a apuntar.") {
                         Button("Añadir vehículo") { creando = true }
                             .buttonStyle(BotonPrincipal())
                             .frame(maxWidth: 240)
@@ -53,7 +50,7 @@ struct ListaVehiculos: View {
 /// Tarjeta de la lista: punto de color, nombre y matrícula; consumo medio en grande; aviso más cercano y km.
 /// La foto opcional irá arriba cuando el servidor la guarde (docs/diseno-apps.md).
 struct TarjetaVehiculo: View {
-    @Environment(Libreta.self) private var libreta
+    @EnvironmentObject private var libreta: Libreta
     let vehiculo: Vehiculo
 
     var body: some View {
@@ -100,7 +97,7 @@ struct TarjetaVehiculo: View {
 
 /// Una línea discreta abajo cuando algo no va: sin conexión, sesión caducada o cambios rechazados.
 struct EstadoSincronizacion: View {
-    @Environment(Libreta.self) private var libreta
+    @EnvironmentObject private var libreta: Libreta
 
     var body: some View {
         if let aviso = libreta.aviso {
@@ -124,7 +121,7 @@ struct EstadoSincronizacion: View {
 }
 
 struct DetalleVehiculo: View {
-    @Environment(Libreta.self) private var libreta
+    @EnvironmentObject private var libreta: Libreta
     @Environment(\.dismiss) private var cerrar
     let id: UUID
 
@@ -138,7 +135,7 @@ struct DetalleVehiculo: View {
         if let v = libreta.copia.vehiculo(id) {
             contenido(v)
         } else {
-            ContentUnavailableView("Este vehículo ya no está", systemImage: "car")
+            Vacio(titulo: "Este vehículo ya no está", icono: "car")
         }
     }
 
@@ -194,11 +191,11 @@ struct DetalleVehiculo: View {
             ToolbarItem(placement: .principal) { Text("") }
             if puedeEditar {
                 ToolbarItem(placement: .primaryAction) {
-                    Menu("Más", systemImage: "ellipsis.circle") {
-                        Button("Nuevo aviso", systemImage: "bell") { nuevoAviso = true }
-                        Button("Editar vehículo", systemImage: "pencil") { editando = true }
+                    Menu("Más", icono: "ellipsis.circle") {
+                        Button("Nuevo aviso", icono: "bell") { nuevoAviso = true }
+                        Button("Editar vehículo", icono: "pencil") { editando = true }
                         if v.permiso == .propietario {
-                            Button("Borrar vehículo", systemImage: "trash", role: .destructive) {
+                            Button("Borrar vehículo", icono: "trash", role: .destructive) {
                                 confirmarBorrado = true
                             }
                         }
@@ -213,9 +210,9 @@ struct DetalleVehiculo: View {
                         .buttonStyle(BotonPrincipal())
                     Menu {
                         ForEach(TipoRegistro.allCases.filter { $0 != .repostaje }, id: \.self) { tipo in
-                            Button(Formato.nombre(tipo), systemImage: Formato.icono(tipo)) { apuntando = tipo }
+                            Button(Formato.nombre(tipo), icono: Formato.icono(tipo)) { apuntando = tipo }
                         }
-                        Button("Repostaje sin fotos", systemImage: Formato.icono(.repostaje)) { apuntando = .repostaje }
+                        Button("Repostaje sin fotos", icono: Formato.icono(.repostaje)) { apuntando = .repostaje }
                     } label: {
                         Text("Apuntar gasto")
                     }
@@ -320,7 +317,7 @@ struct FilaRegistro: View {
 }
 
 struct FormVehiculo: View {
-    @Environment(Libreta.self) private var libreta
+    @EnvironmentObject private var libreta: Libreta
     @Environment(\.dismiss) private var cerrar
     let vehiculo: Vehiculo?
 

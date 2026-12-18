@@ -1,6 +1,6 @@
 # App de iPhone
 
-App nativa en Swift y SwiftUI (iOS 17 o superior). Hace lo mismo que la API: vehículos, registros, avisos,
+App nativa en Swift y SwiftUI (iOS 16 o superior). Hace lo mismo que la API: vehículos, registros, avisos,
 consumo y repostaje con fotos, y funciona sin conexión con una copia completa
 ([reglas de la sincronización](../docs/sincronizacion-apps.md)).
 

@@ -4,7 +4,7 @@ import SystautoKit
 /// Repostaje con fotos (docs/repostaje-con-fotos.md): foto del ticket o del surtidor (litros, importe, fecha), foto
 /// del cuadro (km) y «¿has llenado el depósito?». Todo lo leído se ve y se corrige antes de guardar.
 struct Repostaje: View {
-    @Environment(Libreta.self) private var libreta
+    @EnvironmentObject private var libreta: Libreta
     @Environment(\.dismiss) private var cerrar
     let vehiculo: Vehiculo
 
@@ -66,7 +66,7 @@ struct Repostaje: View {
                     if paso == 1 {
                         Button("Cancelar") { cerrar() }
                     } else {
-                        Button("Atrás", systemImage: "chevron.backward") { withAnimation { paso -= 1 } }
+                        Button("Atrás", icono: "chevron.backward") { withAnimation { paso -= 1 } }
                             .labelStyle(.titleAndIcon)
                     }
                 }

@@ -2,7 +2,7 @@ import SwiftUI
 import SystautoKit
 
 struct Ajustes: View {
-    @Environment(Libreta.self) private var libreta
+    @EnvironmentObject private var libreta: Libreta
     @State private var confirmarSalida = false
 
     var body: some View {

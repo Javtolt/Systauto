@@ -3,7 +3,7 @@ import SystautoKit
 
 /// Alta o edición de un registro (mantenimiento, reparación, repostaje, gasto o lectura de km).
 struct FormRegistro: View {
-    @Environment(Libreta.self) private var libreta
+    @EnvironmentObject private var libreta: Libreta
     @Environment(\.dismiss) private var cerrar
     let vehiculo: Vehiculo
     let registro: Registro?

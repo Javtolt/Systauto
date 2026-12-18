@@ -1,20 +1,19 @@
 import Foundation
-import Observation
+import Combine
 import SystautoKit
 
 /// Estado de la app: la sesión, la copia local y la sincronización. Todas las pantallas leen de aquí y todo cambio
 /// pasa por `hacer(_:)`, que lo aplica al momento y lo deja pendiente de subir.
 @MainActor
-@Observable
-final class Libreta {
-    private(set) var copia = Copia()
-    private(set) var servidor: URL?
-    private(set) var email: String?
-    private(set) var sincronizando = false
+final class Libreta: ObservableObject {
+    @Published private(set) var copia = Copia()
+    @Published private(set) var servidor: URL?
+    @Published private(set) var email: String?
+    @Published private(set) var sincronizando = false
     /// Último motivo por el que no se pudo sincronizar (sin conexión, sesión caducada…).
-    private(set) var aviso: String?
+    @Published private(set) var aviso: String?
     /// La sesión ha caducado o se cerró en otro sitio: hay que volver a entrar (los datos y los cambios se quedan).
-    private(set) var hayQueEntrar = false
+    @Published private(set) var hayQueEntrar = false
 
     private var token: String?
     private var repetirSincronizacion = false
