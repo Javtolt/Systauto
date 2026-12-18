@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -425,7 +426,11 @@ fun FormRegistro(p: Pantalla.EditarRegistro, vista: Vista, acciones: Acciones) {
 private fun BotonFoto(texto: String, activo: Boolean, alElegir: (deGaleria: Boolean) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(onClick = { menu = true }, enabled = activo) { Text(texto) }
+        OutlinedButton(
+            onClick = { menu = true },
+            enabled = activo,
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+        ) { Text(texto) }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(text = { Text("Hacer foto") }, onClick = { menu = false; alElegir(false) })
             DropdownMenuItem(text = { Text("Elegir de la galería") }, onClick = { menu = false; alElegir(true) })
@@ -439,7 +444,11 @@ private fun OpcionGrande(texto: String, elegida: Boolean, modifier: Modifier, al
     if (elegida) {
         Button(onClick = alPulsar, modifier = modifier.height(64.dp)) { Text(texto, style = MaterialTheme.typography.titleMedium) }
     } else {
-        OutlinedButton(onClick = alPulsar, modifier = modifier.height(64.dp)) { Text(texto, style = MaterialTheme.typography.titleMedium) }
+        OutlinedButton(
+            onClick = alPulsar,
+            modifier = modifier.height(64.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+        ) { Text(texto, style = MaterialTheme.typography.titleMedium) }
     }
 }
 

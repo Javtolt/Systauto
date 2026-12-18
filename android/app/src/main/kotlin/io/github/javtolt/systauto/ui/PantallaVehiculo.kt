@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -101,6 +102,7 @@ fun PantallaVehiculo(id: String, vista: Vista, acciones: Acciones) {
                     ) { Text("Repostar") }
                     OutlinedButton(
                         onClick = { elegirTipo = true },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
                         modifier = Modifier.weight(1f).height(52.dp),
                     ) { Text("Apuntar gasto") }
                 }
