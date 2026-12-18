@@ -1,0 +1,240 @@
+package systauto.nucleo
+
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.IOException
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+
+/**
+ * Servidor de mentira, en memoria, que responde como el de verdad en lo que importa a la sincronización: crear con
+ * el id del móvil no duplica, cambiar pisa, borrar lo que no está da 404 y un token caducado da 401.
+ */
+private class ServidorFalso {
+    val vehiculos = linkedMapOf<String, JsonObject>()
+    val registros = linkedMapOf<String, JsonObject>()
+    var sinRed = false
+    /** Guarda la siguiente petición pero la respuesta «se pierde» por el camino. */
+    var perderRespuesta = false
+    var tokenValido = "bueno"
+    val peticiones = mutableListOf<String>()
+
+    private fun resp(chain: Interceptor.Chain, codigo: Int, cuerpo: String) = Response.Builder()
+        .request(chain.request())
+        .protocol(Protocol.HTTP_1_1)
+        .code(codigo)
+        .message("x")
+        .body(cuerpo.toResponseBody("application/json".toMediaType()))
+        .build()
+
+    val interceptor = Interceptor { chain ->
+        if (sinRed) throw IOException("sin red")
+        val p = chain.request()
+        val ruta = p.url.encodedPath
+        peticiones += "${p.method} $ruta"
+        if (p.header("Authorization") != "Bearer $tokenValido") return@Interceptor resp(chain, 401, """{"error":"sesión caducada"}""")
+        val cuerpo = p.body?.let { b -> Buffer().also { b.writeTo(it) }.readUtf8() }
+        val json = cuerpo?.let { JsonApi.parseToJsonElement(it).jsonObject }
+        val partes = ruta.trim('/').split('/')
+        val r: Response = when {
+            ruta == "/api/yo" -> resp(chain, 200, """{"id":"u1","email":"a@ejemplo.com"}""")
+            ruta == "/api/vehiculos" && p.method == "GET" ->
+                resp(chain, 200, vehiculos.values.joinToString(",", "[", "]"))
+            ruta == "/api/vehiculos" && p.method == "POST" -> {
+                val id = json!!["id"]!!.jsonPrimitive.content
+                if (json["nombre"]!!.jsonPrimitive.content.isBlank()) {
+                    resp(chain, 400, """{"error":"falta el nombre"}""")
+                } else {
+                    vehiculos.putIfAbsent(id, JsonObject(json + ("permiso" to JsonPrimitive("propietario"))))
+                    resp(chain, 201, vehiculos[id].toString())
+                }
+            }
+            partes.size == 3 && partes[1] == "vehiculos" && p.method == "DELETE" ->
+                if (vehiculos.remove(partes[2]) != null) resp(chain, 204, "") else resp(chain, 404, """{"error":"no encontrado"}""")
+            partes.size == 3 && partes[1] == "vehiculos" && p.method == "PUT" ->
+                if (vehiculos.containsKey(partes[2])) {
+                    vehiculos[partes[2]] = JsonObject(json!! + ("id" to JsonPrimitive(partes[2])) + ("permiso" to JsonPrimitive("propietario")))
+                    resp(chain, 200, vehiculos[partes[2]].toString())
+                } else {
+                    resp(chain, 404, """{"error":"no encontrado"}""")
+                }
+            partes.size == 4 && partes[3] == "registros" && p.method == "GET" ->
+                resp(chain, 200, registros.values.filter { it["vehiculo_id"]!!.jsonPrimitive.content == partes[2] }
+                    .joinToString(",", "[", "]"))
+            partes.size == 4 && partes[3] == "registros" && p.method == "POST" -> {
+                if (!vehiculos.containsKey(partes[2])) {
+                    resp(chain, 404, """{"error":"no encontrado"}""")
+                } else {
+                    val id = json!!["id"]!!.jsonPrimitive.content
+                    registros.putIfAbsent(id, JsonObject(json + ("vehiculo_id" to JsonPrimitive(partes[2]))))
+                    resp(chain, 201, registros[id].toString())
+                }
+            }
+            partes.size == 4 && partes[3] == "avisos" -> resp(chain, 200, "[]")
+            partes.size == 4 && partes[3] == "consumo" -> resp(chain, 200, """{"tramos":[],"medias":[]}""")
+            else -> resp(chain, 404, """{"error":"no encontrado"}""")
+        }
+        if (perderRespuesta && p.method != "GET") {
+            perderRespuesta = false
+            throw IOException("respuesta perdida")
+        }
+        r
+    }
+}
+
+private class AlmacenMemoria : Almacen {
+    var texto: String? = null
+    override fun leer() = texto
+    override fun escribir(texto: String) { this.texto = texto }
+    override fun borrar() { texto = null }
+}
+
+class RepositorioTest {
+    private val servidor = ServidorFalso()
+    private val almacen = AlmacenMemoria()
+    private val api = ApiCliente(
+        "https://casa.ejemplo",
+        OkHttpClient.Builder().addInterceptor(servidor.interceptor).build(),
+    )
+    private val reloj = Clock.fixed(Instant.parse("2027-01-01T10:00:00Z"), ZoneOffset.UTC)
+    private fun repo(token: String = "bueno") = Repositorio(almacen, api, token, reloj)
+    private val coche = DatosVehiculo(id = "11111111-1111-1111-1111-111111111111", nombre = "Coche")
+
+    @Test
+    fun sinConexion_seVeAlMomentoYSeMandaAlVolver() = runTest {
+        val r = repo()
+        servidor.sinRed = true
+        r.apuntar(Cambio.CrearVehiculo(coche))
+        r.sincronizar()
+        assertEquals(listOf("Coche"), r.vista.value.datos.vehiculos.map { it.nombre })
+        assertEquals(1, r.vista.value.pendientes)
+        assertTrue(r.vista.value.sinConexion)
+
+        servidor.sinRed = false
+        r.sincronizar()
+        assertEquals(0, r.vista.value.pendientes)
+        assertFalse(r.vista.value.sinConexion)
+        assertEquals(setOf(coche.id), servidor.vehiculos.keys)
+        assertEquals(listOf("Coche"), r.vista.value.datos.vehiculos.map { it.nombre })
+    }
+
+    @Test
+    fun respuestaPerdida_alReintentarNoDuplica() = runTest {
+        val r = repo()
+        r.apuntar(Cambio.CrearVehiculo(coche))
+        val registro = DatosRegistro(id = "r1", tipo = "repostaje", fecha = LocalDate.of(2027, 1, 1), cantidadMilesimas = 40_000, unidadCantidad = "l")
+        r.apuntar(Cambio.CrearRegistro(coche.id!!, registro))
+        servidor.perderRespuesta = true
+        r.sincronizar() // el servidor guarda el vehículo, pero el móvil no se entera
+        assertEquals(2, r.vista.value.pendientes)
+        r.sincronizar()
+        assertEquals(0, r.vista.value.pendientes)
+        assertEquals(1, servidor.vehiculos.size)
+        assertEquals(1, servidor.registros.size)
+        assertEquals(2, servidor.peticiones.count { it == "POST /api/vehiculos" })
+    }
+
+    @Test
+    fun loBorradoDesdeOtroSitio_desapareceDelMovil() = runTest {
+        val r = repo()
+        r.apuntar(Cambio.CrearVehiculo(coche))
+        r.sincronizar()
+        servidor.vehiculos.clear()
+        r.sincronizar()
+        assertTrue(r.vista.value.datos.vehiculos.isEmpty())
+    }
+
+    @Test
+    fun cambioRechazado_saleDeLaColaYSeAvisa() = runTest {
+        val r = repo()
+        r.apuntar(Cambio.CrearVehiculo(DatosVehiculo(id = "22222222-2222-2222-2222-222222222222", nombre = " ")))
+        r.apuntar(Cambio.CrearVehiculo(coche))
+        r.sincronizar()
+        assertEquals(0, r.vista.value.pendientes)
+        assertEquals(1, r.vista.value.rechazados.size)
+        assertTrue(r.vista.value.rechazados[0].contains("falta el nombre"))
+        assertEquals(setOf(coche.id), servidor.vehiculos.keys)
+        r.olvidarRechazados()
+        assertTrue(r.vista.value.rechazados.isEmpty())
+    }
+
+    @Test
+    fun borrarLoQueYaNoEsta_noEsUnError() = runTest {
+        val r = repo()
+        r.apuntar(Cambio.BorrarVehiculo("33333333-3333-3333-3333-333333333333", "Viejo"))
+        r.sincronizar()
+        assertEquals(0, r.vista.value.pendientes)
+        assertTrue(r.vista.value.rechazados.isEmpty())
+    }
+
+    @Test
+    fun sesionCaducada_guardaLoPendiente() = runTest {
+        val r = repo(token = "caducado")
+        r.apuntar(Cambio.CrearVehiculo(coche))
+        r.sincronizar()
+        assertTrue(r.vista.value.sesionCaducada)
+        assertEquals(1, r.vista.value.pendientes)
+        r.renovarSesion("bueno")
+        r.sincronizar()
+        assertFalse(r.vista.value.sesionCaducada)
+        assertEquals(0, r.vista.value.pendientes)
+    }
+
+    @Test
+    fun loPendienteSobreviveAlCerrarLaApp() = runTest {
+        servidor.sinRed = true
+        repo().apuntar(Cambio.CrearVehiculo(coche))
+        val otra = repo()
+        assertEquals(1, otra.vista.value.pendientes)
+        assertEquals(listOf("Coche"), otra.vista.value.datos.vehiculos.map { it.nombre })
+    }
+
+    @Test
+    fun loPendienteSeVeEncimaDeLaCopiaDelServidor() = runTest {
+        val r = repo()
+        r.apuntar(Cambio.CrearVehiculo(coche))
+        r.sincronizar()
+        servidor.sinRed = true
+        r.apuntar(Cambio.CambiarVehiculo(coche.id!!, coche.copy(id = null, nombre = "Coche de diario")))
+        r.sincronizar()
+        assertEquals("Coche de diario", r.vista.value.datos.vehiculos.single().nombre)
+        servidor.sinRed = false
+        r.sincronizar()
+        assertEquals("Coche de diario", servidor.vehiculos[coche.id]!!["nombre"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun cerrarSesion_borraLaCopiaDelMovil() = runTest {
+        val r = repo()
+        r.apuntar(Cambio.CrearVehiculo(coche))
+        r.cerrarSesion()
+        assertEquals(null, almacen.texto)
+        assertTrue(r.vista.value.datos.vehiculos.isEmpty())
+    }
+
+    @Test
+    fun direccionDelServidor() {
+        assertEquals("https://casa.ts.net/", ApiCliente.normalizarServidor("casa.ts.net")?.toString())
+        assertEquals("https://casa.ts.net:8443/systauto/", ApiCliente.normalizarServidor("https://casa.ts.net:8443/systauto/")?.toString())
+        assertEquals(null, ApiCliente.normalizarServidor("http://casa.local"))
+        assertEquals("http://10.0.2.2:8080/", ApiCliente.normalizarServidor("http://10.0.2.2:8080", permitirHttp = true)?.toString())
+        assertEquals(null, ApiCliente.normalizarServidor("https://yo:clave@casa.ts.net"))
+        assertEquals(null, ApiCliente.normalizarServidor(""))
+    }
+}
