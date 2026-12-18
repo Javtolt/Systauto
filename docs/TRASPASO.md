@@ -59,7 +59,7 @@ siguiente (último usado: 22).
     borrados o una marca), además de decidir qué documentos se guardan en el móvil. Antes de empezar las apps.
 22. **Repostaje con fotos en las apps** (surtidor o ticket + cuadro, y «¿has llenado?»): diseño y puntos débiles
     en [`repostaje-con-fotos.md`](repostaje-con-fotos.md). El cálculo del consumo ya está en el servidor. Falta: la
-    pantalla en las dos apps, la lectura con el OCR del móvil (después del punto 7) y decidir si se admite el trip.
+    pantalla en las dos apps, y la lectura con el OCR del móvil (después del punto 7). El trip va como alternativa (decidido el 18-dic).
 
 ## Qué es
 
