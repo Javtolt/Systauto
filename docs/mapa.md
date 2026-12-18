@@ -39,7 +39,7 @@ mueve o renombra algo importante.
     `ColorVehiculo.swift` (color de cada vehículo a partir de su id, igual que en Android).
     `Tests/`: pruebas, con un servidor falso y una contra el servidor de verdad (`ServidorRealTests`).
   - `Systauto/`: pantallas en SwiftUI. `Estilo.swift` (colores y piezas del diseño), `Libreta.swift` (estado de la app y sesión), `Llavero.swift` (token),
-    `OCR.swift` (Vision), `Repostaje.swift`, `Vehiculos.swift`, `Registros.swift`, `Avisos.swift`, `Ajustes.swift`.
+    `OCR.swift` (Vision), `Repostaje.swift`, `Vehiculos.swift`, `Registros.swift`, `Avisos.swift`, `Ajustes.swift`, `BorrarCuenta.swift` (borrar la cuenta desde Ajustes).
   - `Systauto.xcodeproj`: proyecto de Xcode con la carpeta `Systauto/` enlazada (los archivos nuevos entran solos).
 - `docs/sincronizacion-apps.md`: reglas de la copia sin conexión, comunes a iPhone y Android.
 - `docs/diseno-apps.md`: guía de diseño de las apps (colores, letra, icono y pantallas clave), común a iPhone y Android.
