@@ -156,6 +156,16 @@ pub fn calcular(repostajes: &[Repostaje]) -> Consumo {
                 });
                 acumulado = 0.0;
             }
+            // Un parcial sin km del mismo día que el lleno de la ancla puede ir antes o después de él (el orden sale
+            // de los km, y este no los tiene). No se sabe a qué tramo sumarlo: se quita el tramo que acaba en ese
+            // lleno, si lo hay, y se empieza de cero.
+            Some(false) if r.odometro.is_none() && ancla.as_ref().is_some_and(|a| a.fecha == r.fecha) => {
+                let id = ancla.as_ref().map(|a| a.id);
+                if tramos.last().is_some_and(|t: &Tramo| Some(t.hasta) == id) {
+                    tramos.pop();
+                }
+                ancla = None;
+            }
             // Parcial: suma al tramo en curso (sin ancla no hay tramo al que sumar).
             Some(false) => acumulado += cantidad,
             // No se sabe si se llenó: suponer cualquiera de las dos cosas puede dar un consumo falso.
@@ -298,6 +308,25 @@ mod pruebas {
             r(15, Some(9_500), Some(25.0), Some(true)),
         ]);
         assert_eq!(c.tramos.len(), 1);
+        assert_eq!(c.tramos[0].por_100km, 5.0);
+    }
+
+    #[test]
+    fn un_parcial_sin_km_el_dia_de_un_lleno_no_se_reparte_mal() {
+        // El parcial pudo ser antes o después del lleno del día 8: ese tramo no se da, ni el siguiente.
+        let c = calcular(&[
+            r(1, Some(10_000), Some(40.0), Some(true)),
+            r(8, Some(11_000), Some(30.0), Some(true)),
+            r(8, None, Some(20.0), Some(false)),
+            r(15, Some(11_600), Some(36.0), Some(true)),
+        ]);
+        assert!(c.tramos.is_empty());
+        // En otro día sí se sabe dónde va.
+        let c = calcular(&[
+            r(1, Some(10_000), Some(40.0), Some(true)),
+            r(5, None, Some(20.0), Some(false)),
+            r(8, Some(11_000), Some(30.0), Some(true)),
+        ]);
         assert_eq!(c.tramos[0].por_100km, 5.0);
     }
 

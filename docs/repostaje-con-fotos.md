@@ -19,7 +19,8 @@ Idea de Javier (17-dic): apuntar un repostaje haciendo fotos en vez de teclear, 
 de un repostaje con el depósito lleno al siguiente lleno; el combustible del tramo es lo que entró después del
 primero (parciales incluidos) y la distancia, la diferencia de cuentakilómetros. La media es el total de litros
 entre el total de km, no la media de las medias. Si falta un dato (cuánto entró, si se llenó, los km de un lleno) o
-los km retroceden, el tramo se corta: mejor sin consumo que con uno falso. Resultado en l/100 km o kWh/100 km; la
+los km retroceden, el tramo se corta: mejor sin consumo que con uno falso. Lo mismo con un parcial sin km del
+mismo día que un lleno, porque no se sabe si fue antes o después. Resultado en l/100 km o kWh/100 km; la
 pantalla lo pasa a mpg si hace falta.
 
 ## Puntos débiles (antes de prometerlo)
