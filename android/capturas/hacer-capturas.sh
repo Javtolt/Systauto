@@ -26,9 +26,17 @@ capturas() { # tema
   # am instrument no devuelve error si falla la prueba: se mira su salida.
   grep -q "^OK (" /tmp/instrumentacion.txt
 }
-capturas claro
-capturas oscuro
+bien=0
+capturas claro && capturas oscuro || bien=1
 
 mkdir -p "$SALIDA"
-adb pull "/sdcard/Android/data/$APP/files/capturas/." "$SALIDA/"
+adb pull "/sdcard/Android/data/$APP/files/capturas/." "$SALIDA/" || true
 ls -l "$SALIDA"
+# También en el registro del trabajo, en base64: el entorno de Claude no puede bajar artefactos, pero sí registros.
+for f in "$SALIDA"/*.png; do
+  [ -e "$f" ] || continue
+  echo "=== CAPTURA $(basename "$f") ==="
+  base64 -w 0 "$f"; echo
+  echo "=== FIN ==="
+done
+exit $bien

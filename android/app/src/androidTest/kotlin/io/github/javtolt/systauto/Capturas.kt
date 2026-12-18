@@ -7,6 +7,8 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.platform.app.InstrumentationRegistry
@@ -31,6 +33,17 @@ class Capturas {
 
     @Test
     fun recorrer() {
+        try {
+            recorrerSinDiagnostico()
+        } catch (e: Throwable) {
+            // Lo que había en pantalla, para saber por qué falló sin tener que ver la captura.
+            capturar("error")
+            val pantalla = runCatching { regla.onRoot(useUnmergedTree = true).printToString(maxDepth = 30) }.getOrDefault("?")
+            throw AssertionError("${e.message}\nEn pantalla:\n$pantalla", e)
+        }
+    }
+
+    private fun recorrerSinDiagnostico() {
         entrarSiHaceFalta()
         regla.waitUntilAtLeastOneExists(hasText("Coche de casa"), 30_000)
         regla.waitUntilAtLeastOneExists(hasText("Furgoneta"), 30_000)
