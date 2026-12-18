@@ -41,6 +41,7 @@ mueve o renombra algo importante.
     `OCR.swift` (Vision), `Repostaje.swift`, `Vehiculos.swift`, `Registros.swift`, `Avisos.swift`, `Ajustes.swift`.
   - `Systauto.xcodeproj`: proyecto de Xcode con la carpeta `Systauto/` enlazada (los archivos nuevos entran solos).
 - `docs/sincronizacion-apps.md`: reglas de la copia sin conexión, comunes a iPhone y Android.
+- `docs/diseno-apps.md`: guía de diseño de las apps (colores, letra, icono y pantallas clave), común a iPhone y Android.
 - `compose.yaml` + `.env.example`: autoalojado con Docker (servidor + Postgres).
 - `docs/CLA.md`: acuerdo de licencia de colaborador. `docs/consejo-alcance-v1.md`: consejo sobre el alcance de la
   primera versión.

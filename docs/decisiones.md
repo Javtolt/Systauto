@@ -39,3 +39,10 @@ Lo que se decidió y por qué. Al revisar, no se propone deshacerlo sin hablarlo
 | 2026-12-11 | **OCR en tres niveles**: en el dispositivo (gratis); autoalojado con la clave de API del usuario u Ollama; IA en la versión alojada | Que la versión gratis funcione sin depender de un servicio de pago |
 | 2026-12-11 | Revisión automática de cada PR con Codex, Gemini y DeepSeek (Groq de reserva); quien escribe el código no lo revisa | Varias opiniones independientes |
 | 2026-12-11 | Revisión a mano con IA de chat: dos revisores si la PR toca datos, uno si es pequeña, ninguno si es documentación | Segunda opinión solo donde compensa |
+
+## Diseño de las apps: «E · Limpia» (18-dic-2026, Javier)
+
+Entre cinco propuestas (nativa, salpicadero oscuro, color por vehículo, mezcla y limpia), Javier eligió la limpia: casi
+en blanco y negro, letra del sistema, modo oscuro automático con ámbar, color del vehículo solo en un punto,
+repostaje en pasos y dos botones en la ficha (Repostar y Apuntar gasto). La tarjeta lleva la matrícula y una foto
+opcional del vehículo. Detalle en [`diseno-apps.md`](diseno-apps.md).
