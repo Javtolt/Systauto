@@ -7,19 +7,17 @@ struct ListaVehiculos: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                ForEach(libreta.copia.vehiculos) { v in
-                    NavigationLink(value: v.id) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(v.nombre).font(.headline)
-                            let detalle = [v.marca, v.modelo, v.matricula].compactMap { $0 }.joined(separator: " · ")
-                            if !detalle.isEmpty {
-                                Text(detalle).font(.subheadline).foregroundStyle(.secondary)
-                            }
-                        }
+            ScrollView {
+                LazyVStack(spacing: 12) {
+                    ForEach(libreta.copia.vehiculos) { v in
+                        NavigationLink(value: v.id) { TarjetaVehiculo(vehiculo: v) }
+                            .buttonStyle(.plain)
                     }
                 }
+                .padding(.horizontal)
+                .padding(.top, 8)
             }
+            .background(Color(.systemGroupedBackground))
             .overlay {
                 if libreta.copia.vehiculos.isEmpty {
                     ContentUnavailableView {
@@ -28,18 +26,75 @@ struct ListaVehiculos: View {
                         Text("Añade tu coche o tu moto para empezar a apuntar.")
                     } actions: {
                         Button("Añadir vehículo") { creando = true }
+                            .buttonStyle(BotonPrincipal())
+                            .frame(maxWidth: 240)
                     }
                 }
             }
             .navigationTitle("Vehículos")
             .navigationDestination(for: UUID.self) { DetalleVehiculo(id: $0) }
             .toolbar {
-                Button("Añadir", systemImage: "plus") { creando = true }
+                Button { creando = true } label: {
+                    Image(systemName: "plus")
+                        .font(.body.weight(.bold))
+                        .foregroundStyle(Color(.systemBackground))
+                        .frame(width: 32, height: 32)
+                        .background(.primary, in: Circle())
+                }
+                .accessibilityLabel("Añadir vehículo")
             }
             .refreshable { await libreta.sincronizar() }
             .safeAreaInset(edge: .bottom) { EstadoSincronizacion() }
             .sheet(isPresented: $creando) { FormVehiculo(vehiculo: nil) }
         }
+    }
+}
+
+/// Tarjeta de la lista: punto de color, nombre y matrícula; consumo medio en grande; aviso más cercano y km.
+/// La foto opcional irá arriba cuando el servidor la guarde (docs/diseno-apps.md).
+struct TarjetaVehiculo: View {
+    @Environment(Libreta.self) private var libreta
+    let vehiculo: Vehiculo
+
+    var body: some View {
+        let media = libreta.copia.consumos[vehiculo.id]?.medias.first
+        let aviso = libreta.copia.avisos(de: vehiculo.id).first
+        let km = Formato.distancia(libreta.copia.odometroActual(de: vehiculo.id, en: vehiculo.unidadDistancia),
+                                   vehiculo.unidadDistancia)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                PuntoVehiculo(id: vehiculo.id)
+                Text(vehiculo.nombre).font(.title3.weight(.bold)).lineLimit(1)
+                Spacer(minLength: 8)
+                if let m = vehiculo.matricula { PlacaMatricula(texto: m) }
+            }
+            if let media {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(Formato.cifra(media.por100km))
+                        .font(.system(size: 40, weight: .heavy).monospacedDigit())
+                    Text("\(Formato.unidadConsumo(media.unidad)) de media")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+            } else {
+                Text("Aún sin consumo: apunta dos llenos.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+            HStack {
+                if let aviso, (aviso.estado ?? .alDia) != .alDia {
+                    Text([aviso.titulo, Formato.cuando(aviso)].compactMap { $0 }.joined(separator: " "))
+                        .fontWeight(.semibold).foregroundStyle(Estilo.aviso)
+                } else {
+                    Text("Todo al día").foregroundStyle(.secondary)
+                }
+                Spacer()
+                if let km { Text(km).monospacedDigit().foregroundStyle(.secondary) }
+            }
+            .font(.subheadline)
+        }
+        .padding(18)
+        .background(Estilo.tarjeta, in: RoundedRectangle(cornerRadius: 20))
+        .contentShape(RoundedRectangle(cornerRadius: 20))
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -91,26 +146,30 @@ struct DetalleVehiculo: View {
         let registros = libreta.copia.registros(de: id)
         let avisos = libreta.copia.avisos(de: id)
         let puedeEditar = v.permiso.puedeEditar
+        let consumo = libreta.copia.consumos[id]
         return List {
             Section {
-                if let km = libreta.copia.odometroActual(de: id, en: v.unidadDistancia) {
-                    LabeledContent("Cuentakilómetros", value: Formato.distancia(km, v.unidadDistancia) ?? "")
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack(spacing: 10) {
+                        PuntoVehiculo(id: id, tamano: 14)
+                        Text(v.nombre).font(.largeTitle.weight(.heavy)).lineLimit(2)
+                    }
+                    if let m = v.matricula { PlacaMatricula(texto: m) }
+                    TarjetaConsumo(consumo: consumo,
+                                   km: Formato.distancia(libreta.copia.odometroActual(de: id, en: v.unidadDistancia),
+                                                         v.unidadDistancia))
                 }
-                ForEach(libreta.copia.consumos[id]?.medias ?? [], id: \.unidad) { m in
-                    LabeledContent("Consumo medio", value: Formato.consumo(m.por100km, m.unidad))
-                }
-                if let ultimo = libreta.copia.consumos[id]?.tramos.last {
-                    LabeledContent("Último tramo", value: Formato.consumo(ultimo.por100km, ultimo.unidad))
-                }
+                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 4, trailing: 0))
+                .listRowBackground(Color.clear)
             }
 
             if !avisos.isEmpty {
-                Section("Avisos") {
+                Section("Próximo") {
                     ForEach(avisos) { FilaAviso(aviso: $0, mostrarVehiculo: false) }
                 }
             }
 
-            Section("Historial") {
+            Section("Últimos apuntes") {
                 if registros.isEmpty {
                     Text("Aún no hay nada apuntado.").foregroundStyle(.secondary)
                 }
@@ -129,26 +188,42 @@ struct DetalleVehiculo: View {
             }
         }
         .navigationTitle(v.nombre)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            // El nombre ya va en grande en la cabecera; arriba no se repite.
+            ToolbarItem(placement: .principal) { Text("") }
             if puedeEditar {
                 ToolbarItem(placement: .primaryAction) {
-                    Menu("Añadir", systemImage: "plus") {
-                        Button("Repostaje con foto", systemImage: "camera") { repostando = true }
-                        ForEach(TipoRegistro.allCases, id: \.self) { tipo in
+                    Menu("Más", systemImage: "ellipsis.circle") {
+                        Button("Nuevo aviso", systemImage: "bell") { nuevoAviso = true }
+                        Button("Editar vehículo", systemImage: "pencil") { editando = true }
+                        if v.permiso == .propietario {
+                            Button("Borrar vehículo", systemImage: "trash", role: .destructive) {
+                                confirmarBorrado = true
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if puedeEditar {
+                HStack(spacing: 10) {
+                    Button("Repostar") { repostando = true }
+                        .buttonStyle(BotonPrincipal())
+                    Menu {
+                        ForEach(TipoRegistro.allCases.filter { $0 != .repostaje }, id: \.self) { tipo in
                             Button(Formato.nombre(tipo), systemImage: Formato.icono(tipo)) { apuntando = tipo }
                         }
-                        Divider()
-                        Button("Aviso", systemImage: "bell") { nuevoAviso = true }
+                        Button("Repostaje sin fotos", systemImage: Formato.icono(.repostaje)) { apuntando = .repostaje }
+                    } label: {
+                        Text("Apuntar gasto")
                     }
+                    .buttonStyle(BotonSecundario())
                 }
-                ToolbarItem(placement: .secondaryAction) {
-                    Button("Editar vehículo", systemImage: "pencil") { editando = true }
-                }
-                if v.permiso == .propietario {
-                    ToolbarItem(placement: .secondaryAction) {
-                        Button("Borrar vehículo", systemImage: "trash", role: .destructive) { confirmarBorrado = true }
-                    }
-                }
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .background(.bar)
             }
         }
         .refreshable { await libreta.sincronizar() }
@@ -170,6 +245,55 @@ struct DetalleVehiculo: View {
 
 extension TipoRegistro: @retroactive Identifiable {
     public var id: String { rawValue }
+}
+
+/// Consumo medio en grande, último tramo, cuentakilómetros y barras de los últimos seis tramos.
+struct TarjetaConsumo: View {
+    let consumo: Consumo?
+    let km: String?
+
+    var body: some View {
+        let media = consumo?.medias.first
+        let tramos = (consumo?.tramos ?? []).filter { $0.unidad == media?.unidad }.suffix(6)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Consumo medio").font(.footnote).foregroundStyle(.secondary)
+                    Text(media.map { Formato.cifra($0.por100km) } ?? "—")
+                        .font(.system(size: 52, weight: .heavy).monospacedDigit())
+                    Text(media.map { Formato.unidadConsumo($0.unidad) } ?? "apunta dos llenos")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 8) {
+                    if let ultimo = tramos.last {
+                        Dato(titulo: "Último tramo", valor: Formato.cifra(ultimo.por100km))
+                    }
+                    if let km { Dato(titulo: "Cuentakilómetros", valor: km) }
+                }
+            }
+            if tramos.count > 1 {
+                BarrasConsumo(valores: tramos.map(\.por100km))
+            }
+            // Un híbrido enchufable tiene dos medias (litros y kWh): la segunda, en pequeño.
+            ForEach((consumo?.medias ?? []).dropFirst(), id: \.unidad) { m in
+                LabeledContent("Consumo medio", value: Formato.consumo(m.por100km, m.unidad)).font(.subheadline)
+            }
+        }
+        .padding(18)
+        .background(Estilo.tarjeta, in: RoundedRectangle(cornerRadius: 20))
+    }
+
+    private struct Dato: View {
+        let titulo: String
+        let valor: String
+        var body: some View {
+            VStack(alignment: .trailing, spacing: 0) {
+                Text(titulo).font(.caption).foregroundStyle(.secondary)
+                Text(valor).font(.title3.weight(.bold).monospacedDigit())
+            }
+        }
+    }
 }
 
 struct FilaRegistro: View {

@@ -87,6 +87,37 @@ enum Formato {
         }
     }
 
+    /// Cifra del consumo para enseñarla en grande, con un decimal («5,6»).
+    static func cifra(_ por100km: Double) -> String {
+        por100km.formatted(.number.precision(.fractionLength(1)))
+    }
+
+    static func unidadConsumo(_ unidad: Energia) -> String {
+        unidad == .kwh ? "kWh/100 km" : "l/100 km"
+    }
+
+    /// Cuándo toca un aviso, en corto: «hoy», «en 12 días», «hace 3 días» o «en 1.700 km».
+    static func cuando(_ aviso: Aviso) -> String? {
+        if let f = aviso.proximaFecha {
+            let cal = Calendar.current
+            let dias = cal.dateComponents([.day], from: cal.startOfDay(for: Date()),
+                                          to: cal.startOfDay(for: f.instante())).day ?? 0
+            switch dias {
+            case 0: return "hoy"
+            case 1: return "mañana"
+            case 2...: return "en \(dias) días"
+            case -1: return "ayer"
+            default: return "hace \(-dias) días"
+            }
+        }
+        if let proximo = aviso.proximoOdometro, let actual = aviso.odometroActual {
+            let unidad = aviso.unidadDistancia == .km ? "km" : "mi"
+            let faltan = proximo - actual
+            return faltan >= 0 ? "en \(faltan.formatted()) \(unidad)" : "pasado \((-faltan).formatted()) \(unidad)"
+        }
+        return nil
+    }
+
     /// Texto vacío o con solo espacios → `nil`, como lo trata el servidor.
     static func limpio(_ t: String) -> String? {
         let t = t.trimmingCharacters(in: .whitespacesAndNewlines)

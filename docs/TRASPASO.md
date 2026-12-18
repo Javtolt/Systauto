@@ -67,7 +67,9 @@ siguiente (último usado: 23).
     - Probarla en un iPhone de verdad contra el servidor de casa (Javier): entrar, apuntar sin conexión, volver a
       casa y ver que sube; repostaje con fotos reales de tickets y del cuadro.
     - Guardar las fotos del repostaje como documentos cuando exista el punto 17 (hoy solo se leen y se descartan).
-    - Icono, identificador definitivo (`app.systauto.ios` es provisional), equipo de firma y ficha de la App Store
+    - Diseño «E · Limpia» aplicado ([`diseno-apps.md`](diseno-apps.md)). Falta la foto opcional del vehículo en la
+      tarjeta, cuando el servidor la guarde, y pulir el icono (hoy es el boceto de la guía).
+    - Identificador definitivo (`app.systauto.ios` es provisional), equipo de firma y ficha de la App Store
       (necesita el servidor de demostración, punto 20).
     - Compartir vehículos (punto 12) y exportar o borrar la cuenta (punto 16) cuando lleguen a la API.
     - Pasar la app a Swift 6 estricto (hoy el núcleo ya lo está; la app compila en modo Swift 5).

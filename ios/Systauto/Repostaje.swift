@@ -33,78 +33,26 @@ struct Repostaje: View {
     /// Km del último lleno en la unidad del vehículo (la del trip).
     private var kmUltimoLleno: Int? { libreta.copia.kmUltimoLleno(de: vehiculo.id, en: vehiculo.unidadDistancia) }
 
+    /// Repostaje en tres pasos (docs/diseno-apps.md): 1 ticket o surtidor, 2 cuadro, 3 «¿has llenado?».
+    @State private var paso = 1
+
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    Button {
-                        foto = .ticket
-                    } label: {
-                        Label("Foto del ticket o del surtidor", systemImage: "doc.text.viewfinder")
+                    VStack(alignment: .leading, spacing: 14) {
+                        BarraPasos(paso: paso, total: 3)
+                        Text(tituloPaso).font(.largeTitle.weight(.heavy)).fixedSize(horizontal: false, vertical: true)
+                        Text(explicacionPaso).font(.subheadline).foregroundStyle(.secondary)
                     }
-                    CampoNumero(titulo: unidad == .kwh ? "kWh" : "Litros", texto: $cantidad,
-                                valido: Formato.limpio(cantidad) == nil || Numeros.milesimas(cantidad) != nil)
-                    CampoNumero(titulo: "Importe", texto: $importe,
-                                valido: Formato.limpio(importe) == nil || Numeros.centimos(importe) != nil)
-                    DatePicker("Fecha", selection: $fecha, displayedComponents: .date)
-                } footer: {
-                    if let precio {
-                        Text("Precio leído: \(Numeros.textoMilesimas(precio)) €/\(unidad == .kwh ? "kWh" : "l")")
-                    }
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
                 }
 
-                Section {
-                    Button {
-                        foto = .cuadro
-                    } label: {
-                        Label("Foto del cuadro", systemImage: "gauge.with.dots.needle.67percent")
-                    }
-                    if usarTrip {
-                        CampoNumero(titulo: "Trip", texto: $trip, teclado: .numberPad,
-                                    valido: Formato.limpio(trip) == nil || Numeros.kilometros(trip) != nil)
-                    } else {
-                        CampoNumero(titulo: "Kilómetros totales", texto: $km, teclado: .numberPad,
-                                    valido: Formato.limpio(km) == nil || Numeros.kilometros(km) != nil)
-                        if candidatos.count > 1 {
-                            Picker("Otros números de la foto", selection: $km) {
-                                ForEach(candidatos, id: \.self) { Text($0.formatted()).tag(String($0)) }
-                            }
-                        }
-                    }
-                    if ultimoLleno?.odometro != nil {
-                        Toggle("Solo veo el trip", isOn: $usarTrip.animation())
-                    }
-                } footer: {
-                    Text("Se propone el número más parecido a los últimos km apuntados. Compruébalo.")
-                }
-
-                if usarTrip, let base = ultimoLleno, let baseKm = kmUltimoLleno {
-                    Section {
-                        Picker("¿Pusiste el trip a cero en el último lleno (\(Formato.fecha(base.fecha)))?",
-                               selection: $tripACero) {
-                            Text("Sí").tag(Bool?.some(true))
-                            Text("No").tag(Bool?.some(false))
-                        }
-                        .pickerStyle(.inline)
-                        if tripACero == true, let t = Numeros.kilometros(trip) {
-                            LabeledContent("Kilómetros totales",
-                                           value: Lectura.kmDesdeTrip(kmUltimoLleno: baseKm, trip: t).formatted())
-                        }
-                    } footer: {
-                        if tripACero == false {
-                            Text("Entonces el trip no sirve: apunta los kilómetros totales.")
-                        }
-                    }
-                }
-
-                Section {
-                    Picker("¿Has llenado el depósito?", selection: $lleno) {
-                        Text("Sí").tag(Bool?.some(true))
-                        Text("No").tag(Bool?.some(false))
-                    }
-                    .pickerStyle(.inline)
-                } footer: {
-                    Text("El consumo solo es exacto de un lleno al siguiente.")
+                switch paso {
+                case 1: pasoTicket
+                case 2: pasoCuadro
+                default: pasoLleno
                 }
 
                 if let mensaje {
@@ -114,13 +62,32 @@ struct Repostaje: View {
             .navigationTitle("Repostaje")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { cerrar() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Guardar", action: guardar).disabled(kmFinal == nil && hayKm || lleno == nil)
+                ToolbarItem(placement: .cancellationAction) {
+                    if paso == 1 {
+                        Button("Cancelar") { cerrar() }
+                    } else {
+                        Button("Atrás", systemImage: "chevron.backward") { withAnimation { paso -= 1 } }
+                            .labelStyle(.titleAndIcon)
+                    }
                 }
-                if leyendo {
-                    ToolbarItem(placement: .principal) { ProgressView() }
+                ToolbarItem(placement: .principal) {
+                    if leyendo { ProgressView() } else { Text("Paso \(paso) de 3").foregroundStyle(.secondary) }
                 }
+            }
+            .safeAreaInset(edge: .bottom) {
+                Group {
+                    if paso < 3 {
+                        Button("Siguiente") { withAnimation { paso += 1 } }
+                            .disabled(paso == 2 && kmFinal == nil && hayKm)
+                    } else {
+                        Button("Guardar repostaje", action: guardar)
+                            .disabled(kmFinal == nil && hayKm || lleno == nil)
+                    }
+                }
+                .buttonStyle(BotonPrincipal())
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .background(.bar)
             }
             .fullScreenCover(item: $foto) { tipo in
                 Camara { imagen in
@@ -129,6 +96,103 @@ struct Repostaje: View {
                 }
                 .ignoresSafeArea()
             }
+        }
+    }
+
+    private var tituloPaso: String {
+        switch paso {
+        case 1: "Foto del ticket o del surtidor"
+        case 2: "Foto del cuadro"
+        default: "¿Has llenado el depósito?"
+        }
+    }
+
+    private var explicacionPaso: String {
+        switch paso {
+        case 1: "Leo los litros, el importe y la fecha. Revísalos antes de seguir."
+        case 2: "Propongo el número más parecido a los últimos km apuntados. Compruébalo."
+        default: "Si lo llenas, calculo el consumo desde el último lleno."
+        }
+    }
+
+    @ViewBuilder private var pasoTicket: some View {
+        Section {
+            Button { foto = .ticket } label: {
+                Label("Hacer la foto", systemImage: "doc.text.viewfinder")
+            }
+            CampoNumero(titulo: unidad == .kwh ? "kWh" : "Litros", texto: $cantidad,
+                        valido: Formato.limpio(cantidad) == nil || Numeros.milesimas(cantidad) != nil)
+            CampoNumero(titulo: "Importe", texto: $importe,
+                        valido: Formato.limpio(importe) == nil || Numeros.centimos(importe) != nil)
+            DatePicker("Fecha", selection: $fecha, displayedComponents: .date)
+        } footer: {
+            if let precio {
+                Text("Precio leído: \(Numeros.textoMilesimas(precio)) €/\(unidad == .kwh ? "kWh" : "l")")
+            }
+        }
+    }
+
+    @ViewBuilder private var pasoCuadro: some View {
+        Section {
+            Button { foto = .cuadro } label: {
+                Label("Hacer la foto", systemImage: "gauge.with.dots.needle.67percent")
+            }
+            if usarTrip {
+                CampoNumero(titulo: "Trip", texto: $trip, teclado: .numberPad,
+                            valido: Formato.limpio(trip) == nil || Numeros.kilometros(trip) != nil)
+            } else {
+                CampoNumero(titulo: "Kilómetros totales", texto: $km, teclado: .numberPad,
+                            valido: Formato.limpio(km) == nil || Numeros.kilometros(km) != nil)
+                if candidatos.count > 1 {
+                    Picker("Otros números de la foto", selection: $km) {
+                        ForEach(candidatos, id: \.self) { Text($0.formatted()).tag(String($0)) }
+                    }
+                }
+            }
+            if ultimoLleno?.odometro != nil {
+                Toggle("Solo veo el trip", isOn: $usarTrip.animation())
+            }
+        }
+
+        if usarTrip, let base = ultimoLleno, let baseKm = kmUltimoLleno {
+            Section {
+                Picker("¿Pusiste el trip a cero en el último lleno (\(Formato.fecha(base.fecha)))?",
+                       selection: $tripACero) {
+                    Text("Sí").tag(Bool?.some(true))
+                    Text("No").tag(Bool?.some(false))
+                }
+                .pickerStyle(.inline)
+                if tripACero == true, let t = Numeros.kilometros(trip) {
+                    LabeledContent("Kilómetros totales",
+                                   value: Lectura.kmDesdeTrip(kmUltimoLleno: baseKm, trip: t).formatted())
+                }
+            } footer: {
+                if tripACero == false {
+                    Text("Entonces el trip no sirve: apunta los kilómetros totales.")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var pasoLleno: some View {
+        Section {
+            VStack(spacing: 10) {
+                OpcionGrande(titulo: "Sí, hasta arriba", elegida: lleno == true) { lleno = true }
+                OpcionGrande(titulo: "No, solo una parte", elegida: lleno == false) { lleno = false }
+            }
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+        } footer: {
+            Text("El consumo solo es exacto de un lleno al siguiente.")
+        }
+
+        Section("Lo que has apuntado") {
+            LabeledContent("Ticket", value: [
+                Formato.limpio(cantidad).map { "\($0) \(unidad == .kwh ? "kWh" : "l")" },
+                Formato.limpio(importe).map { "\($0) €" },
+            ].compactMap { $0 }.joined(separator: " · ").ifEmpty("Sin datos"))
+            LabeledContent("Cuadro", value: kmFinal.map { "\($0.formatted()) km" } ?? "Sin datos")
+            LabeledContent("Fecha", value: fecha.formatted(date: .abbreviated, time: .omitted))
         }
     }
 
@@ -187,4 +251,24 @@ struct Repostaje: View {
         libreta.hacer(.crearRegistro(vehiculo: vehiculo.id, datos))
         cerrar()
     }
+}
+
+/// Barra de progreso de un flujo en pasos.
+struct BarraPasos: View {
+    let paso: Int
+    let total: Int
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(1...total, id: \.self) { i in
+                Capsule().fill(i <= paso ? Color.primary : Color(.systemFill)).frame(height: 4)
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel("Paso \(paso) de \(total)")
+    }
+}
+
+private extension String {
+    func ifEmpty(_ otro: String) -> String { isEmpty ? otro : self }
 }

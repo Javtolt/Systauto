@@ -35,9 +35,10 @@ mueve o renombra algo importante.
     API), `ClienteAPI.swift` (rutas y errores; `DireccionServidor` exige HTTPS), `Copia.swift` (copia local, cola de
     cambios y estado de los avisos sin conexión), `Sincronizacion.swift` (subir, descargar e integrar),
     `Lectura.swift` (números de tickets, surtidor y cuadro), `Numeros.swift` (céntimos y milésimas),
-    `FechaDia.swift` (fechas sin hora), `AlmacenCopia.swift` (archivo cifrado por el sistema).
+    `FechaDia.swift` (fechas sin hora), `AlmacenCopia.swift` (archivo cifrado por el sistema),
+    `ColorVehiculo.swift` (color de cada vehículo a partir de su id, igual que en Android).
     `Tests/`: pruebas, con un servidor falso y una contra el servidor de verdad (`ServidorRealTests`).
-  - `Systauto/`: pantallas en SwiftUI. `Libreta.swift` (estado de la app y sesión), `Llavero.swift` (token),
+  - `Systauto/`: pantallas en SwiftUI. `Estilo.swift` (colores y piezas del diseño), `Libreta.swift` (estado de la app y sesión), `Llavero.swift` (token),
     `OCR.swift` (Vision), `Repostaje.swift`, `Vehiculos.swift`, `Registros.swift`, `Avisos.swift`, `Ajustes.swift`.
   - `Systauto.xcodeproj`: proyecto de Xcode con la carpeta `Systauto/` enlazada (los archivos nuevos entran solos).
 - `docs/sincronizacion-apps.md`: reglas de la copia sin conexión, comunes a iPhone y Android.

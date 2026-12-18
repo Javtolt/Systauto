@@ -19,8 +19,11 @@ grandes y en negrita. Nada de botones de más: una acción principal por pantall
 | Avisos que vencen o están cerca | ámbar oscuro `#B45309` | ámbar `#F5A524` |
 
 - El modo oscuro sigue al del teléfono; no hay interruptor propio.
-- **Color de cada vehículo**: solo un punto de 12 px junto al nombre. Por ahora sale de su `id` (paleta fija de seis
-  colores con buen contraste en claro y en oscuro); elegirlo a mano necesita un campo en el servidor.
+- **Color de cada vehículo**: solo un punto de 12 px junto al nombre. Por ahora sale de su `id`; elegirlo a mano
+  necesita un campo en el servidor. Fórmula (igual en las dos apps): quitar los guiones del id, tomar los 8 primeros
+  caracteres hexadecimales en minúsculas como número sin signo y hacer módulo 6; si no se pueden leer, el 0. Paleta,
+  en este orden y la misma en claro y en oscuro: `#2B50D8` cobalto, `#B8432F` teja, `#2F6B4F` verde botella,
+  `#6B4FD8` violeta, `#B7791F` mostaza, `#1F6F8B` petróleo.
 - Nada de degradados, sombras marcadas ni bordes de color a un lado.
 
 ## Letra
