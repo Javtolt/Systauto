@@ -55,6 +55,9 @@ data class EstadoGuardado(
     /** Cambios que el servidor rechazó (y que por tanto no se guardaron), para enseñárselo al usuario. */
     val rechazados: List<String> = emptyList(),
     val sincronizadoEn: Instante? = null,
+    /** De quién es esta copia: servidor y cuenta. */
+    val servidorUrl: String? = null,
+    val cuentaId: String? = null,
 )
 
 /** Lo que ve la pantalla. */
@@ -81,6 +84,8 @@ class Repositorio(
     private val almacen: Almacen,
     private val api: ApiCliente,
     private var token: String,
+    /** Cuenta de la sesión. La copia guardada solo se usa si es de esta cuenta en este servidor. */
+    private val cuentaId: String,
     private val reloj: Clock = Clock.systemDefaultZone(),
 ) {
     private val cerrojo = Mutex()
@@ -103,12 +108,22 @@ class Repositorio(
         fun nuevoId(): String = UUID.randomUUID().toString()
     }
 
+    /**
+     * Lee la copia guardada. Si es de otra cuenta o de otro servidor (por ejemplo, el token no se pudo leer y se
+     * entra con otra cuenta), se borra: nunca se enseñan ni se mandan datos de una sesión a otra.
+     */
     private fun cargar(): EstadoGuardado {
-        val texto = almacen.leer() ?: return EstadoGuardado()
-        return runCatching { JsonLocal.decodeFromString<EstadoGuardado>(texto) }.getOrElse {
+        val propia = EstadoGuardado(servidorUrl = api.base.toString(), cuentaId = cuentaId)
+        val texto = almacen.leer() ?: return propia
+        val leida = runCatching { JsonLocal.decodeFromString<EstadoGuardado>(texto) }.getOrElse {
             almacen.apartar(texto)
-            EstadoGuardado()
+            return propia
         }
+        if (leida.servidorUrl != propia.servidorUrl || leida.cuentaId != cuentaId) {
+            almacen.borrar()
+            return propia
+        }
+        return leida
     }
 
     private fun vistaDe(g: EstadoGuardado, anterior: Vista = Vista()) = anterior.copy(
@@ -186,9 +201,11 @@ class Repositorio(
                 // Borrar algo que ya no está (o que ya no es tuyo) es como haberlo borrado.
                 if (cambio.esBorrado && e.codigo == 404) null else "No se guardó ${cambio.descripcion}: ${e.message}"
             }
-            // Hecho o rechazado (manda el servidor), sale de la cola. Se quita por identidad: delante no hay otro.
+            // Hecho o rechazado (manda el servidor), sale de la cola. Se quita por identidad: delante no hay otro. Si
+            // se aceptó, pasa a la copia del servidor, para que no desaparezca si la descarga de después se corta.
             guardar { g ->
                 g.copy(
+                    servidor = if (rechazo == null) cambio.aplicar(g.servidor) else g.servidor,
                     pendientes = if (g.pendientes.firstOrNull() === cambio) g.pendientes.drop(1) else g.pendientes - cambio,
                     rechazados = if (rechazo != null) (g.rechazados + rechazo).takeLast(20) else g.rechazados,
                 )
@@ -225,7 +242,7 @@ class Repositorio(
     suspend fun cerrarSesion(alBorrar: () -> Unit = {}) {
         cerrojo.withLock {
             cerrado = true
-            guardado = EstadoGuardado()
+            guardado = EstadoGuardado(servidorUrl = api.base.toString(), cuentaId = cuentaId)
             almacen.borrar()
             _vista.value = Vista()
         }

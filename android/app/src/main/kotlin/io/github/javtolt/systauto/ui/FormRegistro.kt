@@ -87,10 +87,10 @@ fun FormRegistro(p: Pantalla.EditarRegistro, vista: Vista, acciones: Acciones) {
     val unidadDist = Unidades.distancia(antes?.unidadDistancia ?: v.unidadDistancia)
     val unidadCantidad = antes?.unidadCantidad ?: Unidades.cantidadPara(v.combustible)
     val moneda = antes?.moneda ?: datos.cuenta?.moneda ?: "EUR"
-    // Último lleno con km de este vehículo (sin contar este mismo registro), pasado a la unidad del vehículo.
+    // Último lleno con km de este vehículo (sin contar este mismo registro), pasado a la unidad en que se guardará.
     val ultimoLleno = datos.registrosDe(v.id)
         .firstOrNull { it.id != antes?.id && it.tipo == TiposRegistro.REPOSTAJE && it.depositoLleno == true && it.odometro != null }
-    val kmUltimoLleno = ultimoLleno?.let { EstadoAvisos.convertir(it.odometro!!, it.unidadDistancia, v.unidadDistancia) }
+    val kmUltimoLleno = ultimoLleno?.let { EstadoAvisos.convertir(it.odometro!!, it.unidadDistancia, antes?.unidadDistancia ?: v.unidadDistancia) }
 
     fun leerFoto(uri: Uri) {
         leyendo = true

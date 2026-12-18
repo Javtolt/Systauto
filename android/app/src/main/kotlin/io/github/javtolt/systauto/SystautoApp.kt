@@ -45,10 +45,11 @@ class Contenedor(private val app: Application) {
     init {
         val servidor = guarda.servidor
         val token = guarda.token
-        if (servidor != null && token != null) {
+        val cuentaId = guarda.cuentaId
+        if (servidor != null && token != null && cuentaId != null) {
             // Una dirección guardada que ya no vale (no debería pasar) solo obliga a entrar otra vez.
             try {
-                abrir(api(servidor), token)
+                abrir(api(servidor), token, cuentaId)
             } catch (e: IllegalArgumentException) {
                 guarda.olvidarToken()
             }
@@ -64,8 +65,9 @@ class Contenedor(private val app: Application) {
 
     private fun api(servidor: String) = ApiCliente(servidor, permitirHttp = BuildConfig.DEBUG)
 
-    private fun abrir(api: ApiCliente, token: String) {
-        _repo.value = Repositorio(AlmacenArchivo(archivo), api, token)
+    /** Abre los datos de una sesión. Si la copia guardada es de otra cuenta u otro servidor, el repositorio la borra. */
+    private fun abrir(api: ApiCliente, token: String, cuentaId: String) {
+        _repo.value = Repositorio(AlmacenArchivo(archivo), api, token, cuentaId)
     }
 
     /**
@@ -79,15 +81,14 @@ class Contenedor(private val app: Application) {
         val sesion = api.iniciarSesion(credenciales)
         val cuenta = api.yo(sesion.token)
         val actual = _repo.value
-        val mismaCuenta = actual != null && guarda.servidor == api.base.toString() &&
-            actual.vista.value.datos.cuenta?.id.let { it == null || it == cuenta.id }
+        val mismaCuenta = actual != null && guarda.servidor == api.base.toString() && guarda.cuentaId == cuenta.id
         if (actual != null && mismaCuenta) {
             actual.renovarSesion(sesion.token)
         } else {
             actual?.cerrarSesion() // borra la copia vieja antes de abrir la nueva
-            abrir(api, sesion.token)
+            abrir(api, sesion.token, cuenta.id)
         }
-        guarda.guardar(api.base.toString(), sesion.token)
+        guarda.guardar(api.base.toString(), sesion.token, cuenta.id)
         sincronizar()
     }
 

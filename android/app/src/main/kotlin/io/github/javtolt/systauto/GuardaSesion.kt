@@ -21,15 +21,19 @@ class GuardaSesion(context: Context) {
         const val ALIAS = "systauto-sesion"
         const val SERVIDOR = "servidor"
         const val TOKEN = "token"
+        const val CUENTA = "cuenta"
     }
 
     val servidor: String? get() = prefs.getString(SERVIDOR, null)
 
+    /** Id de la cuenta de la sesión: la copia local solo se usa con esta misma cuenta. */
+    val cuentaId: String? get() = prefs.getString(CUENTA, null)
+
     val token: String?
         get() = prefs.getString(TOKEN, null)?.let { runCatching { descifrar(it) }.getOrNull() }
 
-    fun guardar(servidor: String, token: String) {
-        prefs.edit().putString(SERVIDOR, servidor).putString(TOKEN, cifrar(token)).apply()
+    fun guardar(servidor: String, token: String, cuentaId: String) {
+        prefs.edit().putString(SERVIDOR, servidor).putString(TOKEN, cifrar(token)).putString(CUENTA, cuentaId).apply()
     }
 
     /** Olvida el token; la dirección se queda para no tener que escribirla otra vez. */

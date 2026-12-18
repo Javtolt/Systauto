@@ -32,6 +32,8 @@ private class ServidorFalso {
     var sinRed = false
     /** Guarda la siguiente petición pero la respuesta «se pierde» por el camino. */
     var perderRespuesta = false
+    /** Tras la siguiente escritura aceptada, se corta la red (la descarga de después falla). */
+    var cortarTrasEscribir = false
     var tokenValido = "bueno"
     val peticiones = mutableListOf<String>()
 
@@ -90,6 +92,10 @@ private class ServidorFalso {
             partes.size == 4 && partes[3] == "consumo" -> resp(chain, 200, """{"tramos":[],"medias":[]}""")
             else -> resp(chain, 404, """{"error":"no encontrado"}""")
         }
+        if (cortarTrasEscribir && p.method != "GET") {
+            cortarTrasEscribir = false
+            sinRed = true
+        }
         if (perderRespuesta && p.method != "GET") {
             perderRespuesta = false
             throw IOException("respuesta perdida")
@@ -113,7 +119,7 @@ class RepositorioTest {
         OkHttpClient.Builder().addInterceptor(servidor.interceptor).build(),
     )
     private val reloj = Clock.fixed(Instant.parse("2027-01-01T10:00:00Z"), ZoneOffset.UTC)
-    private fun repo(token: String = "bueno") = Repositorio(almacen, api, token, reloj)
+    private fun repo(token: String = "bueno", cuenta: String = "u1") = Repositorio(almacen, api, token, cuenta, reloj)
     private val coche = DatosVehiculo(id = "11111111-1111-1111-1111-111111111111", nombre = "Coche")
 
     @Test
@@ -226,6 +232,38 @@ class RepositorioTest {
         r.cerrarSesion()
         assertEquals(null, almacen.texto)
         assertTrue(r.vista.value.datos.vehiculos.isEmpty())
+    }
+
+    @Test
+    fun aceptadoPeroSinDescarga_noDesaparece() = runTest {
+        val r = repo()
+        r.apuntar(Cambio.CrearVehiculo(coche))
+        servidor.cortarTrasEscribir = true
+        r.sincronizar()
+        assertEquals(0, r.vista.value.pendientes)
+        assertEquals(listOf("Coche"), r.vista.value.datos.vehiculos.map { it.nombre })
+        // Y sigue ahí al volver a abrir la app sin conexión.
+        assertEquals(listOf("Coche"), repo().vista.value.datos.vehiculos.map { it.nombre })
+    }
+
+    @Test
+    fun laCopiaDeOtraCuentaNoSeUsa() = runTest {
+        servidor.sinRed = true
+        repo(cuenta = "u1").apuntar(Cambio.CrearVehiculo(coche))
+        val otra = repo(cuenta = "u2")
+        assertEquals(0, otra.vista.value.pendientes)
+        assertTrue(otra.vista.value.datos.vehiculos.isEmpty())
+        assertEquals(null, almacen.texto)
+    }
+
+    @Test
+    fun laCopiaDeOtroServidorNoSeUsa() = runTest {
+        servidor.sinRed = true
+        repo().apuntar(Cambio.CrearVehiculo(coche))
+        val otroApi = ApiCliente("https://otro.ejemplo", OkHttpClient.Builder().addInterceptor(servidor.interceptor).build())
+        val otra = Repositorio(almacen, otroApi, "bueno", "u1", reloj)
+        assertEquals(0, otra.vista.value.pendientes)
+        assertEquals(null, almacen.texto)
     }
 
     @Test
