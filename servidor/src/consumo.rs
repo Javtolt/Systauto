@@ -21,6 +21,7 @@ use uuid::Uuid;
 use crate::Estado;
 use crate::auth::Sesion;
 use crate::error::ErrorApi;
+use crate::vehiculos::sql_permiso;
 
 const KM_POR_MILLA: f64 = 1.609_344;
 const LITROS_POR_GALON_US: f64 = 3.785_411_784;
@@ -106,22 +107,56 @@ fn redondear(x: f64, decimales: i32) -> f64 {
     (x * f).round() / f
 }
 
-/// Calcula los tramos. `repostajes` debe venir en orden de llegada (fecha, km y alta).
+/// Un parcial con su cantidad: en el mismo día da igual en qué orden vayan varios.
+fn es_parcial_valido(r: &Repostaje) -> bool {
+    r.deposito_lleno == Some(false) && r.cantidad().is_some()
+}
+
+/// Calcula los tramos. `repostajes` llega en orden de alta (fecha, `creado_en`); aquí se ordena por fecha y, dentro
+/// del día, por km ya pasados a kilómetros (los que no tienen km, al final del día).
 pub fn calcular(repostajes: &[Repostaje]) -> Consumo {
     struct Ancla {
         id: Uuid,
         fecha: NaiveDate,
         km: f64,
+        /// Los últimos km vistos en el tramo (la ancla o un parcial posterior). Si alguno retrocede, se corta.
+        ultimo_km: f64,
         energia: Energia,
     }
+
+    let mut orden: Vec<&Repostaje> = repostajes.iter().collect();
+    // `sort_by` es estable: con la misma fecha y km se respeta el orden de alta.
+    orden.sort_by(|a, b| {
+        a.fecha.cmp(&b.fecha).then(
+            a.km()
+                .unwrap_or(f64::INFINITY)
+                .total_cmp(&b.km().unwrap_or(f64::INFINITY)),
+        )
+    });
+
+    // Días en los que el orden no se puede saber: hay algún repostaje sin km y algo más que parciales con cantidad.
+    // El repostaje sin km pudo ser antes o después de un lleno de ese día, así que ese día corta la cadena entera.
+    let mut dias_ambiguos = std::collections::HashSet::new();
+    for dia in orden.chunk_by(|a, b| a.fecha == b.fecha) {
+        if dia.len() > 1 && dia.iter().any(|r| r.odometro.is_none()) && dia.iter().any(|r| !es_parcial_valido(r)) {
+            dias_ambiguos.insert(dia[0].fecha);
+        }
+    }
+
     let mut ancla: Option<Ancla> = None;
     let mut acumulado = 0.0;
     let mut tramos = Vec::new();
 
-    for r in repostajes {
+    for r in orden {
+        if dias_ambiguos.contains(&r.fecha) {
+            ancla = None;
+            acumulado = 0.0;
+            continue;
+        }
         // Sin saber cuánto entró, lo que viene después no se puede repartir.
         let Some((cantidad, energia)) = r.cantidad() else {
             ancla = None;
+            acumulado = 0.0;
             continue;
         };
         // Cambiar de energía (híbrido enchufable) empieza de cero.
@@ -135,7 +170,7 @@ pub fn calcular(repostajes: &[Repostaje]) -> Consumo {
                     let distancia = km - a.km;
                     let total = acumulado + cantidad;
                     // Un cuentakilómetros que retrocede es un error de lectura: no hay tramo.
-                    if distancia > 0.0 {
+                    if distancia > 0.0 && km >= a.ultimo_km {
                         tramos.push(Tramo {
                             desde: a.id,
                             hasta: r.id,
@@ -152,22 +187,23 @@ pub fn calcular(repostajes: &[Repostaje]) -> Consumo {
                     id: r.id,
                     fecha: r.fecha,
                     km,
+                    ultimo_km: km,
                     energia,
                 });
                 acumulado = 0.0;
             }
-            // Un parcial sin km del mismo día que el lleno de la ancla puede ir antes o después de él (el orden sale
-            // de los km, y este no los tiene). No se sabe a qué tramo sumarlo: se quita el tramo que acaba en ese
-            // lleno, si lo hay, y se empieza de cero.
-            Some(false) if r.odometro.is_none() && ancla.as_ref().is_some_and(|a| a.fecha == r.fecha) => {
-                let id = ancla.as_ref().map(|a| a.id);
-                if tramos.last().is_some_and(|t: &Tramo| Some(t.hasta) == id) {
-                    tramos.pop();
+            // Parcial: suma al tramo en curso (sin ancla no hay tramo al que sumar). Si trae km, no pueden ser menos
+            // que los últimos vistos.
+            Some(false) => match (ancla.as_mut(), r.km()) {
+                (Some(a), Some(km)) if km < a.ultimo_km => ancla = None,
+                (Some(a), km) => {
+                    if let Some(km) = km {
+                        a.ultimo_km = km;
+                    }
+                    acumulado += cantidad;
                 }
-                ancla = None;
-            }
-            // Parcial: suma al tramo en curso (sin ancla no hay tramo al que sumar).
-            Some(false) => acumulado += cantidad,
+                (None, _) => {}
+            },
             // No se sabe si se llenó: suponer cualquiera de las dos cosas puede dar un consumo falso.
             None => ancla = None,
         }
@@ -204,22 +240,28 @@ pub async fn ver(
     sesion: Sesion,
     Path(vehiculo_id): Path<Uuid>,
 ) -> Result<Json<Consumo>, ErrorApi> {
-    // Cualquier permiso basta para ver; sin ninguno, 404 como si no existiera.
-    if crate::vehiculos::permiso_sobre(&estado.pool, sesion.usuario_id, vehiculo_id)
-        .await?
-        .is_none()
-    {
-        return Err(ErrorApi::NoEncontrado);
-    }
-    let repostajes = sqlx::query_as::<_, Repostaje>(
-        "SELECT id, fecha, odometro, unidad_distancia, cantidad_milesimas, unidad_cantidad, deposito_lleno
-         FROM registros
-         WHERE vehiculo_id = $1 AND tipo = 'repostaje'
-         ORDER BY fecha, odometro NULLS LAST, creado_en, id",
-    )
+    // El permiso va dentro de la consulta (cualquier permiso basta para ver).
+    let repostajes = sqlx::query_as::<_, Repostaje>(concat!(
+        "SELECT r.id, r.fecha, r.odometro, r.unidad_distancia, r.cantidad_milesimas, r.unidad_cantidad,
+                r.deposito_lleno
+         FROM registros r JOIN vehiculos v ON v.id = r.vehiculo_id
+         WHERE v.id = $2 AND r.tipo = 'repostaje' AND (",
+        sql_permiso!(),
+        ") IS NOT NULL
+         ORDER BY r.fecha, r.creado_en, r.id"
+    ))
+    .bind(sesion.usuario_id)
     .bind(vehiculo_id)
     .fetch_all(&estado.pool)
     .await?;
+    // Sin filas: o no tiene repostajes, o el vehículo no es tuyo (404, como si no existiera).
+    if repostajes.is_empty()
+        && crate::vehiculos::permiso_sobre(&estado.pool, sesion.usuario_id, vehiculo_id)
+            .await?
+            .is_none()
+    {
+        return Err(ErrorApi::NoEncontrado);
+    }
     Ok(Json(calcular(&repostajes)))
 }
 
@@ -328,6 +370,68 @@ mod pruebas {
             r(8, Some(11_000), Some(30.0), Some(true)),
         ]);
         assert_eq!(c.tramos[0].por_100km, 5.0);
+    }
+
+    #[test]
+    fn un_dia_con_algo_sin_km_y_un_lleno_corta_la_cadena() {
+        // Sin km y sin saber si se llenó, sin cantidad, o lleno sin km: todos el día 8, junto a un lleno con km.
+        for raro in [
+            r(8, None, Some(20.0), None),
+            r(8, None, None, Some(false)),
+            r(8, None, Some(20.0), Some(true)),
+        ] {
+            let c = calcular(&[
+                r(1, Some(10_000), Some(40.0), Some(true)),
+                r(8, Some(11_000), Some(30.0), Some(true)),
+                raro,
+                r(15, Some(11_600), Some(36.0), Some(true)),
+            ]);
+            assert!(c.tramos.is_empty(), "{:?}", c.tramos);
+        }
+        // Dos llenos y un parcial sin km el mismo día: ninguno de los tramos que tocan ese día.
+        let c = calcular(&[
+            r(1, Some(10_000), Some(40.0), Some(true)),
+            r(8, Some(10_500), Some(30.0), Some(true)),
+            r(8, Some(11_000), Some(30.0), Some(true)),
+            r(8, None, Some(20.0), Some(false)),
+        ]);
+        assert!(c.tramos.is_empty(), "{:?}", c.tramos);
+        // Solo parciales con cantidad ese día: el orden entre ellos da igual.
+        let c = calcular(&[
+            r(1, Some(10_000), Some(40.0), Some(true)),
+            r(5, None, Some(10.0), Some(false)),
+            r(5, Some(10_400), Some(10.0), Some(false)),
+            r(8, Some(11_000), Some(30.0), Some(true)),
+        ]);
+        assert_eq!(c.tramos[0].por_100km, 5.0);
+    }
+
+    #[test]
+    fn un_parcial_con_km_que_retroceden_corta_el_tramo() {
+        for km in [9_500, 12_000] {
+            let c = calcular(&[
+                r(1, Some(10_000), Some(40.0), Some(true)),
+                r(5, Some(km), Some(20.0), Some(false)),
+                r(8, Some(10_600), Some(36.0), Some(true)),
+            ]);
+            assert!(c.tramos.is_empty(), "{km}: {:?}", c.tramos);
+        }
+    }
+
+    #[test]
+    fn el_orden_del_dia_va_por_km_reales_aunque_cambie_la_unidad() {
+        // Mismo día: parcial a 10.200 mi (unos 16.415 km) y lleno a 16.000 km. El lleno va antes.
+        let mut parcial = r(8, Some(10_200), Some(20.0), Some(false));
+        parcial.unidad_distancia = "mi".into();
+        let c = calcular(&[
+            r(1, Some(15_000), Some(40.0), Some(true)),
+            parcial,
+            r(8, Some(16_000), Some(50.0), Some(true)),
+            r(15, Some(17_000), Some(30.0), Some(true)),
+        ]);
+        assert_eq!(c.tramos.len(), 2);
+        assert_eq!(c.tramos[0].por_100km, 5.0);
+        assert_eq!(c.tramos[1].por_100km, 5.0);
     }
 
     #[test]
