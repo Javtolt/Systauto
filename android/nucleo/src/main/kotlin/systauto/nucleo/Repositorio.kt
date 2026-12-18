@@ -219,18 +219,6 @@ class Repositorio(
     }
 
     /**
-     * Marca un aviso como hecho. Necesita conexión: el servidor calcula el siguiente y repetirlo lo adelantaría dos
-     * veces. Antes manda lo pendiente (por si el aviso se creó sin conexión) y después baja la copia.
-     */
-    suspend fun marcarHecho(avisoId: String, hecho: Hecho) {
-        cerrojoSincronizar.withLock {
-            mandarPendientes()
-            api.hecho(token, avisoId, hecho, hoy())
-        }
-        sincronizar()
-    }
-
-    /**
      * Cierra la sesión: primero borra la copia del móvil (y no vuelve a escribir nada), después avisa al servidor si
      * puede. Lo pendiente se pierde; la pantalla lo avisa antes.
      */

@@ -41,8 +41,8 @@ data class Peticion(val metodo: String, val ruta: String, val cuerpo: String?)
  *
  * Todos se pueden repetir sin efectos de más, porque la respuesta se puede perder después de que el servidor lo
  * haya guardado: crear lleva el id puesto por el móvil (el servidor no duplica), cambiar manda el registro entero
- * (gana el último cambio) y borrar algo que ya no está se da por hecho. «Marcar un aviso como hecho» no cumple
- * esto (cada vez calcula el siguiente), así que no va por aquí: necesita conexión.
+ * (gana el último cambio), borrar algo que ya no está se da por hecho y «marcar como hecho» calcula el siguiente a
+ * partir de la fecha y los km que se mandan (no del aviso anterior), así que repetirlo da lo mismo.
  */
 @Serializable
 sealed class Cambio {
@@ -153,6 +153,29 @@ sealed class Cambio {
         override val descripcion get() = "borrar el aviso «$titulo»"
         override fun peticion() = Peticion("DELETE", "api/avisos/$avisoId", null)
         override fun aplicar(c: Copia) = c.copy(avisos = c.avisos.filterNot { it.id == avisoId })
+    }
+
+    @Serializable
+    @SerialName("marcar_hecho")
+    data class MarcarHecho(val avisoId: String, val titulo: String, val hecho: Hecho) : Cambio() {
+        override val descripcion get() = "marcar como hecho «$titulo»"
+        override fun peticion() = Peticion("POST", "api/avisos/$avisoId/hecho", JsonApi.encodeToString(hecho))
+
+        /** Lo mismo que hace el servidor: el siguiente cuenta desde esta vez, con la repetición del aviso. */
+        override fun aplicar(c: Copia) = c.copy(
+            avisos = c.avisos.map { a ->
+                if (a.id != avisoId || !a.seRepite || (a.cadaDistancia != null && hecho.odometro == null)) {
+                    a
+                } else {
+                    a.copy(
+                        ultimaFecha = hecho.fecha,
+                        ultimoOdometro = hecho.odometro,
+                        proximaFecha = a.cadaMeses?.let { hecho.fecha.plusMonths(it.toLong()) },
+                        proximoOdometro = a.cadaDistancia?.let { hecho.odometro!! + it },
+                    )
+                }
+            },
+        )
     }
 
     val esBorrado get() = this is BorrarVehiculo || this is BorrarRegistro || this is BorrarAviso

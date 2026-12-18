@@ -25,7 +25,7 @@ o superior.
 
 ## Sin conexión
 
-Mismas reglas que la app de iPhone: el móvil guarda una copia completa y una cola de cambios. Al sincronizar,
+Mismas reglas que la app de iPhone ([`sincronizacion-apps.md`](../docs/sincronizacion-apps.md), en la PR de la app de iPhone), salvo que aquí la cola no se compacta: el móvil guarda una copia completa y una cola de cambios. Al sincronizar,
 primero manda los cambios en orden y después baja todo de nuevo, que sustituye a la copia (así se entera de lo
 borrado o cambiado en la web); lo que siga pendiente se enseña encima. Manda el servidor y gana el último cambio.
 
@@ -34,8 +34,8 @@ borrado o cambiado en la web); lo que siga pendiente se enseña encima. Manda el
 - Un cambio que el servidor rechaza (400, 403, 404, 409…) sale de la cola y se enseña en Ajustes.
 - Sin conexión o con un fallo del servidor, se para y lo que queda se manda la próxima vez, en el mismo orden. Con la
   sesión caducada se pide entrar otra vez sin perder nada.
-- **Marcar un aviso como hecho necesita conexión**: el servidor calcula el siguiente y repetirlo lo adelantaría dos
-  veces.
+- Marcar un aviso como hecho también va a la cola: el servidor calcula el siguiente desde la fecha y los km que se
+  mandan, así que repetirlo da lo mismo. El móvil hace el mismo cálculo para enseñarlo al momento.
 - La copia es un archivo privado de la app (Android cifra el almacenamiento del móvil). Sin copia de seguridad en la
   nube de Google ni transferencia a otro móvil. Cerrar sesión la borra.
 

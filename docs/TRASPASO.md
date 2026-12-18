@@ -5,7 +5,7 @@ Documento para retomar el proyecto sin contexto previo. Actualizado el **16-dic-
 ## Lo que falta — empezar por aquí
 
 Lista numerada. Al terminar algo, se quita en la misma PR. Los números no se reutilizan: lo nuevo lleva el
-siguiente (último usado: 26; el 23 es de la app de iPhone).
+siguiente (último usado: 25; el 23 es de la app de iPhone).
 
 1. **CLA: activar la firma** (Javier). El texto ya está en [`CLA.md`](CLA.md), pendiente de que lo mire un abogado
    antes de aceptar la primera PR externa. Falta: crear un gist (puede ser secreto) con ese `CLA.md`, entrar en
@@ -71,10 +71,7 @@ siguiente (último usado: 26; el 23 es de la app de iPhone).
     - Sincronizar en segundo plano (WorkManager) y avisos como notificaciones; hoy sincroniza al abrir la app, tras
       cada cambio y al volver la red con la app abierta.
     - Compartir vehículos (punto 12) y exportar o borrar la cuenta (punto 16) cuando lleguen a la API.
-25. **Servidor: «marcar como hecho» repetible.** `POST /api/avisos/{id}/hecho` adelanta el aviso cada vez que se
-    llama: si se pierde la respuesta y el móvil reintenta, salta dos veces. Por eso en Android solo funciona con
-    conexión. Arreglo propuesto: no repetir si la fecha y los km son los de `ultima_fecha` y `ultimo_odometro`.
-26. **Licencia de ML Kit** (decide Javier): el OCR de Android usa ML Kit, gratis y sin mandar fotos fuera, pero es
+25. **Licencia de ML Kit** (decide Javier): el OCR de Android usa ML Kit, gratis y sin mandar fotos fuera, pero es
     un binario cerrado de Google. Opciones: mantenerlo y añadir a la AGPL un permiso para enlazarlo (sección 7), pasar
     a Tesseract (libre, lee peor las fotos) o quitar el OCR en Android. F-Droid no acepta apps con ML Kit.
 

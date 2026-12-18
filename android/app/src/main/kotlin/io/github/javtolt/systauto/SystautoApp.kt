@@ -14,7 +14,6 @@ import systauto.nucleo.AlmacenArchivo
 import systauto.nucleo.ApiCliente
 import systauto.nucleo.Cambio
 import systauto.nucleo.Credenciales
-import systauto.nucleo.Hecho
 import systauto.nucleo.Repositorio
 import java.io.File
 
@@ -103,11 +102,6 @@ class Contenedor(private val app: Application) {
     fun olvidarRechazados() {
         val r = _repo.value ?: return
         ambito.launch { r.olvidarRechazados() }
-    }
-
-    /** Necesita conexión. Lanza el fallo para enseñarlo en pantalla. */
-    suspend fun marcarHecho(avisoId: String, hecho: Hecho) {
-        _repo.value?.marcarHecho(avisoId, hecho)
     }
 
     /** Cierra la sesión y borra los datos del móvil (lo pendiente se pierde: la pantalla avisa antes). */

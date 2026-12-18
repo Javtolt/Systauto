@@ -22,17 +22,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import systauto.nucleo.Cambio
 import systauto.nucleo.DatosAviso
-import systauto.nucleo.FalloApi
 import systauto.nucleo.Hecho
 import systauto.nucleo.Numeros
 import systauto.nucleo.Repositorio
@@ -41,13 +37,12 @@ import systauto.nucleo.Unidades
 import systauto.nucleo.Vista
 import java.time.LocalDate
 
-/** Crear o cambiar un aviso; y marcarlo como hecho si se repite (eso necesita conexión). */
+/** Crear o cambiar un aviso, y marcarlo como hecho si se repite (también sin conexión). */
 @Composable
 fun FormAviso(p: Pantalla.EditarAviso, vista: Vista, acciones: Acciones) {
     val datos = vista.datos
     val v = datos.vehiculo(p.vehiculoId) ?: return
     val antes = p.avisoId?.let { id -> datos.avisos.firstOrNull { it.id == id } }
-    val ambito = rememberCoroutineScope()
 
     var tipo by rememberSaveable { mutableStateOf(antes?.tipo ?: "mantenimiento") }
     var titulo by rememberSaveable { mutableStateOf(antes?.titulo.orEmpty()) }
@@ -142,45 +137,32 @@ fun FormAviso(p: Pantalla.EditarAviso, vista: Vista, acciones: Acciones) {
         var fechaHecho by rememberSaveable { mutableStateOf(LocalDate.now()) }
         var kmHecho by rememberSaveable { mutableStateOf(datos.kmActuales(v.id)?.toString().orEmpty()) }
         var error by remember { mutableStateOf<String?>(null) }
-        var ocupado by remember { mutableStateOf(false) }
         AlertDialog(
-            onDismissRequest = { if (!ocupado) hecho = false },
+            onDismissRequest = { hecho = false },
             title = { Text("Marcar como hecho") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Se calcula el siguiente con la repetición del aviso. Necesita conexión con tu servidor.")
+                    Text("El siguiente se calcula desde esta vez, con la repetición del aviso.")
                     CampoFecha(fechaHecho, { if (it != null) fechaHecho = it }, "Hecho el")
                     Campo(kmHecho, { kmHecho = it }, "A los", teclado = KeyboardType.Number, sufijo = unidad)
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             },
             confirmButton = {
-                TextButton(enabled = !ocupado, onClick = {
+                TextButton(onClick = {
                     val kmNum = kmHecho.takeIf { it.isNotBlank() }?.let(Numeros::entero)
-                    if (antes.cadaDistancia != null && kmNum == null) {
-                        error = "Este aviso se repite por km: escribe los km."
-                        return@TextButton
-                    }
-                    ocupado = true
-                    error = null
-                    ambito.launch {
-                        try {
-                            acciones.contenedor.marcarHecho(antes.id, Hecho(fechaHecho, kmNum))
+                    when {
+                        kmHecho.isNotBlank() && (kmNum == null || kmNum > 9_000_000) -> error = "Km no válidos."
+                        antes.cadaDistancia != null && kmNum == null -> error = "Este aviso se repite por km: escribe los km."
+                        else -> {
+                            acciones.cambiar(Cambio.MarcarHecho(antes.id, antes.titulo, Hecho(fechaHecho, kmNum)))
                             hecho = false
                             acciones.nav.atras()
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: FalloApi.Rechazado) {
-                            error = e.message
-                        } catch (e: Exception) {
-                            error = "Sin conexión con tu servidor. Inténtalo al volver a casa."
-                        } finally {
-                            ocupado = false
                         }
                     }
                 }) { Text("Hecho") }
             },
-            dismissButton = { TextButton(enabled = !ocupado, onClick = { hecho = false }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { hecho = false }) { Text("Cancelar") } },
         )
     }
 }

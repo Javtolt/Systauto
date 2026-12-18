@@ -97,10 +97,6 @@ class ApiCliente(
     suspend fun consumo(token: String, vehiculoId: String): Consumo =
         JsonApi.decodeFromString(llamar("GET", "api/vehiculos/$vehiculoId/consumo", token, null)!!)
 
-    suspend fun hecho(token: String, avisoId: String, hecho: Hecho, hoy: LocalDate): Aviso = JsonApi.decodeFromString(
-        llamar("POST", "api/avisos/$avisoId/hecho?hoy=$hoy", token, JsonApi.encodeToString(hecho))!!,
-    )
-
     /**
      * Llamada cruda: método, ruta relativa (sin `/` delante) y cuerpo JSON. Devuelve el cuerpo de la respuesta
      * (`null` si no tiene). La usa también la sincronización para mandar los cambios pendientes.
