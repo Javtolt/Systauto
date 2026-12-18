@@ -66,7 +66,8 @@ Reglas fijas (también en las pautas de revisión de `AGENTS.md`):
 - Un **almacén compatible con S3**: el disco local o MinIO en autoalojado, Cloudflare R2 (región UE) en alojado.
   En Home Assistant, el disco del propio add-on.
 - Cada archivo, con nombre aleatorio y la ruta del usuario dentro; el nombre original solo en la base de datos.
-- Se sube y se descarga con **URL firmadas que caducan** en minutos. Nada público.
+- Se sube **a través del servidor** (que lo comprueba antes de guardarlo) y se descarga con **URL firmadas que
+  caducan** en minutos. Nada público.
 - Tipos permitidos: JPEG, PNG, HEIC, WebP y PDF; tamaño máximo configurable. Se comprueba el contenido, no solo la
   extensión. Las fotos se reducen y se les quitan los datos de ubicación (EXIF) antes de guardarlas.
 

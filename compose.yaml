@@ -18,6 +18,9 @@ services:
       SYSTAUTO_DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Pon POSTGRES_PASSWORD en el archivo .env}
       SYSTAUTO_LOG: ${SYSTAUTO_LOG:-info}
       SYSTAUTO_REGISTRO_ABIERTO: ${SYSTAUTO_REGISTRO_ABIERTO:-false}
+    volumes:
+      # Fotos y documentos (privados: solo se descargan con una URL firmada que caduca).
+      - datos-archivos:/datos
     ports:
       # Por defecto solo desde este mismo equipo. Para abrirlo a tu red, pon SYSTAUTO_PUERTO=0.0.0.0:8080 en .env
       # Crea tu cuenta antes de abrirlo: la primera cuenta es la de administración. No lo abras a internet: aún no
@@ -41,3 +44,4 @@ services:
 
 volumes:
   datos-postgres:
+  datos-archivos:
