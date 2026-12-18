@@ -134,6 +134,6 @@ el servidor; SQLite en autoalojado; Leptos para la web; e iPhone primero o Kotli
 ## Alcance de la primera versión (decidido el 16-dic)
 
 Servidor y web completos; avisos de mantenimiento, ITV, seguro e impuesto de circulación; documentos; importar de
-LubeLogger; app de Home Assistant; apps nativas para capturar y ver todo (foto con OCR, repostaje rápido, avisos y consulta de todos los datos; la configuración y la edición a fondo, en la web). Traccar,
+LubeLogger; app de Home Assistant; apps nativas con las mismas funciones que la web (decidido el 16-dic; antes, solo capturar y ver). Traccar,
 los CSV de otras apps y la parte de pago, después. Motivos en [decisiones.md](decisiones.md) y
 [consejo-alcance-v1.md](consejo-alcance-v1.md).

@@ -5,7 +5,7 @@ Documento para retomar el proyecto sin contexto previo. Actualizado el **16-dic-
 ## Lo que falta — empezar por aquí
 
 Lista numerada. Al terminar algo, se quita en la misma PR. Los números no se reutilizan: lo nuevo lleva el
-siguiente (último usado: 16).
+siguiente (último usado: 21).
 
 1. **CLA: activar la firma** (Javier). El texto ya está en [`CLA.md`](CLA.md), pendiente de que lo mire un abogado
    antes de aceptar la primera PR externa. Falta: crear un gist (puede ser secreto) con ese `CLA.md`, entrar en
@@ -35,14 +35,28 @@ siguiente (último usado: 16).
     un enlace de invitación en vez de buscar por correo).
 13. **Límite de intentos al iniciar sesión** (fuerza bruta) y al crear cuentas. Imprescindible antes de abrir una
     instalación a internet o de la versión alojada.
-14. **Tablas de registros, documentos y avisos**, según el alcance de la primera versión. Los avisos cubren el
-    mantenimiento por km o fecha y también ITV, seguro e impuesto de circulación. Reutilizan el permiso del
-    vehículo (`sql_permiso!` en `servidor/src/vehiculos.rs`).
+17. **Documentos (facturas, tickets, papeles del coche)**: tabla `documentos`, almacén (disco en autoalojado,
+    compatible con S3 en alojado), subida y descarga con URL firmadas que caducan, tipo comprobado por el contenido
+    (JPEG, PNG, HEIC, WebP y PDF), tamaño máximo configurable, EXIF fuera y ligado a un registro o suelto. Permisos
+    del vehículo (`sql_permiso!`). Ver [arquitectura.md](arquitectura.md#documentos).
+18. **Conceptos de un registro** (`registro_lineas`: aceite, filtro, mano de obra… con su importe) e **historial de
+    cambios** («gana el último cambio y se guarda el anterior», de [arquitectura.md](arquitectura.md)). Hoy un
+    registro tiene un solo importe y un cambio pisa al anterior sin guardarlo.
 15. **Sesiones de la web y de las apps**: cookie `HttpOnly` + `SameSite` con protección CSRF para la web; tokens
     cortos que se renuevan en las apps; llaves de acceso (passkeys) y OIDC opcional. Hoy hay un solo tipo de
     sesión: token `Bearer` de 30 días.
 16. **Borrar la cuenta y exportar todo desde la API** (RGPD). La base ya borra en cascada sesiones, vehículos y
     accesos al borrar un usuario.
+19. **Acceso desde el móvil a un servidor de casa** (Tailscale o similar): la app de Home Assistant necesita un
+    puerto propio para la API, visible solo desde la red privada (el ingress sirve para la web, no para las apps, que
+    no tienen la sesión de Home Assistant), y HTTPS (certificados de Tailscale), porque iPhone y Android bloquean HTTP.
+    Documentarlo paso a paso.
+20. **Servidor de demostración para la revisión de las tiendas**: Apple y Google piden un servidor y una cuenta de
+    prueba para revisar una app que necesita servidor. Pequeño, público, con datos inventados y en un plan gratis.
+    Antes de subir la primera app.
+21. **API para la copia sin conexión de las apps**: pedir «lo que ha cambiado desde X» (por `actualizado_en` o un
+    contador) y saber **qué se ha borrado** (hoy se borra la fila y el móvil no se enteraría: hace falta guardar los
+    borrados o una marca), además de decidir qué documentos se guardan en el móvil. Antes de empezar las apps.
 
 ## Qué es
 
@@ -61,7 +75,11 @@ de Home Assistant), de pago alojada. Sin facturación: solo guarda facturas y ti
 - Cuentas, sesiones y permisos (16-dic): tablas `usuarios`, `sesiones`, `vehiculos` y `vehiculo_accesos`; alta
   (la primera cuenta es la de administración, el resto solo con registro abierto), inicio y cierre de sesión, y
   vehículos con permisos de propietario, edición y lectura. Pruebas de «el usuario B no ve lo de A».
-- Lo siguiente: las tablas de registros, documentos y avisos (punto 14), según el alcance ya decidido.
+- Registros y avisos (16-dic): tablas `registros` (mantenimiento, reparación, repostaje, gasto y lectura de km;
+  importe en céntimos con moneda, distancia y cantidad con su unidad) y `avisos` (por fecha, por distancia o lo
+  que llegue antes, con repetición; cubre ITV, seguro e impuesto). El estado de cada aviso (vencido, pronto, al
+  día) se calcula con la lectura más alta del vehículo. Mismos permisos que el vehículo, con sus pruebas.
+- Lo siguiente: los documentos (punto 17).
 
 ## Dónde se trabaja
 

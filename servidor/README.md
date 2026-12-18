@@ -1,7 +1,7 @@
 # Servidor
 
-Servidor de Systauto en Rust (Axum + SQLx) con Postgres. Por ahora tiene cuentas, sesiones y vehículos con
-permisos; el resto de funciones llegan cuando se cierre el alcance de la primera versión.
+Servidor de Systauto en Rust (Axum + SQLx) con Postgres. Por ahora tiene cuentas, sesiones, vehículos con
+permisos, registros y avisos; el resto de funciones llegan cuando se cierre el alcance de la primera versión.
 
 ## La API hasta ahora
 
@@ -17,8 +17,17 @@ caducado, responden 401. Los errores llevan `{"error": "texto"}`.
 | `GET /api/vehiculos` | Tus vehículos y los compartidos contigo, cada uno con tu `permiso` |
 | `POST /api/vehiculos` | Crea uno. Admite un `id` (UUID) puesto por el móvil: repetir la petición no lo duplica |
 | `GET`, `PUT`, `DELETE /api/vehiculos/{id}` | Ver (cualquier permiso), cambiar (propietario o edición) y borrar (solo el propietario) |
+| `GET`, `POST /api/vehiculos/{id}/registros` | Registros del vehículo (del más nuevo al más viejo) y crear uno. `tipo`: `mantenimiento`, `reparacion`, `repostaje`, `gasto` o `lectura`; `fecha` (`AAAA-MM-DD`); `importe_centimos` y `moneda` (si falta, la de la cuenta); `odometro` y `unidad_distancia` (si falta, la del vehículo); `cantidad_milesimas` y `unidad_cantidad` (`l`, `gal_us`, `gal_uk`, `kwh`) |
+| `GET`, `PUT`, `DELETE /api/registros/{id}` | Ver, cambiar y borrar un registro. No se puede mover a otro vehículo |
+| `GET /api/avisos` | Los avisos de todos tus vehículos, primero los vencidos |
+| `GET`, `POST /api/vehiculos/{id}/avisos` | Avisos del vehículo y crear uno. `tipo`: `mantenimiento`, `itv`, `seguro`, `impuesto` u `otro`; `proxima_fecha` y/o `proximo_odometro`; repetición opcional `cada_meses` y `cada_distancia`; `antelacion_dias` (30) y `antelacion_distancia` (1000) |
+| `GET`, `PUT`, `DELETE /api/avisos/{id}` | Ver, cambiar y borrar un aviso |
+| `POST /api/avisos/{id}/hecho` `{fecha, odometro}` | Apunta que se ha hecho y calcula el siguiente con la repetición |
 
-Un vehículo de otra persona al que no tienes acceso responde 404, igual que uno que no existe.
+Un vehículo de otra persona al que no tienes acceso responde 404, igual que uno que no existe; lo mismo sus
+registros y avisos, que tienen los permisos de su vehículo (crear, cambiar y borrar piden propietario o edición).
+Los avisos llevan `estado` (`vencido`, `pronto` o `al_dia`) y `odometro_actual`; manda tu fecha local en `?hoy=AAAA-MM-DD`
+(si no, se usa la fecha UTC del servidor).
 
 **Al instalarlo, crea tu cuenta enseguida**: hasta entonces, cualquiera que llegue al servidor podría crear la de
 administración. Por eso escucha solo en el propio equipo hasta que lo cambies.

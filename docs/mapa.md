@@ -9,6 +9,8 @@ mueve o renombra algo importante.
 - `AGENTS.md` (y `CLAUDE.md`, que es un enlace): qué es el proyecto, forma de trabajar y pautas de revisión.
 - `docs/`: traspaso, decisiones, CI, revisión a mano y este mapa.
   - `docs/producto.md`: qué es, para quién, funciones, planes, competencia y diferenciación.
+  - `docs/como-funciona.md`: explicación con diagramas para quien llega nuevo (piezas, formas de instalarlo, sin
+    conexión, Home Assistant).
   - `docs/arquitectura.md`: piezas, datos, documentos, OCR, Home Assistant, Traccar, RGPD y decisiones
     técnicas pendientes.
 - `.github/`: revisión de IA de cada PR.
@@ -21,9 +23,11 @@ mueve o renombra algo importante.
   - `src/cuentas.rs`: alta, inicio y cierre de sesión, `GET /api/yo`.
   - `src/vehiculos.rs`: vehículos y la regla de permisos (`sql_permiso!`), que reutilizará todo lo que cuelgue de
     un vehículo. `src/error.rs`: errores de la API.
+  - `src/registros.rs`: registros de un vehículo (gastos, mantenimiento, repostajes, lecturas de km).
+  - `src/avisos.rs`: avisos por fecha o distancia, su estado (`calcular_estado`) y «hecho».
   - `migrations/`: migraciones SQL, en orden; nunca se edita una ya publicada.
-  - `tests/`: pruebas contra Postgres (`#[sqlx::test]` crea una base por prueba). `tests/vehiculos.rs` tiene las
-    de «el usuario B no ve lo de A»; `tests/comun/` las ayudas para pedir a la API.
+  - `tests/`: pruebas contra Postgres (`#[sqlx::test]` crea una base por prueba). `tests/vehiculos.rs`,
+    `tests/registros.rs` y `tests/avisos.rs` tienen las de «el usuario B no ve lo de A»; `tests/comun/` las ayudas para pedir a la API.
   - `Dockerfile`: imagen en dos fases, distroless y sin root.
 - `compose.yaml` + `.env.example`: autoalojado con Docker (servidor + Postgres).
 - `docs/CLA.md`: acuerdo de licencia de colaborador. `docs/consejo-alcance-v1.md`: consejo sobre el alcance de la

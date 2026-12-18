@@ -93,4 +93,24 @@ impl Api {
             .await
             .unwrap()
     }
+
+    /// Crea un vehículo con esos datos y devuelve su id.
+    pub async fn vehiculo(&self, token: &str, datos: Value) -> String {
+        let (codigo, v) = self
+            .pedir(Method::POST, "/api/vehiculos", Some(token), Some(datos))
+            .await;
+        assert_eq!(codigo, StatusCode::CREATED, "alta de vehículo: {v}");
+        v["id"].as_str().unwrap().to_owned()
+    }
+
+    /// Comparte un vehículo directamente en la base (aún no hay ruta para invitar).
+    pub async fn compartir(&self, vehiculo: &str, email: &str, permiso: &str) {
+        sqlx::query("INSERT INTO vehiculo_accesos (vehiculo_id, usuario_id, permiso) VALUES ($1, $2, $3)")
+            .bind(uuid::Uuid::parse_str(vehiculo).unwrap())
+            .bind(self.id_de(email).await)
+            .bind(permiso)
+            .execute(self.pool())
+            .await
+            .unwrap();
+    }
 }
