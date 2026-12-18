@@ -57,6 +57,13 @@ privacidad está en [`privacidad.md`](privacidad.md); su dirección pública, un
 
 **Enlaces**: web y soporte `https://github.com/Javtolt/Systauto`; privacidad, la dirección de arriba.
 
+## Imágenes de Google Play
+
+En [`tiendas/play/`](tiendas/play/): icono de 512 px, gráfico de funciones de 1024 × 500 y cinco capturas de
+1080 × 1920 con un titular encima. Las capturas sin marco salen del workflow «Capturas de Android» (PR 10) y se
+enmarcan con `node docs/tiendas/generar.js <carpeta-capturas>/ <carpeta-salida>/` (Playwright). Datos inventados:
+matrículas sin vocales, que no existen en España.
+
 ## Google Play: formularios de «Contenido de la aplicación»
 
 - **Acceso a la aplicación**: todo pide iniciar sesión. Hay que dar a Google la dirección de un servidor de
@@ -113,7 +120,6 @@ Bloquea la publicación:
 5. **iPhone**: cambiar `PRODUCT_BUNDLE_IDENTIFIER` a `io.github.javtolt.systauto`, registrar ese App ID en Apple
    Developer, crear la app en App Store Connect, firmar y subir a TestFlight desde la CI (no hay Mac).
 6. **Icono de iPhone** (1024 × 1024, sin transparencia). Android ya tiene el del diseño E.
-7. **Capturas** del diseño E, dentro de un móvil dibujado con un titular encima. Google Play: al menos 2 de
-   teléfono y el gráfico de funciones (1024 × 500). App Store: 6,9" (1320 × 2868) como mínimo.
+7. **Capturas de iPhone** del diseño E (6,9", 1320 × 2868 como mínimo). Las de Google Play ya están.
 8. **Probar las dos apps en un móvil real** antes de la prueba cerrada y de TestFlight.
 9. **Política de privacidad en `main`**: la dirección pública solo existe al fusionar esta PR.
