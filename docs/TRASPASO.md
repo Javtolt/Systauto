@@ -1,11 +1,11 @@
 # Traspaso
 
-Documento para retomar el proyecto sin contexto previo. Actualizado el **16-dic-2026**.
+Documento para retomar el proyecto sin contexto previo. Actualizado el **18-dic-2026**.
 
 ## Lo que falta — empezar por aquí
 
 Lista numerada. Al terminar algo, se quita en la misma PR. Los números no se reutilizan: lo nuevo lleva el
-siguiente (último usado: 22).
+siguiente (último usado: 23).
 
 1. **CLA: activar la firma** (Javier). El texto ya está en [`CLA.md`](CLA.md), pendiente de que lo mire un abogado
    antes de aceptar la primera PR externa. Falta: crear un gist (puede ser secreto) con ese `CLA.md`, entrar en
@@ -55,11 +55,23 @@ siguiente (último usado: 22).
     prueba para revisar una app que necesita servidor. Pequeño, público, con datos inventados y en un plan gratis.
     Antes de subir la primera app.
 21. **API para la copia sin conexión de las apps**: pedir «lo que ha cambiado desde X» (por `actualizado_en` o un
-    contador) y saber **qué se ha borrado** (hoy se borra la fila y el móvil no se enteraría: hace falta guardar los
-    borrados o una marca), además de decidir qué documentos se guardan en el móvil. Antes de empezar las apps.
-22. **Repostaje con fotos en las apps** (surtidor o ticket + cuadro, y «¿has llenado?»): diseño y puntos débiles
-    en [`repostaje-con-fotos.md`](repostaje-con-fotos.md). El cálculo del consumo ya está en el servidor. Falta: la
-    pantalla en las dos apps, y la lectura con el OCR del móvil (después del punto 7). El trip va como alternativa (decidido el 18-dic).
+    contador) y saber **qué se ha borrado** (hace falta guardar los borrados o una marca), además de decidir qué
+    documentos se guardan en el móvil. Ya no bloquea: la app de iPhone descarga todo en cada sincronización y así
+    se entera de lo borrado ([`sincronizacion-apps.md`](sincronizacion-apps.md)); esto es para bajar solo lo nuevo
+    cuando haya muchos datos.
+22. **Repostaje con fotos en Android** (surtidor o ticket + cuadro, y «¿has llenado?»): diseño y puntos débiles
+    en [`repostaje-con-fotos.md`](repostaje-con-fotos.md). En iPhone ya está la pantalla y la lectura con Vision
+    (`ios/Systauto/Repostaje.swift`, reglas en `ios/SystautoKit/Sources/SystautoKit/Lectura.swift`); falta Android y
+    afinar las reglas con fotos reales (punto 7). El trip va como alternativa (decidido el 18-dic).
+23. **App de iPhone: lo que falta para probarla en serio y publicarla** ([`ios/README.md`](../ios/README.md)):
+    - Probarla en un iPhone de verdad contra el servidor de casa (Javier): entrar, apuntar sin conexión, volver a
+      casa y ver que sube; repostaje con fotos reales de tickets y del cuadro.
+    - Guardar las fotos del repostaje como documentos cuando exista el punto 17 (hoy solo se leen y se descartan).
+    - Icono, identificador definitivo (`app.systauto.ios` es provisional), equipo de firma y ficha de la App Store
+      (necesita el servidor de demostración, punto 20).
+    - Compartir vehículos (punto 12) y exportar o borrar la cuenta (punto 16) cuando lleguen a la API.
+    - Pasar la app a Swift 6 estricto (hoy el núcleo ya lo está; la app compila en modo Swift 5).
+    - Crear la primera cuenta desde la app (hoy se crea desde la API o la web).
 
 ## Qué es
 
@@ -82,6 +94,9 @@ de Home Assistant), de pago alojada. Sin facturación: solo guarda facturas y ti
   importe en céntimos con moneda, distancia y cantidad con su unidad) y `avisos` (por fecha, por distancia o lo
   que llegue antes, con repetición; cubre ITV, seguro e impuesto). El estado de cada aviso (vencido, pronto, al
   día) se calcula con la lectura más alta del vehículo. Mismos permisos que el vehículo, con sus pruebas.
+- App de iPhone (18-dic): Swift y SwiftUI en `ios/`, con un núcleo sin interfaz (`SystautoKit`) probado en Linux y
+  contra el servidor de verdad. Vehículos, registros, avisos, consumo y repostaje con fotos (OCR con Vision en el
+  propio iPhone); copia completa sin conexión y sincronización «manda el servidor» ([`sincronizacion-apps.md`](sincronizacion-apps.md)).
 - Lo siguiente: los documentos (punto 17).
 
 ## Dónde se trabaja
