@@ -23,6 +23,42 @@ impl Api {
         }
     }
 
+    /// Con almacén de archivos en una carpeta temporal nueva (se borra con `borrar_almacen`).
+    pub fn con_almacen(pool: PgPool, max_subida: usize) -> (Self, std::path::PathBuf) {
+        let carpeta = std::env::temp_dir().join(format!("systauto-pruebas-{}", uuid::Uuid::new_v4().simple()));
+        let archivos = systauto::archivos::Archivos::nuevos(max_subida)
+            .con_carpeta(carpeta.clone())
+            .unwrap();
+        (
+            Api {
+                estado: Estado::nuevo(pool, true).con_archivos(archivos),
+            },
+            carpeta,
+        )
+    }
+
+    /// Petición con un cuerpo de bytes (o sin cuerpo); devuelve código, cabeceras y bytes de la respuesta.
+    pub async fn pedir_bytes(
+        &self,
+        metodo: Method,
+        ruta: &str,
+        token: Option<&str>,
+        cuerpo: Vec<u8>,
+    ) -> (StatusCode, axum::http::HeaderMap, Vec<u8>) {
+        let mut peticion = Request::builder().method(metodo).uri(ruta);
+        if let Some(t) = token {
+            peticion = peticion.header("authorization", format!("Bearer {t}"));
+        }
+        let respuesta = app(self.estado.clone())
+            .oneshot(peticion.body(Body::from(cuerpo)).unwrap())
+            .await
+            .unwrap();
+        let codigo = respuesta.status();
+        let cabeceras = respuesta.headers().clone();
+        let bytes = respuesta.into_body().collect().await.unwrap().to_bytes().to_vec();
+        (codigo, cabeceras, bytes)
+    }
+
     pub fn pool(&self) -> &PgPool {
         &self.estado.pool
     }

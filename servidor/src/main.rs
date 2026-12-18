@@ -46,15 +46,29 @@ async fn arrancar(config: Config) -> Result<(), String> {
         tracing::warn!("registro abierto: cualquiera que llegue al servidor puede crearse una cuenta");
     }
 
+    let mut archivos = systauto::archivos::Archivos::nuevos(config.max_subida_mb * 1024 * 1024);
+    match &config.almacen {
+        Some(carpeta) => {
+            archivos = archivos
+                .con_carpeta(carpeta.clone())
+                .map_err(|e| format!("no se puede escribir en SYSTAUTO_ALMACEN ({}): {e}", carpeta.display()))?;
+            tracing::info!(carpeta = %carpeta.display(), "almacén de archivos listo");
+        }
+        None => tracing::warn!("sin SYSTAUTO_ALMACEN: no se podrán subir fotos ni documentos"),
+    }
+
     let escucha = tokio::net::TcpListener::bind(config.direccion)
         .await
         .map_err(|e| format!("no se pudo escuchar en {}: {e}", config.direccion))?;
     tracing::info!(direccion = %config.direccion, "escuchando");
 
-    axum::serve(escucha, app(Estado::nuevo(pool.clone(), config.registro_abierto)))
-        .with_graceful_shutdown(senal_de_parada())
-        .await
-        .map_err(|e| format!("error del servidor: {e}"))?;
+    axum::serve(
+        escucha,
+        app(Estado::nuevo(pool.clone(), config.registro_abierto).con_archivos(archivos)),
+    )
+    .with_graceful_shutdown(senal_de_parada())
+    .await
+    .map_err(|e| format!("error del servidor: {e}"))?;
 
     pool.close().await;
     tracing::info!("parado");

@@ -66,6 +66,8 @@ SYSTAUTO_DATABASE_URL=postgres://usuario:contraseña@localhost:5432/systauto car
 | `SYSTAUTO_LOG` | `info` | Nivel de logs (`error`, `warn`, `info`, `debug` o por módulo: `systauto=debug`) |
 | `SYSTAUTO_LOG_FORMAT` | `texto` | `texto` o `json` |
 | `SYSTAUTO_REGISTRO_ABIERTO` | `false` | Si cualquiera puede crearse una cuenta. La primera se puede crear siempre |
+| `SYSTAUTO_ALMACEN` | (ninguna; en Docker, `/datos`) | Carpeta (ruta absoluta) de fotos y documentos. Sin ella no se pueden subir. Haz copia de ella junto con la base |
+| `SYSTAUTO_MAX_SUBIDA_MB` | `15` | Tamaño máximo de una subida, en MB (1-100) |
 
 ## Migraciones
 

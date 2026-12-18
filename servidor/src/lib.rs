@@ -1,5 +1,6 @@
 //! Servidor de Systauto: API y, más adelante, la web estática.
 
+pub mod archivos;
 pub mod auth;
 pub mod avisos;
 pub mod config;
@@ -14,7 +15,9 @@ pub mod vehiculos;
 use std::sync::Arc;
 
 use axum::Router;
-use axum::routing::{delete, get, post};
+use axum::extract::DefaultBodyLimit;
+use axum::http::Request;
+use axum::routing::{delete, get, post, put};
 use sqlx::PgPool;
 use tokio::sync::Semaphore;
 use tower_http::trace::TraceLayer;
@@ -27,6 +30,8 @@ pub struct Estado {
     pub registro_abierto: bool,
     /// Cálculos de contraseña (Argon2, unos 19 MB cada uno) que pueden ir a la vez.
     pub calculos_contrasena: Arc<Semaphore>,
+    /// Almacén de archivos y firma de sus URL.
+    pub archivos: archivos::Archivos,
 }
 
 impl Estado {
@@ -36,7 +41,14 @@ impl Estado {
             pool,
             registro_abierto,
             calculos_contrasena: Arc::new(Semaphore::new(nucleos.clamp(1, 8))),
+            archivos: archivos::Archivos::nuevos(config::MAX_SUBIDA_MB_POR_DEFECTO * 1024 * 1024),
         }
+    }
+
+    /// Cambia el almacén de archivos (sin él, no se pueden subir fotos).
+    pub fn con_archivos(mut self, archivos: archivos::Archivos) -> Self {
+        self.archivos = archivos;
+        self
     }
 }
 
@@ -57,6 +69,13 @@ pub fn app(estado: Estado) -> Router {
         )
         .route("/vehiculos/{id}/consumo", get(consumo::ver))
         .route(
+            "/vehiculos/{id}/foto",
+            put(vehiculos::poner_foto)
+                .delete(vehiculos::quitar_foto)
+                .layer(DefaultBodyLimit::max(estado.archivos.max_subida)),
+        )
+        .route("/archivos/{usuario}/{nombre}", get(archivos::descargar))
+        .route(
             "/registros/{id}",
             get(registros::ver).put(registros::cambiar).delete(registros::borrar),
         )
@@ -70,7 +89,10 @@ pub fn app(estado: Estado) -> Router {
     Router::new()
         .route("/health", get(salud::salud))
         .nest("/api", api)
-        // Registra método, ruta y código de cada petición; nunca cuerpos ni cabeceras.
-        .layer(TraceLayer::new_for_http())
+        // Registra método, ruta y código de cada petición; nunca cuerpos, cabeceras ni la parte tras `?` (las URL
+        // firmadas llevan ahí su firma).
+        .layer(TraceLayer::new_for_http().make_span_with(
+            |p: &Request<_>| tracing::debug_span!("peticion", metodo = %p.method(), ruta = %p.uri().path()),
+        ))
         .with_state(estado)
 }
