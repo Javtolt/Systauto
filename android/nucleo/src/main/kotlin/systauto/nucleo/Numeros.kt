@@ -64,7 +64,8 @@ object Numeros {
     /** Importe con su moneda, para leer: «12,34 €». */
     fun importe(c: Long, moneda: String, locale: Locale = Locale.getDefault()): String {
         val f = NumberFormat.getCurrencyInstance(locale)
-        runCatching { f.currency = Currency.getInstance(moneda) }
+        // Un código de moneda desconocido se queda con la del idioma del móvil.
+        Currency.getAvailableCurrencies().firstOrNull { it.currencyCode == moneda }?.let { f.currency = it }
         return f.format(BigDecimal(c).movePointLeft(2))
     }
 

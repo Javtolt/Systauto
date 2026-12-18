@@ -230,6 +230,10 @@ class Repositorio(
             _vista.value = Vista()
         }
         alBorrar()
-        runCatching { api.cerrarSesion(token) }
+        try {
+            api.cerrarSesion(token)
+        } catch (e: FalloApi) {
+            // Sin conexión o ya caducada: la sesión caduca sola en el servidor.
+        }
     }
 }

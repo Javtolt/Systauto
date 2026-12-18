@@ -46,7 +46,12 @@ class Contenedor(private val app: Application) {
         val servidor = guarda.servidor
         val token = guarda.token
         if (servidor != null && token != null) {
-            runCatching { abrir(api(servidor), token) }
+            // Una dirección guardada que ya no vale (no debería pasar) solo obliga a entrar otra vez.
+            try {
+                abrir(api(servidor), token)
+            } catch (e: IllegalArgumentException) {
+                guarda.olvidarToken()
+            }
         }
         app.getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(
             object : ConnectivityManager.NetworkCallback() {
