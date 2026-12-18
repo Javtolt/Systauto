@@ -1,7 +1,35 @@
 # Servidor
 
-Servidor de Systauto en Rust (Axum + SQLx) con Postgres. Por ahora solo arranca, aplica las migraciones y responde
-a `GET /health`; las funciones de producto llegan cuando se cierre el alcance de la primera versión.
+Servidor de Systauto en Rust (Axum + SQLx) con Postgres. Por ahora tiene cuentas, sesiones y vehículos con
+permisos; el resto de funciones llegan cuando se cierre el alcance de la primera versión.
+
+## La API hasta ahora
+
+Todo en JSON. Las rutas privadas piden la cabecera `Authorization: Bearer <token>`; sin ella, o con un token
+caducado, responden 401. Los errores llevan `{"error": "texto"}`.
+
+| Ruta | Qué hace |
+| --- | --- |
+| `POST /api/cuentas` `{email, contrasena}` | Crea una cuenta. **La primera de la instalación es la de administración**; las demás, solo con `SYSTAUTO_REGISTRO_ABIERTO=true`. Contraseña de 12 caracteres o más |
+| `POST /api/sesiones` `{email, contrasena}` | Inicia sesión: devuelve `{token, caduca_en}` (30 días) |
+| `DELETE /api/sesiones/actual` | Cierra la sesión del token usado |
+| `GET /api/yo` | La cuenta de la sesión |
+| `DELETE /api/yo` `{contrasena}` | Borra la cuenta y todo lo suyo, de verdad |
+| `GET /api/yo/exportar` | Todos tus datos en JSON |
+| `GET /api/vehiculos` | Tus vehículos y los compartidos contigo, cada uno con tu `permiso` |
+| `POST /api/vehiculos` | Crea uno. Admite un `id` (UUID) puesto por el móvil: repetir la petición no lo duplica |
+| `GET`, `PUT`, `DELETE /api/vehiculos/{id}` | Ver (cualquier permiso), cambiar (propietario o edición) y borrar (solo el propietario) |
+| `POST /api/vehiculos/{id}/invitaciones` `{permiso}` | El propietario crea una invitación de un solo uso (`lectura` o `edicion`, 7 días) y manda el `token` a quien quiera |
+| `DELETE /api/vehiculos/{id}/invitaciones` | Anula las invitaciones pendientes |
+| `POST /api/invitaciones/aceptar` `{token}` | Acepta una invitación con tu sesión |
+| `GET /api/vehiculos/{id}/accesos` | Quién más tiene acceso (solo el propietario) |
+| `DELETE /api/vehiculos/{id}/accesos/{usuario_id}` | Quitar un acceso (el propietario) o salirte (tú mismo) |
+
+Un vehículo de otra persona al que no tienes acceso responde 404, igual que uno que no existe. Tras 5 contraseñas
+fallidas en 15 minutos, esa cuenta responde 429 hasta que pase la ventana.
+
+**Al instalarlo, crea tu cuenta enseguida**: hasta entonces, cualquiera que llegue al servidor podría crear la de
+administración. Por eso escucha solo en el propio equipo hasta que lo cambies.
 
 ## Probarlo con Docker
 
@@ -35,6 +63,7 @@ SYSTAUTO_DATABASE_URL=postgres://usuario:contraseña@localhost:5432/systauto car
 | `SYSTAUTO_DB_MAX_CONNECTIONS` | `10` | Conexiones a la vez con la base (1-100) |
 | `SYSTAUTO_LOG` | `info` | Nivel de logs (`error`, `warn`, `info`, `debug` o por módulo: `systauto=debug`) |
 | `SYSTAUTO_LOG_FORMAT` | `texto` | `texto` o `json` |
+| `SYSTAUTO_REGISTRO_ABIERTO` | `false` | Si cualquiera puede crearse una cuenta. La primera se puede crear siempre |
 
 ## Migraciones
 

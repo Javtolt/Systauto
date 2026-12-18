@@ -27,6 +27,8 @@ pub struct Config {
     /// Filtro de logs al estilo de `RUST_LOG` (por ejemplo `info` o `systauto=debug`).
     pub filtro_log: String,
     pub formato_log: FormatoLog,
+    /// Si cualquiera puede crearse una cuenta. La primera cuenta (la de administración) se puede crear siempre.
+    pub registro_abierto: bool,
 }
 
 // A mano, para que la cadena de conexión (con su contraseña) no salga nunca en un log ni en un error.
@@ -42,6 +44,7 @@ impl fmt::Debug for Config {
             .field("max_conexiones", &self.max_conexiones)
             .field("filtro_log", &self.filtro_log)
             .field("formato_log", &self.formato_log)
+            .field("registro_abierto", &self.registro_abierto)
             .finish()
     }
 }
@@ -114,6 +117,17 @@ impl Config {
             }
         };
 
+        let registro_abierto = match leer("SYSTAUTO_REGISTRO_ABIERTO").map(|v| v.to_lowercase()).as_deref() {
+            None | Some("false") | Some("no") | Some("0") => false,
+            Some("true") | Some("si") | Some("sí") | Some("1") => true,
+            Some(_) => {
+                return Err(ErrorConfig::NoValida {
+                    variable: "SYSTAUTO_REGISTRO_ABIERTO",
+                    motivo: "se espera true o false".into(),
+                });
+            }
+        };
+
         Ok(Config {
             direccion,
             url_base_de_datos,
@@ -122,6 +136,7 @@ impl Config {
             max_conexiones,
             filtro_log: leer("SYSTAUTO_LOG").unwrap_or_else(|| "info".into()),
             formato_log,
+            registro_abierto,
         })
     }
 }
@@ -145,6 +160,7 @@ mod tests {
         assert_eq!(c.max_conexiones, 10);
         assert_eq!(c.filtro_log, "info");
         assert_eq!(c.formato_log, FormatoLog::Texto);
+        assert!(!c.registro_abierto);
     }
 
     #[test]
@@ -162,6 +178,7 @@ mod tests {
         assert!(con(&[("SYSTAUTO_DATABASE_URL", URL), ("SYSTAUTO_ADDRESS", "8080")]).is_err());
         assert!(con(&[("SYSTAUTO_DATABASE_URL", URL), ("SYSTAUTO_DB_MAX_CONNECTIONS", "0")]).is_err());
         assert!(con(&[("SYSTAUTO_DATABASE_URL", URL), ("SYSTAUTO_LOG_FORMAT", "xml")]).is_err());
+        assert!(con(&[("SYSTAUTO_DATABASE_URL", URL), ("SYSTAUTO_REGISTRO_ABIERTO", "quizá")]).is_err());
     }
 
     #[test]
@@ -172,12 +189,14 @@ mod tests {
             ("SYSTAUTO_DB_MAX_CONNECTIONS", "5"),
             ("SYSTAUTO_LOG", "systauto=debug"),
             ("SYSTAUTO_LOG_FORMAT", "json"),
+            ("SYSTAUTO_REGISTRO_ABIERTO", "TRUE"),
         ])
         .unwrap();
         assert_eq!(c.direccion.port(), 9000);
         assert_eq!(c.max_conexiones, 5);
         assert_eq!(c.filtro_log, "systauto=debug");
         assert_eq!(c.formato_log, FormatoLog::Json);
+        assert!(c.registro_abierto);
     }
 
     #[test]
