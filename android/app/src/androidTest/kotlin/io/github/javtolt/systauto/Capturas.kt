@@ -67,13 +67,20 @@ class Capturas {
     }
 
     private fun entrarSiHaceFalta() {
+        // El idioma de la app (puesto justo antes) puede recrear la pantalla al arrancar: se deja que pase.
+        Thread.sleep(3_000)
         regla.waitForIdle()
         if (regla.onAllNodes(hasText("Contraseña")).fetchSemanticsNodes().isEmpty()) return
         val servidor = requireNotNull(argumentos.getString("servidor")) { "Falta el argumento «servidor»" }
         escribir("Servidor", servidor)
         escribir("Correo", "demo@example.com")
         escribir("Contraseña", "contrasena-de-demo-123")
-        regla.onNodeWithText("Entrar").performClick()
+        // Si una recreación cancela la entrada a medias, se vuelve a pulsar.
+        repeat(3) {
+            if (regla.onAllNodes(hasText("Entrar")).fetchSemanticsNodes().isEmpty()) return
+            regla.onNodeWithText("Entrar").performClick()
+            runCatching { regla.waitUntil(15_000) { regla.onAllNodes(hasText("Entrar")).fetchSemanticsNodes().isEmpty() } }
+        }
     }
 
     private fun escribir(etiqueta: String, texto: String) {
