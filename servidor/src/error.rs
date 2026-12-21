@@ -2,7 +2,7 @@
 //! al log, nunca a quien llama.
 
 use axum::Json;
-use axum::http::StatusCode;
+use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde_json::json;
 
@@ -18,6 +18,8 @@ pub enum ErrorApi {
     NoEncontrado,
     /// 409: choca con algo que ya existe.
     Conflicto(&'static str),
+    /// 429: demasiados intentos fallidos; lleva los segundos que hay que esperar (cabecera `Retry-After`).
+    DemasiadosIntentos(u64),
     /// 500: fallo interno. El detalle ya se ha apuntado en el log.
     Interno,
 }
@@ -30,6 +32,14 @@ impl IntoResponse for ErrorApi {
             ErrorApi::Prohibido(t) => (StatusCode::FORBIDDEN, t),
             ErrorApi::NoEncontrado => (StatusCode::NOT_FOUND, "no encontrado"),
             ErrorApi::Conflicto(t) => (StatusCode::CONFLICT, t),
+            ErrorApi::DemasiadosIntentos(segundos) => {
+                return (
+                    StatusCode::TOO_MANY_REQUESTS,
+                    [(header::RETRY_AFTER, segundos.to_string())],
+                    Json(json!({ "error": "demasiados intentos fallidos; prueba más tarde" })),
+                )
+                    .into_response();
+            }
             ErrorApi::Interno => (StatusCode::INTERNAL_SERVER_ERROR, "error interno"),
         };
         (codigo, Json(json!({ "error": texto }))).into_response()
