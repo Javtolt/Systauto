@@ -190,7 +190,7 @@ export function ordenDeFechas(celdas: Celda[]): OrdenFecha | 'duda' {
 
 // --- Números ---
 
-const NUMERO = /^[^\d]*?(-?)[^\d,.]*(\d{1,3}(?:[ '’\u00a0\u202f]\d{3})+(?:[.,]\d+)?|\d[\d.,]*\d|\d|[.,]\d+)[^\d]*$/;
+const NUMERO = /^([^\d]*?)(\d{1,3}(?:[ '’\u00a0\u202f]\d{3})+(?:[.,]\d+)?|\d[\d.,]*\d|\d|[.,]\d+)[^\d]*$/;
 
 export type Decimal = ',' | '.' | 'duda' | null;
 
@@ -232,7 +232,8 @@ export function leerNumero(
   } else {
     const m = NUMERO.exec(celda ?? '');
     if (!m) return null;
-    negativo = m[1] === '-' || /^\s*\(.*\)\s*$/.test(celda!) || /\d\s*-\s*\D*$/.test(celda!);
+    // El signo puede ir antes o después de la moneda: «-5 €», «€ -5», «5- €». También el menos tipográfico.
+    negativo = /[-−]/.test(m[1]!) || /^\s*\(.*\)\s*$/.test(celda!) || /\d\s*[-−]\s*\D*$/.test(celda!);
     const n = m[2]!.replace(/[ '’\u00a0\u202f]/g, '');
     const ultimo = Math.max(n.lastIndexOf(','), n.lastIndexOf('.'));
     const signo = n[ultimo];

@@ -153,6 +153,9 @@ test('importes en céntimos exactos, escritos a la española o a la inglesa', ()
   assert.equal(n('($5.00)'), -500);
   assert.equal(n('-5,00 €'), -500);
   assert.equal(n('5,00- €'), -500);
+  for (const menos of ['€ -5', 'EUR -5.00', '-$5.00', '−5,00 €', '€ −5']) assert.equal(n(menos), -500, menos);
+  assert.equal(n('EUR 5.00'), 500);
+  assert.equal(n(',50 €'), 50);
   assert.equal(n('0,50'), 50);
   // «1.234» depende de la columna.
   assert.equal(n('1.234'), 123400);

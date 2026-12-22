@@ -38,7 +38,8 @@
   let ocupado = $state(false);
   let error = $state('');
   let hecho = $state('');
-  let envio = { contenido: '', id: '' };
+  const SIN_ENVIO = { contenido: '', id: '' };
+  let envio = SIN_ENVIO;
 
   const hoja = $derived(hojas[Number(nHoja)]);
   const cabecera = $derived(hoja?.filas[Number(nCabecera)]?.celdas ?? []);
@@ -173,13 +174,15 @@
 
   async function enviar() {
     const registros = elegidas.map((l) => l.registro!);
-    // Un reintento de lo mismo lleva el mismo id, y el servidor no lo duplica.
+    // Un reintento de lo mismo lleva el mismo id, y el servidor no lo duplica. Tras guardarlo o deshacerlo ya no es un
+    // reintento: el id viejo no metería nada, o lo rechazaría el servidor por borrado.
     const contenido = JSON.stringify(registros);
     if (envio.contenido !== contenido) envio = { contenido, id: nuevoId() };
     ocupado = true;
     error = '';
     try {
       await sesion.guardar((token) => importar(token, vehiculo.id, envio.id, archivo, registros));
+      envio = SIN_ENVIO;
       hecho = `${registros.length === 1 ? 'Importado 1 apunte' : `Importados ${numero(registros.length)} apuntes`} de «${archivo}».`;
       olvidar();
       scrollTo({ top: 0 });
@@ -396,7 +399,7 @@
   </section>
 {/if}
 
-{#if !hoja}<Hechas vehiculo={vehiculo.id} />{/if}
+{#if !hoja}<Hechas vehiculo={vehiculo.id} alDeshacer={() => (envio = SIN_ENVIO)} />{/if}
 
 <style>
   header { margin-bottom: 1.5rem; }
