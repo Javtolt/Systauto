@@ -1,8 +1,10 @@
 package io.github.javtolt.systauto
 
 import android.app.Application
+import android.graphics.Bitmap
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.Uri
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -16,7 +18,9 @@ import systauto.nucleo.AlmacenArchivo
 import systauto.nucleo.ApiCliente
 import systauto.nucleo.Cambio
 import systauto.nucleo.Credenciales
+import systauto.nucleo.FalloApi
 import systauto.nucleo.Repositorio
+import systauto.nucleo.Vehiculo
 import java.io.File
 
 class SystautoApp : Application() {
@@ -142,6 +146,54 @@ class Contenedor(private val app: Application) {
         }
     }
 
+    /**
+     * Pone (con `uri`) o quita (sin ella) la foto del vehículo. Solo con conexión: devuelve `null` si ha ido bien o el
+     * texto del fallo para enseñarlo.
+     */
+    suspend fun cambiarFoto(vehiculoId: String, uri: Uri?): String? {
+        val r = _repo.value ?: return null
+        return try {
+            if (uri != null) {
+                val jpeg = try {
+                    FotosVehiculo.jpeg(app, uri)
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    return "No se ha podido leer la foto."
+                }
+                r.ponerFoto(vehiculoId, jpeg)
+            } else {
+                r.quitarFoto(vehiculoId)
+                FotosVehiculo.olvidar(app, vehiculoId)
+            }
+            null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: FalloApi.SinConexion) {
+            "No se llega al servidor. La foto solo se puede cambiar con conexión."
+        } catch (e: FalloApi) {
+            e.message
+        } catch (e: Repositorio.SinSubir) {
+            e.message
+        } catch (e: Exception) {
+            "No se ha podido guardar en el móvil."
+        }
+    }
+
+    /** Foto del vehículo para la tarjeta: de la caché o, si no está, del servidor. `null` si no tiene o no se puede. */
+    suspend fun foto(v: Vehiculo): Bitmap? {
+        val cambiadaEn = v.fotoCambiadaEn ?: return null
+        val r = _repo.value ?: return null
+        val bytes = FotosVehiculo.leer(app, v.id, cambiadaEn) ?: try {
+            r.bajarFoto(v)?.also { FotosVehiculo.guardar(app, v.id, cambiadaEn, it) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Sin conexión o dirección caducada: se ve sin foto y la próxima sincronización trae otra dirección.
+            null
+        } ?: return null
+        return FotosVehiculo.imagen(bytes)
+    }
+
     fun olvidarRechazados() {
         val r = _repo.value ?: return
         ambito.launch { r.olvidarRechazados() }
@@ -159,6 +211,7 @@ class Contenedor(private val app: Application) {
             r.borrarCuenta(contrasena) {
                 guarda.olvidarTodo()
                 Ocr.borrarFotos(app)
+                FotosVehiculo.olvidarTodas(app)
                 if (_repo.value === r) _repo.value = null
             }
         }.await()
@@ -167,6 +220,7 @@ class Contenedor(private val app: Application) {
     /** Cierra la sesión y borra los datos del móvil (lo pendiente se pierde: la pantalla avisa antes). */
     fun salir() {
         Ocr.borrarFotos(app)
+        FotosVehiculo.olvidarTodas(app)
         val r = _repo.value ?: return
         guarda.olvidarToken()
         // La copia se borra antes de volver a la pantalla de entrar, para que una sesión nueva no la vea.

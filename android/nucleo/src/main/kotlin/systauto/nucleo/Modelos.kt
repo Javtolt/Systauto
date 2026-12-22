@@ -67,6 +67,12 @@ data class Vehiculo(
     val matricula: String? = null,
     val bastidor: String? = null,
     val permiso: String = "propietario",
+    /**
+     * Foto opcional: ruta RELATIVA y firmada («api/archivos/…?caduca=…&firma=…») que caduca a los 15 minutos; se
+     * une a la dirección del servidor. `fotoCambiadaEn` cambia con cada foto nueva y sirve para la caché del móvil.
+     */
+    @SerialName("foto_url") val fotoUrl: String? = null,
+    @SerialName("foto_cambiada_en") val fotoCambiadaEn: String? = null,
 ) {
     val puedeEditar get() = permiso == "propietario" || permiso == "edicion"
     val esPropietario get() = permiso == "propietario"

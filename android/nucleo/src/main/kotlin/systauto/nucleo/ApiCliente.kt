@@ -11,6 +11,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.time.LocalDate
@@ -50,6 +51,7 @@ class ApiCliente(
 
     companion object {
         private val TIPO_JSON = "application/json; charset=utf-8".toMediaType()
+        private val TIPO_JPEG = "image/jpeg".toMediaType()
 
         fun clienteHttpPorDefecto(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS)
@@ -114,40 +116,86 @@ class ApiCliente(
     suspend fun consumo(token: String, vehiculoId: String): Consumo =
         JsonApi.decodeFromString(llamar("GET", "api/vehiculos/$vehiculoId/consumo", token, null)!!)
 
+    /** Sube la foto del vehículo (JPEG; el servidor la reduce). Devuelve el vehículo con su `fotoUrl` nueva. */
+    suspend fun ponerFoto(token: String, vehiculoId: String, jpeg: ByteArray): Vehiculo {
+        val texto = pedir("PUT", "api/vehiculos/$vehiculoId/foto", token, jpeg.toRequestBody(TIPO_JPEG))
+            .toString(Charsets.UTF_8)
+        return JsonApi.decodeFromString(texto)
+    }
+
+    /** Quita la foto del vehículo. Quitarla si no tiene no es un error. */
+    suspend fun quitarFoto(token: String, vehiculoId: String) {
+        pedir("DELETE", "api/vehiculos/$vehiculoId/foto", token, null)
+    }
+
+    /**
+     * Dirección completa de un archivo a partir de la ruta firmada que da el servidor (`fotoUrl`). Solo vale una ruta
+     * de archivos de este mismo servidor: así una ruta rara nunca lleva la app a otra dirección.
+     */
+    fun urlArchivo(ruta: String): HttpUrl? {
+        if (!ruta.startsWith("api/archivos/")) return null
+        if (ruta.contains("..") || ruta.contains("://") || ruta.contains('#') || ruta.contains('\\')) return null
+        val url = base.resolve(ruta) ?: return null
+        val mismo = url.scheme == base.scheme && url.host == base.host && url.port == base.port
+        return url.takeIf { mismo && it.encodedPath.startsWith(base.encodedPath + "api/archivos/") }
+    }
+
+    /**
+     * Baja un archivo por su ruta firmada. No manda el token: la firma es el permiso. Caducada da `Rechazado(403)` y
+     * borrada, `Rechazado(404)`; en los dos casos basta con sincronizar para tener una ruta nueva.
+     */
+    suspend fun descargarArchivo(ruta: String): ByteArray {
+        val url = urlArchivo(ruta) ?: throw IllegalArgumentException("ruta de archivo no válida")
+        return pedir("GET", url, null, null, aceptar = "image/*")
+    }
+
     /**
      * Llamada cruda: método, ruta relativa (sin `/` delante) y cuerpo JSON. Devuelve el cuerpo de la respuesta
      * (`null` si no tiene). La usa también la sincronización para mandar los cambios pendientes.
      */
     suspend fun llamar(metodo: String, ruta: String, token: String?, cuerpo: String?): String? =
-        withContext(Dispatchers.IO) {
-            val url = base.resolve(ruta) ?: throw IllegalArgumentException("ruta no válida")
-            val peticion = Request.Builder()
-                .url(url)
-                .method(metodo, cuerpo?.toRequestBody(TIPO_JSON))
-                .header("Accept", "application/json")
-                .apply { if (token != null) header("Authorization", "Bearer $token") }
-                .build()
-            val respuesta = try {
-                http.newCall(peticion).execute()
+        pedir(metodo, ruta, token, cuerpo?.toRequestBody(TIPO_JSON)).toString(Charsets.UTF_8).ifEmpty { null }
+
+    private suspend fun pedir(metodo: String, ruta: String, token: String?, cuerpo: RequestBody?): ByteArray {
+        val url = base.resolve(ruta) ?: throw IllegalArgumentException("ruta no válida")
+        return pedir(metodo, url, token, cuerpo)
+    }
+
+    private suspend fun pedir(
+        metodo: String,
+        url: HttpUrl,
+        token: String?,
+        cuerpo: RequestBody?,
+        aceptar: String = "application/json",
+    ): ByteArray = withContext(Dispatchers.IO) {
+        val peticion = Request.Builder()
+            .url(url)
+            .method(metodo, cuerpo)
+            .header("Accept", aceptar)
+            .apply { if (token != null) header("Authorization", "Bearer $token") }
+            .build()
+        val respuesta = try {
+            http.newCall(peticion).execute()
+        } catch (e: IOException) {
+            throw FalloApi.SinConexion(e)
+        }
+        respuesta.use { r ->
+            val bytes = try {
+                r.body.bytes()
             } catch (e: IOException) {
                 throw FalloApi.SinConexion(e)
             }
-            respuesta.use { r ->
-                val texto = try {
-                    r.body.string()
-                } catch (e: IOException) {
-                    throw FalloApi.SinConexion(e)
-                }
-                when {
-                    r.isSuccessful -> texto.ifEmpty { null }
-                    r.code == 401 -> throw FalloApi.NoAutenticado(textoDeError(texto) ?: "Vuelve a iniciar sesión")
-                    r.code == 429 -> throw FalloApi.DemasiadosIntentos()
-                    r.code in 400..499 && r.code != 408 && r.code != 429 ->
-                        throw FalloApi.Rechazado(r.code, textoDeError(texto) ?: "Petición rechazada (${r.code})")
-                    else -> throw FalloApi.Servidor(r.code)
-                }
+            val texto = { bytes.toString(Charsets.UTF_8) }
+            when {
+                r.isSuccessful -> bytes
+                r.code == 401 -> throw FalloApi.NoAutenticado(textoDeError(texto()) ?: "Vuelve a iniciar sesión")
+                r.code == 429 -> throw FalloApi.DemasiadosIntentos()
+                r.code in 400..499 && r.code != 408 ->
+                    throw FalloApi.Rechazado(r.code, textoDeError(texto()) ?: "Petición rechazada (${r.code})")
+                else -> throw FalloApi.Servidor(r.code)
             }
         }
+    }
 
     /** El servidor responde los errores como `{"error": "texto"}`. */
     private fun textoDeError(cuerpo: String): String? = runCatching {

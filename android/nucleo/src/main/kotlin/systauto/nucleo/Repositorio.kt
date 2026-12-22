@@ -254,6 +254,59 @@ class Repositorio(
         guardar { it.copy(servidor = copia, sincronizadoEn = Instant.now(reloj)) }
     }
 
+    /** El vehículo aún no está en el servidor (creado sin conexión y sin sincronizar): no se le puede poner foto. */
+    class SinSubir : Exception("El vehículo aún no se ha guardado en el servidor. Prueba cuando haya conexión.")
+
+    /**
+     * Pone la foto del vehículo. Solo con conexión: no entra en la cola de cambios (una foto pesa y no tiene sentido
+     * guardarla a medias). Si el vehículo se creó sin conexión, antes se sincroniza. Lanza el `FalloApi` si falla.
+     */
+    suspend fun ponerFoto(vehiculoId: String, jpeg: ByteArray) {
+        asegurarEnServidor(vehiculoId)
+        val v = conSesion { api.ponerFoto(token, vehiculoId, jpeg) }
+        cambiarFotoGuardada(vehiculoId, v.fotoUrl, v.fotoCambiadaEn)
+    }
+
+    /** Quita la foto del vehículo (solo con conexión). */
+    suspend fun quitarFoto(vehiculoId: String) {
+        asegurarEnServidor(vehiculoId)
+        conSesion { api.quitarFoto(token, vehiculoId) }
+        cambiarFotoGuardada(vehiculoId, null, null)
+    }
+
+    /** Baja la foto de un vehículo por su ruta firmada; `null` si no tiene. */
+    suspend fun bajarFoto(v: Vehiculo): ByteArray? = v.fotoUrl?.let { api.descargarArchivo(it) }
+
+    private suspend fun asegurarEnServidor(vehiculoId: String) {
+        if (estaEnServidor(vehiculoId)) return
+        sincronizar()
+        if (!estaEnServidor(vehiculoId)) throw SinSubir()
+    }
+
+    private suspend fun estaEnServidor(vehiculoId: String) = cerrojo.withLock {
+        guardado.servidor.vehiculo(vehiculoId) != null
+    }
+
+    private suspend fun <T> conSesion(llamada: suspend () -> T): T {
+        val tokenUsado = token
+        return try {
+            llamada()
+        } catch (e: FalloApi.NoAutenticado) {
+            if (token == tokenUsado) _vista.update { it.copy(sesionCaducada = true) }
+            throw e
+        }
+    }
+
+    private suspend fun cambiarFotoGuardada(vehiculoId: String, url: String?, cambiadaEn: String?) = guardar { g ->
+        g.copy(
+            servidor = g.servidor.copy(
+                vehiculos = g.servidor.vehiculos.map {
+                    if (it.id == vehiculoId) it.copy(fotoUrl = url, fotoCambiadaEn = cambiadaEn) else it
+                },
+            ),
+        )
+    }
+
     /**
      * Borra la cuenta en el servidor y, solo si el servidor lo confirma, todo lo del móvil (copia, cambios sin mandar y
      * lo que se apartó). Si falla (contraseña mala, sin conexión, sesión caducada…), lanza el `FalloApi` y no toca

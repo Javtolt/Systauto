@@ -86,7 +86,7 @@ fun PantallaInicio(vista: Vista, acciones: Acciones) {
                     }
                 }
                 items(datos.vehiculos, key = { it.id }) { v ->
-                    TarjetaVehiculo(v, datos, hoy) { acciones.nav.ir(Pantalla.Vehiculo(v.id)) }
+                    TarjetaVehiculo(v, datos, hoy, rememberFotoVehiculo(v, acciones)) { acciones.nav.ir(Pantalla.Vehiculo(v.id)) }
                 }
             }
         }
@@ -94,8 +94,8 @@ fun PantallaInicio(vista: Vista, acciones: Acciones) {
 }
 
 /**
- * Tarjeta de un vehículo. La foto es opcional y aún no la da el servidor: cuando la dé, se pasa en `foto` y ocupa
- * la franja de arriba; sin foto, la tarjeta empieza por el nombre.
+ * Tarjeta de un vehículo. La foto es opcional: si la tiene, ocupa la franja de arriba; sin foto, la tarjeta empieza
+ * por el nombre.
  */
 @Composable
 fun TarjetaVehiculo(v: Vehiculo, datos: Copia, hoy: LocalDate, foto: ImageBitmap? = null, alPulsar: () -> Unit) {
