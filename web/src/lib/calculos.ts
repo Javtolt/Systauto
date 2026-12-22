@@ -211,8 +211,10 @@ export const conConsumo = (v: { tipo?: string | null }): boolean => v.tipo !== '
 
 const UNIDADES: Record<string, string> = { l: 'l', gal_us: 'gal (EE. UU.)', gal_uk: 'gal (R. U.)', kwh: 'kWh' };
 
+export const unidadCantidad = (unidad: string): string => UNIDADES[unidad] ?? unidad;
+
 export function cantidad(milesimas: number, unidad: string): string {
-  return `${(milesimas / 1000).toLocaleString(ES, { maximumFractionDigits: 3 })} ${UNIDADES[unidad] ?? unidad}`;
+  return `${(milesimas / 1000).toLocaleString(ES, { maximumFractionDigits: 3 })} ${unidadCantidad(unidad)}`;
 }
 
 const TIPOS: Record<string, string> = {
