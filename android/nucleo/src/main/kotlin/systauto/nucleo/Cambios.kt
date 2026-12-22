@@ -78,7 +78,14 @@ sealed class Cambio {
         override val descripcion get() = "el vehículo «${datos.nombre}»"
         override fun peticion() = Peticion("PUT", "api/vehiculos/$vehiculoId", JsonApi.encodeToString(datos))
         override fun aplicar(c: Copia) = c.copy(
-            vehiculos = c.vehiculos.map { if (it.id == vehiculoId) vehiculoDe(vehiculoId, datos, it.permiso) else it },
+            vehiculos = c.vehiculos.map {
+                // La foto no va en los datos del vehículo: cambiar el nombre no la quita.
+                if (it.id == vehiculoId) {
+                    vehiculoDe(vehiculoId, datos, it.permiso).copy(fotoUrl = it.fotoUrl, fotoCambiadaEn = it.fotoCambiadaEn)
+                } else {
+                    it
+                }
+            },
         )
     }
 

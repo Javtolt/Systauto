@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 import SystautoKit
 
@@ -48,7 +49,7 @@ struct ListaVehiculos: View {
 }
 
 /// Tarjeta de la lista: punto de color, nombre y matrícula; consumo medio en grande; aviso más cercano y km.
-/// La foto opcional irá arriba cuando el servidor la guarde (docs/diseno-apps.md).
+/// La foto opcional va arriba (docs/diseno-apps.md).
 struct TarjetaVehiculo: View {
     @EnvironmentObject private var libreta: Libreta
     let vehiculo: Vehiculo
@@ -58,38 +59,42 @@ struct TarjetaVehiculo: View {
         let aviso = libreta.copia.avisos(de: vehiculo.id).first
         let km = Formato.distancia(libreta.copia.odometroActual(de: vehiculo.id, en: vehiculo.unidadDistancia),
                                    vehiculo.unidadDistancia)
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                PuntoVehiculo(id: vehiculo.id)
-                Text(vehiculo.nombre).font(.title3.weight(.bold)).lineLimit(1)
-                Spacer(minLength: 8)
-                if let m = vehiculo.matricula { PlacaMatricula(texto: m) }
-            }
-            if let media {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(Formato.cifra(media.por100km))
-                        .font(.system(size: 40, weight: .heavy).monospacedDigit())
-                    Text("\(Formato.unidadConsumo(media.unidad)) de media")
+        VStack(spacing: 0) {
+            FotoVehiculo(vehiculo: vehiculo)
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
+                    PuntoVehiculo(id: vehiculo.id)
+                    Text(vehiculo.nombre).font(.title3.weight(.bold)).lineLimit(1)
+                    Spacer(minLength: 8)
+                    if let m = vehiculo.matricula { PlacaMatricula(texto: m) }
+                }
+                if let media {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(Formato.cifra(media.por100km))
+                            .font(.system(size: 40, weight: .heavy).monospacedDigit())
+                        Text("\(Formato.unidadConsumo(media.unidad)) de media")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                } else {
+                    Text("Aún sin consumo: apunta dos llenos.")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
-            } else {
-                Text("Aún sin consumo: apunta dos llenos.")
-                    .font(.subheadline).foregroundStyle(.secondary)
-            }
-            HStack {
-                if let aviso, (aviso.estado ?? .alDia) != .alDia {
-                    Text([aviso.titulo, Formato.cuando(aviso)].compactMap { $0 }.joined(separator: " "))
-                        .fontWeight(.semibold).foregroundStyle(Estilo.aviso)
-                } else {
-                    Text("Todo al día").foregroundStyle(.secondary)
+                HStack {
+                    if let aviso, (aviso.estado ?? .alDia) != .alDia {
+                        Text([aviso.titulo, Formato.cuando(aviso)].compactMap { $0 }.joined(separator: " "))
+                            .fontWeight(.semibold).foregroundStyle(Estilo.aviso)
+                    } else {
+                        Text(aviso == nil ? "Sin avisos" : "Todo al día").foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if let km { Text(km).monospacedDigit().foregroundStyle(.secondary) }
                 }
-                Spacer()
-                if let km { Text(km).monospacedDigit().foregroundStyle(.secondary) }
+                .font(.subheadline)
             }
-            .font(.subheadline)
+            .padding(18)
         }
-        .padding(18)
-        .background(Estilo.tarjeta, in: RoundedRectangle(cornerRadius: 20))
+        .background(Estilo.tarjeta)
+        .clipShape(RoundedRectangle(cornerRadius: 20))
         .contentShape(RoundedRectangle(cornerRadius: 20))
         .accessibilityElement(children: .combine)
     }
@@ -130,6 +135,11 @@ struct DetalleVehiculo: View {
     @State private var repostando = false
     @State private var nuevoAviso = false
     @State private var confirmarBorrado = false
+    @State private var haciendoFoto = false
+    @State private var fotoElegida: PhotosPickerItem?
+    @State private var quitandoFoto = false
+    @State private var subiendoFoto = false
+    @State private var errorFoto: String?
 
     var body: some View {
         if let v = libreta.copia.vehiculo(id) {
@@ -192,6 +202,8 @@ struct DetalleVehiculo: View {
             if puedeEditar {
                 ToolbarItem(placement: .primaryAction) {
                     Menu("Más", icono: "ellipsis.circle") {
+                        MenuFotoVehiculo(vehiculo: v, haciendoFoto: $haciendoFoto, elegida: $fotoElegida,
+                                         quitando: $quitandoFoto)
                         Button("Nuevo aviso", icono: "bell") { nuevoAviso = true }
                         Button("Editar vehículo", icono: "pencil") { editando = true }
                         if v.permiso == .propietario {
@@ -235,6 +247,49 @@ struct DetalleVehiculo: View {
             Button("Borrar", role: .destructive) {
                 if libreta.hacer(.borrarVehiculo(v.id)) { cerrar() }
             }
+        }
+        .confirmationDialog("¿Quitar la foto de «\(v.nombre)»?", isPresented: $quitandoFoto, titleVisibility: .visible) {
+            Button("Quitar foto", role: .destructive) { cambiarFoto(nil) }
+        }
+        .fullScreenCover(isPresented: $haciendoFoto) {
+            Camara { imagen in
+                haciendoFoto = false
+                if let imagen { cambiarFoto(imagen) }
+            }
+            .ignoresSafeArea()
+        }
+        .onChange(of: fotoElegida) { elegida in
+            guard let elegida else { return }
+            fotoElegida = nil
+            Task {
+                // Las de la fototeca suelen ser HEIC: `UIImage` las lee y `FotosVehiculo.jpeg` las pasa a JPEG.
+                if let datos = try? await elegida.loadTransferable(type: Data.self), let imagen = UIImage(data: datos) {
+                    cambiarFoto(imagen)
+                } else {
+                    errorFoto = "No se ha podido abrir esa foto."
+                }
+            }
+        }
+        .overlay {
+            if subiendoFoto {
+                ProgressView("Subiendo la foto…")
+                    .padding(20)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+            }
+        }
+        .alert("No se ha podido cambiar la foto", isPresented: Binding(get: { errorFoto != nil },
+                                                                       set: { if !$0 { errorFoto = nil } })) {
+            Button("Vale", role: .cancel) {}
+        } message: {
+            Text(errorFoto ?? "")
+        }
+    }
+
+    private func cambiarFoto(_ imagen: UIImage?) {
+        subiendoFoto = true
+        Task {
+            errorFoto = await libreta.cambiarFoto(id, imagen: imagen)
+            subiendoFoto = false
         }
     }
 }

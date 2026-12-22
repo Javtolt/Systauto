@@ -86,7 +86,7 @@ fun PantallaInicio(vista: Vista, acciones: Acciones) {
                     }
                 }
                 items(datos.vehiculos, key = { it.id }) { v ->
-                    TarjetaVehiculo(v, datos, hoy) { acciones.nav.ir(Pantalla.Vehiculo(v.id)) }
+                    TarjetaVehiculo(v, datos, hoy, rememberFotoVehiculo(v, acciones)) { acciones.nav.ir(Pantalla.Vehiculo(v.id)) }
                 }
             }
         }
@@ -94,14 +94,15 @@ fun PantallaInicio(vista: Vista, acciones: Acciones) {
 }
 
 /**
- * Tarjeta de un vehículo. La foto es opcional y aún no la da el servidor: cuando la dé, se pasa en `foto` y ocupa
- * la franja de arriba; sin foto, la tarjeta empieza por el nombre.
+ * Tarjeta de un vehículo. La foto es opcional: si la tiene, ocupa la franja de arriba; sin foto, la tarjeta empieza
+ * por el nombre.
  */
 @Composable
 fun TarjetaVehiculo(v: Vehiculo, datos: Copia, hoy: LocalDate, foto: ImageBitmap? = null, alPulsar: () -> Unit) {
     val media = datos.consumos[v.id]?.medias?.firstOrNull()
     val km = datos.kmActuales(v.id)
-    val proximo = avisoMasCercano(datos.avisosDe(v.id), datos, hoy)
+    val avisos = datos.avisosDe(v.id)
+    val proximo = avisoMasCercano(avisos, datos, hoy)
     Tarjeta(alPulsar = alPulsar) {
         if (foto != null) {
             Image(
@@ -153,7 +154,8 @@ fun TarjetaVehiculo(v: Vehiculo, datos: Copia, hoy: LocalDate, foto: ImageBitmap
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val (texto, color) = if (proximo == null) {
-                "Todo al día" to MaterialTheme.colorScheme.onSurfaceVariant
+                // Sin nada apuntado no se sabe si está al día.
+                (if (avisos.isEmpty()) "Sin avisos" else "Todo al día") to MaterialTheme.colorScheme.onSurfaceVariant
             } else {
                 val (aviso, estado) = proximo
                 (aviso.titulo + " · " + cuando(aviso)) to colorEstado(estado)

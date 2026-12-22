@@ -1,3 +1,4 @@
+import UIKit
 import Foundation
 import Combine
 import SystautoKit
@@ -117,6 +118,7 @@ final class Libreta: ObservableObject {
 
     private func olvidarTodo() {
         generacion += 1
+        FotosVehiculo.olvidarTodas()
         Llavero.borrar()
         almacen?.borrar()
         token = nil
@@ -144,6 +146,55 @@ final class Libreta: ObservableObject {
         }
         Task { await sincronizar() }
         return true
+    }
+
+    // MARK: Foto del vehículo
+
+    /// Sube la foto (en JPEG: el servidor no admite HEIC). No va a la cola: hace falta conexión, y el vehículo tiene
+    /// que estar ya en el servidor.
+    func ponerFoto(_ id: UUID, imagen: UIImage) async throws {
+        guard let jpeg = FotosVehiculo.jpeg(imagen) else { throw MensajeError("No se ha podido preparar la foto.") }
+        let (cliente, miGeneracion) = try await clienteParaFoto(id)
+        let vehiculo: Vehiculo
+        do {
+            vehiculo = try await cliente.ponerFoto(id, jpeg: jpeg)
+        } catch let error as ErrorAPI {
+            throw MensajeError(error == .sinConexion ? Self.sinConexionFoto : error.mensaje)
+        }
+        guard generacion == miGeneracion else { return }
+        copia.ponerFoto(de: vehiculo)
+        guardar()
+    }
+
+    func quitarFoto(_ id: UUID) async throws {
+        let (cliente, miGeneracion) = try await clienteParaFoto(id)
+        do {
+            try await cliente.quitarFoto(id)
+        } catch let error as ErrorAPI {
+            throw MensajeError(error == .sinConexion ? Self.sinConexionFoto : error.mensaje)
+        }
+        guard generacion == miGeneracion else { return }
+        copia.quitarFoto(de: id)
+        guardar()
+        FotosVehiculo.olvidar(id)
+    }
+
+    /// La foto en JPEG, de la caché del iPhone o descargada con la ruta firmada de la última sincronización.
+    func foto(de vehiculo: Vehiculo) async -> UIImage? {
+        if let guardada = FotosVehiculo.leer(vehiculo) { return guardada }
+        guard let ruta = vehiculo.fotoUrl, let cliente,
+              let datos = try? await cliente.descargarArchivo(ruta) else { return nil }
+        return FotosVehiculo.guardar(datos, de: vehiculo)
+    }
+
+    private static let sinConexionFoto = "Hace falta conexión con tu servidor para cambiar la foto."
+
+    private func clienteParaFoto(_ id: UUID) async throws -> (ClienteAPI, Int) {
+        guard cliente != nil else { throw MensajeError("Vuelve a entrar para cambiar la foto.") }
+        // Un vehículo recién creado sin conexión aún no está en el servidor: primero se sube.
+        if copia.vehiculo(id)?.creadoEn == nil { await sincronizar() }
+        guard let cliente, copia.vehiculo(id)?.creadoEn != nil else { throw MensajeError(Self.sinConexionFoto) }
+        return (cliente, generacion)
     }
 
     func olvidarProblemas() {

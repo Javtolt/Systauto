@@ -356,6 +356,14 @@ class RepositorioTest {
         assertEquals("https://casa.ts.net:8443/systauto/", ApiCliente.normalizarServidor("https://casa.ts.net:8443/systauto/")?.toString())
         assertEquals(null, ApiCliente.normalizarServidor("http://casa.local"))
         assertEquals("http://10.0.2.2:8080/", ApiCliente.normalizarServidor("http://10.0.2.2:8080", permitirHttp = true)?.toString())
+        // En pruebas, HTTP solo por Tailscale (ya cifra): nunca por la wifi ni por internet, ni en la versión de tienda.
+        for (bien in listOf("http://100.64.0.1:8080", "http://100.127.255.254:8080", "http://casa.red-1234.ts.net:8080")) {
+            assertEquals("$bien/", ApiCliente.normalizarServidor(bien, permitirHttp = true)?.toString())
+            assertEquals(null, ApiCliente.normalizarServidor(bien))
+        }
+        for (mal in listOf("http://192.168.1.10:8080", "http://100.63.0.1", "http://100.128.0.1", "http://casa.ejemplo", "http://ts.net.ejemplo", "http://100.64.0.1.ejemplo")) {
+            assertEquals(mal, null, ApiCliente.normalizarServidor(mal, permitirHttp = true))
+        }
         assertEquals(null, ApiCliente.normalizarServidor("https://yo:clave@casa.ts.net"))
         assertEquals(null, ApiCliente.normalizarServidor(""))
     }

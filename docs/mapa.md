@@ -48,7 +48,7 @@ mueve o renombra algo importante.
     `ColorVehiculo.swift` (color de cada vehículo a partir de su id, igual que en Android).
     `Tests/`: pruebas, con un servidor falso y una contra el servidor de verdad (`ServidorRealTests`).
   - `Systauto/`: pantallas en SwiftUI. `Estilo.swift` (colores y piezas del diseño), `Libreta.swift` (estado de la app y sesión), `Llavero.swift` (token),
-    `OCR.swift` (Vision), `Repostaje.swift`, `Vehiculos.swift`, `Registros.swift`, `Avisos.swift`, `Ajustes.swift`, `BorrarCuenta.swift` (borrar la cuenta desde Ajustes).
+    `OCR.swift` (Vision), `FotoVehiculo.swift` (foto del vehículo: subirla, caché y menú), `Repostaje.swift`, `Vehiculos.swift`, `Registros.swift`, `Avisos.swift`, `Ajustes.swift`, `BorrarCuenta.swift` (borrar la cuenta desde Ajustes).
   - `Systauto.xcodeproj`: proyecto de Xcode con la carpeta `Systauto/` enlazada (los archivos nuevos entran solos).
 - `docs/sincronizacion-apps.md`: reglas de la copia sin conexión, comunes a iPhone y Android.
 - `docs/diseno-apps.md`: guía de diseño de las apps (colores, letra, icono y pantallas clave), común a iPhone y Android.
@@ -59,8 +59,9 @@ mueve o renombra algo importante.
     (céntimos y milésimas), `LecturaFoto.kt` (números de tickets, surtidor y cuadro), `ColorVehiculo.kt` (color de
     cada vehículo, igual que en iPhone). Pruebas en `src/test/`, con un
     servidor falso.
-  - `app/`: `SystautoApp.kt` (sesión y cuándo sincronizar), `GuardaSesion.kt` (token cifrado), `Ocr.kt` (ML Kit) y
-    `ui/` (pantallas en Compose; `Tema.kt` lleva los colores y la letra de `docs/diseno-apps.md`).
+  - `app/`: `SystautoApp.kt` (sesión y cuándo sincronizar), `GuardaSesion.kt` (token cifrado), `Ocr.kt` (ML Kit),
+    `FotosVehiculo.kt` (preparar la foto del vehículo y su caché) y `ui/` (pantallas en Compose; `Tema.kt` lleva los
+    colores y la letra de `docs/diseno-apps.md`; `FotoVehiculo.kt`, la foto de la tarjeta y su menú).
   - `gradle/libs.versions.toml`: versiones de todas las dependencias.
 - `home-assistant/systauto/`: app de Home Assistant. `config.yaml` (versión, puertos, opciones, copia), `Dockerfile`,
   `iniciar.sh` (arranca y para Postgres y el servidor), `DOCS.md` (instalación y conexión del móvil).
