@@ -78,6 +78,12 @@ pub fn nuevo_token() -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// Si un texto tiene la forma de un token (64 caracteres hexadecimales en minúscula). Lo que no la tiene no llega
+/// a la base.
+pub fn token_bien_formado(token: &str) -> bool {
+    token.len() == LARGO_TOKEN_HEX && token.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
 /// Lo que se guarda de un token: su SHA-256.
 pub fn hash_token(token: &str) -> Vec<u8> {
     Sha256::digest(token.as_bytes()).to_vec()
@@ -104,10 +110,7 @@ impl FromRequestParts<Estado> for Sesion {
         let (esquema, token) = cabecera.split_once(' ').ok_or(SIN_SESION)?;
         let token = token.trim();
         // Un token mal formado no llega a la base.
-        if !esquema.eq_ignore_ascii_case("bearer")
-            || token.len() != LARGO_TOKEN_HEX
-            || !token.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-        {
+        if !esquema.eq_ignore_ascii_case("bearer") || !token_bien_formado(token) {
             return Err(SIN_SESION);
         }
         let fila: Option<(Uuid, Uuid)> =

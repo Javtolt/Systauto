@@ -20,8 +20,8 @@ services:
       SYSTAUTO_REGISTRO_ABIERTO: ${SYSTAUTO_REGISTRO_ABIERTO:-false}
     ports:
       # Por defecto solo desde este mismo equipo. Para abrirlo a tu red, pon SYSTAUTO_PUERTO=0.0.0.0:8080 en .env
-      # Crea tu cuenta antes de abrirlo: la primera cuenta es la de administración. No lo abras a internet: aún no
-      # hay límite de intentos de contraseña.
+      # Crea tu cuenta antes de abrirlo: la primera cuenta es la de administración. Para internet, ponlo detrás de
+      # un proxy con HTTPS (el servidor no cifra por sí mismo).
       - "${SYSTAUTO_PUERTO:-127.0.0.1:8080}:8080"
 
   postgres:

@@ -55,3 +55,16 @@ CREATE TABLE vehiculo_accesos (
     PRIMARY KEY (vehiculo_id, usuario_id)
 );
 CREATE INDEX vehiculo_accesos_usuario ON vehiculo_accesos (usuario_id);
+
+-- Invitaciones para compartir un vehículo: el propietario crea un enlace de un solo uso y quien lo abre con su
+-- sesión recibe el acceso. Así nadie busca cuentas por correo (no se puede averiguar quién tiene cuenta).
+-- Como con las sesiones, solo se guarda el SHA-256 del token.
+CREATE TABLE invitaciones (
+    id          uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+    vehiculo_id uuid        NOT NULL REFERENCES vehiculos (id) ON DELETE CASCADE,
+    hash_token  bytea       NOT NULL UNIQUE CHECK (length(hash_token) = 32),
+    permiso     text        NOT NULL CHECK (permiso IN ('lectura', 'edicion')),
+    creada_en   timestamptz NOT NULL DEFAULT now(),
+    caduca_en   timestamptz NOT NULL
+);
+CREATE INDEX invitaciones_vehiculo ON invitaciones (vehiculo_id);
