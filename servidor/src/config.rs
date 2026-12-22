@@ -30,6 +30,8 @@ pub struct Config {
     /// Dirección de la página que se abre dentro de Home Assistant (ingress). Solo la pone la app de Home Assistant;
     /// con ella, la primera cuenta se crea solo desde esa página (ver `ingress.rs`).
     pub direccion_ingress: Option<SocketAddr>,
+    /// Archivo `index.html` de la web compilada. Obligatorio con `direccion_ingress`, que es quien la sirve por ahora.
+    pub web: Option<PathBuf>,
     /// Filtro de logs al estilo de `RUST_LOG` (por ejemplo `info` o `systauto=debug`).
     pub filtro_log: String,
     pub formato_log: FormatoLog,
@@ -53,6 +55,7 @@ impl fmt::Debug for Config {
             )
             .field("max_conexiones", &self.max_conexiones)
             .field("direccion_ingress", &self.direccion_ingress)
+            .field("web", &self.web)
             .field("filtro_log", &self.filtro_log)
             .field("formato_log", &self.formato_log)
             .field("registro_abierto", &self.registro_abierto)
@@ -115,6 +118,13 @@ impl Config {
                 })
             })
             .transpose()?;
+        let web = leer("SYSTAUTO_WEB").map(PathBuf::from);
+        if direccion_ingress.is_some() && web.is_none() {
+            return Err(ErrorConfig::NoValida {
+                variable: "SYSTAUTO_WEB",
+                motivo: "hace falta con SYSTAUTO_ADDRESS_INGRESS: el index.html de la web compilada".into(),
+            });
+        }
 
         let max_conexiones = match leer("SYSTAUTO_DB_MAX_CONNECTIONS") {
             None => MAX_CONEXIONES_POR_DEFECTO,
@@ -176,6 +186,7 @@ impl Config {
             contrasena_base_de_datos: leer_tal_cual("SYSTAUTO_DATABASE_PASSWORD"),
             max_conexiones,
             direccion_ingress,
+            web,
             filtro_log: leer("SYSTAUTO_LOG").unwrap_or_else(|| "info".into()),
             formato_log,
             registro_abierto,
@@ -203,6 +214,7 @@ mod tests {
         assert_eq!(c.direccion.to_string(), "127.0.0.1:8080");
         assert_eq!(c.max_conexiones, 10);
         assert_eq!(c.direccion_ingress, None);
+        assert_eq!(c.web, None);
         assert_eq!(c.filtro_log, "info");
         assert_eq!(c.formato_log, FormatoLog::Texto);
         assert!(!c.registro_abierto);
@@ -239,6 +251,13 @@ mod tests {
         assert!(con(&[("SYSTAUTO_DATABASE_URL", "mysql://x")]).is_err());
         assert!(con(&[("SYSTAUTO_DATABASE_URL", URL), ("SYSTAUTO_ADDRESS", "8080")]).is_err());
         assert!(con(&[("SYSTAUTO_DATABASE_URL", URL), ("SYSTAUTO_ADDRESS_INGRESS", "8099")]).is_err());
+        assert!(
+            con(&[
+                ("SYSTAUTO_DATABASE_URL", URL),
+                ("SYSTAUTO_ADDRESS_INGRESS", "0.0.0.0:8099")
+            ])
+            .is_err()
+        );
         assert!(con(&[("SYSTAUTO_DATABASE_URL", URL), ("SYSTAUTO_DB_MAX_CONNECTIONS", "0")]).is_err());
         assert!(con(&[("SYSTAUTO_DATABASE_URL", URL), ("SYSTAUTO_LOG_FORMAT", "xml")]).is_err());
         assert!(con(&[("SYSTAUTO_DATABASE_URL", URL), ("SYSTAUTO_REGISTRO_ABIERTO", "quizá")]).is_err());
@@ -250,6 +269,7 @@ mod tests {
             ("SYSTAUTO_DATABASE_URL", URL),
             ("SYSTAUTO_ADDRESS", "0.0.0.0:9000"),
             ("SYSTAUTO_ADDRESS_INGRESS", "0.0.0.0:8099"),
+            ("SYSTAUTO_WEB", "/web/index.html"),
             ("SYSTAUTO_DB_MAX_CONNECTIONS", "5"),
             ("SYSTAUTO_LOG", "systauto=debug"),
             ("SYSTAUTO_LOG_FORMAT", "json"),
