@@ -18,5 +18,5 @@
 
 {#if !datos.vehiculos.length}
   <h1>Garaje</h1>
-  <p class="suave">Todavía no hay vehículos. Añádelos desde la app del móvil.</p>
+  <p class="suave">Todavía no hay vehículos. Añade el primero desde el menú.</p>
 {/if}

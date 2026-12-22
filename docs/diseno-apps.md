@@ -75,8 +75,10 @@ Pedido por Javier el 22-dic-2026: la pantalla del móvil estirada no se entendí
 3. **Al entrar** se abre el último vehículo que se miró; la primera vez, el que tenga el aviso más urgente.
 
 Los datos van en tablas con sus columnas tituladas, no en celdas sueltas. El resplandor del color del vehículo solo sale, suave, en
-la cabecera de su ficha. En una tarjeta estrecha las tablas pasan a filas de dos líneas. Los botones de añadir y cambiar, cuando los
-haya, irán a la derecha del título de su sección.
+la cabecera de su ficha. En una tarjeta estrecha las tablas pasan a filas de dos líneas. El botón «Añadir» de cada
+sección va a la derecha de su título, y «Añadir vehículo», al final de la lista de vehículos. Para cambiar un aviso o un apunte se pulsa
+su fila; «Borrar» está dentro, y pide confirmación. Todo se edita en una ventana encima de la página, con los mismos campos que en
+las apps. Quien solo puede ver un vehículo no ve ninguno de esos botones.
 
 ## Tipo de vehículo
 

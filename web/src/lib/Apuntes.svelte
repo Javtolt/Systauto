@@ -1,9 +1,14 @@
 <script lang="ts">
   // Todo lo apuntado de un vehículo, con filtro por tipo y buscador.
   import * as c from './calculos.ts';
-  import type { Registro } from './modelos.ts';
+  import FormRegistro from './FormRegistro.svelte';
+  import type { Registro, Vehiculo } from './modelos.ts';
 
-  let { registros, moneda }: { registros: Registro[]; moneda: string } = $props();
+  let { vehiculo, registros, moneda }: { vehiculo: Vehiculo; registros: Registro[]; moneda: string } = $props();
+
+  // Lo que se edita; `nuevo` si se añade.
+  let editando = $state.raw<Registro | 'nuevo' | null>(null);
+  const editable = $derived(vehiculo.permiso !== 'lectura');
 
   const POR_PAGINA = 50;
   let tipo = $state('');
@@ -32,6 +37,7 @@
       </div>
       <input type="search" placeholder="Buscar" aria-label="Buscar en el historial" bind:value={texto} oninput={() => (ver = POR_PAGINA)} />
     {/if}
+    {#if editable}<button class="boton" onclick={() => (editando = 'nuevo')}>Añadir</button>{/if}
   </div>
   {#if vistos.length}
     <table>
@@ -43,10 +49,14 @@
       </thead>
       <tbody>
         {#each vistos.slice(0, ver) as r (r.id)}
-          <tr>
+          <tr class={{ pulsable: editable }}>
             <td class="fecha">{c.textoFecha(r.fecha)}</td>
             <td class="primero">
-              <strong>{r.titulo ?? c.tipoRegistro(r.tipo)}</strong>
+              {#if editable}
+                <button class="enlace abrir" title="Editar" onclick={() => (editando = r)}><strong>{r.titulo ?? c.tipoRegistro(r.tipo)}</strong></button>
+              {:else}
+                <strong>{r.titulo ?? c.tipoRegistro(r.tipo)}</strong>
+              {/if}
               {#if r.notas}<div class="suave notas">{r.notas}</div>{/if}
             </td>
             <td>{r.titulo ? c.tipoRegistro(r.tipo) : ''}</td>
@@ -63,9 +73,12 @@
       {#if vistos.length > ver}<button class="enlace" onclick={() => (ver += POR_PAGINA)}>Ver más</button>{/if}
     </div>
   {:else}
-    <p class="suave nada">{registros.length ? 'Nada coincide con lo que buscas.' : 'Sin apuntes todavía. Añádelos desde la app del móvil.'}</p>
+    <p class="suave nada">{registros.length ? 'Nada coincide con lo que buscas.' : 'Sin apuntes todavía: revisiones, averías, repostajes y otros gastos.'}</p>
   {/if}
 </section>
+{#if editando}
+  <FormRegistro {vehiculo} registro={editando === 'nuevo' ? undefined : editando} alCerrar={() => (editando = null)} />
+{/if}
 
 <style>
   h2 { margin-right: auto; }

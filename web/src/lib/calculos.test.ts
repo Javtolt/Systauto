@@ -6,11 +6,11 @@ import type { Aviso, Registro } from './modelos.ts';
 const registro = (r: Partial<Registro>): Registro => ({
   id: 'r', vehiculo_id: 'v', tipo: 'gasto', fecha: '2026-12-10', titulo: null, proveedor: null, notas: null,
   odometro: null, unidad_distancia: 'km', importe_centimos: null, moneda: null, cantidad_milesimas: null,
-  unidad_cantidad: null, ...r
+  unidad_cantidad: null, deposito_lleno: null, ...r
 });
 const aviso = (a: Partial<Aviso>): Aviso => ({
   id: 'a', vehiculo_id: 'v', tipo: 'itv', titulo: 'ITV', proxima_fecha: null, proximo_odometro: null, cada_meses: null, cada_distancia: null,
-  unidad_distancia: 'km', odometro_actual: null, estado: 'al_dia', ...a
+  notas: null, antelacion_dias: 30, antelacion_distancia: 1000, unidad_distancia: 'km', odometro_actual: null, estado: 'al_dia', ...a
 });
 
 test('el color sale del id con la regla de las apps', () => {

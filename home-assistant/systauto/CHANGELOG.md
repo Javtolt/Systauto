@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.5.0
+
+- Desde la web ya se puede **añadir, cambiar y borrar**: vehículos (con su foto), historial y avisos. Pulsa una fila para
+  cambiarla.
+- «Hecho» en un aviso que se repite calcula el siguiente.
+
 ## 0.4.0
 
 - La web tiene un reparto propio para ordenador: tus vehículos en un menú a la izquierda y todo lo del elegido en una sola

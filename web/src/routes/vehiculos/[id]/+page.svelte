@@ -3,8 +3,13 @@
   import Aguja from '#lib/Aguja.svelte';
   import Apuntes from '#lib/Apuntes.svelte';
   import * as c from '#lib/calculos.ts';
+  import FormAviso from '#lib/FormAviso.svelte';
+  import FormHecho from '#lib/FormHecho.svelte';
+  import { seRepite } from '#lib/formularios.ts';
+  import FormVehiculo from '#lib/FormVehiculo.svelte';
   import Gasto from '#lib/Gasto.svelte';
   import IconoVehiculo from '#lib/IconoVehiculo.svelte';
+  import type { Aviso } from '#lib/modelos.ts';
   import Pieza from '#lib/Pieza.svelte';
   import { CLAVE_ELEGIDO, sesion } from '#lib/sesion.svelte.ts';
 
@@ -20,6 +25,12 @@
   const gastos = $derived(c.gastoDelAnio(registros, datos.cuenta.moneda, sesion.hoy).filter((g, i) => !i || g.total));
   const detalle = $derived(v ? c.detalleVehiculo(v) : null);
 
+  const editable = $derived(v !== undefined && v.permiso !== 'lectura');
+  let editandoVehiculo = $state(false);
+  // Lo que se edita; `nuevo` si se añade.
+  let editandoAviso = $state.raw<Aviso | 'nuevo' | null>(null);
+  let hecho = $state.raw<Aviso | null>(null);
+
   $effect(() => {
     if (v) localStorage.setItem(CLAVE_ELEGIDO, v.id);
   });
@@ -34,6 +45,7 @@
       {#if detalle}<p class="suave">{detalle}</p>{/if}
     </div>
     {#if v.matricula}<span class="placa">{v.matricula}</span>{/if}
+    {#if editable}<button class="boton" onclick={() => (editandoVehiculo = true)}>Editar</button>{/if}
   </header>
 
   <div class="datos">
@@ -67,25 +79,36 @@
 
   <div class="medio">
     <section class="tarjeta tabla">
-      <div class="titulo"><h2>Qué toca</h2></div>
+      <div class="titulo"><h2>Qué toca</h2>{#if editable}<button class="boton" onclick={() => (editandoAviso = 'nuevo')}>Añadir</button>{/if}</div>
       {#if avisos.length}
         <table>
-          <thead><tr><th>Qué</th><th>Queda</th><th>Toca</th><th>Se repite</th></tr></thead>
+          <thead><tr><th>Qué</th><th>Queda</th><th>Toca</th><th>Se repite</th>{#if editable}<th><span class="oculto">Hecho</span></th>{/if}</tr></thead>
           <tbody>
             {#each avisos as aviso (aviso.id)}
-              <tr>
+              <tr class={{ pulsable: editable }}>
                 <td class="primero">
-                  <div class="dibujo"><Pieza {aviso} hoy={sesion.hoy} lado={44} /><strong>{aviso.titulo}</strong></div>
+                  <div class="dibujo"><Pieza {aviso} hoy={sesion.hoy} lado={44} />
+                    {#if editable}
+                      <button class="enlace abrir" title="Editar" onclick={() => (editandoAviso = aviso)}><strong>{aviso.titulo}</strong></button>
+                    {:else}
+                      <strong>{aviso.titulo}</strong>
+                    {/if}
+                  </div>
                 </td>
                 <td class="segundo"><div class="inicial {aviso.estado}">{c.resta(aviso, sesion.hoy).texto}</div></td>
                 <td class="suave">{c.cuandoToca(aviso)}</td>
                 <td class="suave">{c.cadaCuanto(aviso)}</td>
+                {#if editable}
+                  <td class="numero">
+                    {#if seRepite(aviso)}<button class="boton" aria-label="Marcar «{aviso.titulo}» como hecho" onclick={() => (hecho = aviso)}>Hecho</button>{/if}
+                  </td>
+                {/if}
               </tr>
             {/each}
           </tbody>
         </table>
       {:else}
-        <p class="suave nada">Sin avisos. Añádelos desde la app del móvil.</p>
+        <p class="suave nada">Sin avisos. Añade la ITV, el seguro o el cambio de aceite y verás aquí cuánto queda.</p>
       {/if}
       {#if ajenos.length}
         <h3>En los otros vehículos</h3>
@@ -151,7 +174,13 @@
   </div>
 
   <!-- Con la clave, el filtro y lo buscado no pasan de un vehículo a otro. -->
-  {#key v.id}<Apuntes {registros} moneda={datos.cuenta.moneda} />{/key}
+  {#key v.id}<Apuntes vehiculo={v} {registros} moneda={datos.cuenta.moneda} />{/key}
+
+  {#if editandoVehiculo}<FormVehiculo vehiculo={v} alCerrar={() => (editandoVehiculo = false)} />{/if}
+  {#if editandoAviso}
+    <FormAviso vehiculo={v} aviso={editandoAviso === 'nuevo' ? undefined : editandoAviso} alCerrar={() => (editandoAviso = null)} />
+  {/if}
+  {#if hecho}<FormHecho aviso={hecho} alCerrar={() => (hecho = null)} />{/if}
 {:else}
   <p class="suave">Ese vehículo no existe o ya no tienes acceso.</p>
 {/if}
@@ -189,5 +218,5 @@
   ol li:last-child span { background: var(--acento); }
   .pie { text-align: center; }
   @media (max-width: 80rem) { .medio { grid-template-columns: minmax(0, 1fr); } }
-  @media (max-width: 56rem) { .cabecera img { width: 5.5rem; height: 4rem; } }
+  @media (max-width: 56rem) { .cabecera { flex-wrap: wrap; } .nombre { flex: 1 1 10rem; } .cabecera img { width: 5.5rem; height: 4rem; } }
 </style>

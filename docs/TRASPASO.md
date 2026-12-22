@@ -33,9 +33,9 @@ siguiente (último usado: 33).
     [`tiendas.md`](tiendas.md); política de privacidad en [`privacidad.md`](privacidad.md). La app ya está creada en
     Play Console (18-dic, `io.github.javtolt.systauto`). Bloquean la publicación (borrar la cuenta ya está en las dos apps):
     servidor de demostración, prueba cerrada de 14 días con 12 personas, firma, icono de iPhone y capturas.
-11. **Web** ([`web/`](../web/README.md)): ya se ven vehículos, gasto, avisos, consumo y apuntes dentro de Home Assistant.
+11. **Web** ([`web/`](../web/README.md)): se ven, añaden, cambian y borran vehículos (con foto), apuntes y avisos dentro de Home Assistant.
     Lleva los dibujos y colores del diseño S con un reparto propio para ordenador ([`diseno-apps.md`](diseno-apps.md#la-web-en-el-ordenador)).
-    Falta: añadir, cambiar y borrar (los botones van a la derecha de cada título, nunca en el menú); servirla también sin Home
+    Falta: leer fotos de tickets y el trip (solo en las apps); compartir vehículos; servirla también sin Home
     Assistant (Docker: la imagen de `servidor/` no la lleva); y describir la API en OpenAPI, de donde saldrán los tipos
     (hoy `web/src/lib/modelos.ts` va a mano).
 17. **Documentos (facturas, tickets, papeles del coche)**: tabla `documentos`, subida, descarga, tipo comprobado
@@ -56,7 +56,7 @@ siguiente (último usado: 33).
 15. **Sesiones de la web y de las apps**: cookie `HttpOnly` + `SameSite` con protección CSRF para la web; tokens
     cortos que se renuevan en las apps; llaves de acceso (passkeys) y OIDC opcional. Hoy hay un solo tipo de
     sesión: token `Bearer` de 30 días.
-19. **App de Home Assistant** ([`home-assistant/`](../home-assistant/systauto/DOCS.md)). La 0.3.0 está publicada e instalada
+19. **App de Home Assistant** ([`home-assistant/`](../home-assistant/systauto/DOCS.md)). La 0.4.0 está publicada e instalada
     en un Home Assistant de verdad (22-dic), con un móvil Android conectado por Tailscale. Falta:
     conectar un móvil por HTTPS, y medir la
     memoria en una Raspberry Pi 4 (en un PC, unos 85-110 MB en reposo).

@@ -69,10 +69,21 @@ p { margin: 0; }
 .placa { flex: none; padding: 0.15rem 0.5rem; border: 2px solid currentColor; border-radius: 0.4rem; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
 .principal { padding: 0.8rem; border: 0; border-radius: 2rem; background: var(--texto); color: var(--texto-boton); font: inherit; font-weight: 600; cursor: pointer; }
 .principal:disabled { opacity: 0.5; cursor: default; }
+select { background: var(--solida); }
+::file-selector-button { margin-right: 0.75rem; padding: 0.25rem 0.8rem; border: 0; border-radius: 2rem; background: var(--elegido); color: inherit; font: inherit; font-size: 0.9rem; cursor: pointer; }
+.boton { flex: none; padding: 0.35rem 0.95rem; border: 0; border-radius: 2rem; background: var(--elegido); color: inherit; font: inherit; font-size: 0.92rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.boton:hover { opacity: 0.8; }
+.boton:disabled { opacity: 0.5; cursor: default; }
+/* Elegir una entre pocas. */
+.segmentos { display: flex; flex-wrap: wrap; gap: 0.15rem; width: fit-content; max-width: 100%; padding: 0.2rem; border-radius: 0.8rem; background: var(--encima); }
+.segmentos span { display: block; padding: 0.35rem 0.65rem; border-radius: 0.65rem; font-size: 0.92rem; }
+.segmentos input:checked + span { background: var(--elegido); font-weight: 600; }
+.segmentos input:focus-visible + span { outline: 2px solid var(--acento); outline-offset: -2px; }
+.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .enlace { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .enlace:hover { text-decoration: underline; }
-input { padding: 0.7rem 0.8rem; border: 1px solid var(--linea); border-radius: 0.6rem; background: var(--tarjeta); color: inherit; font: inherit; }
-.enlace:focus-visible, a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+input, select, textarea { padding: 0.7rem 0.8rem; border: 1px solid var(--linea); border-radius: 0.6rem; background: var(--tarjeta); color: inherit; font: inherit; }
+.enlace:focus-visible, a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
 .titulo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; padding: 1.1rem 1.25rem 0.8rem; }
 .inicial::first-letter { text-transform: uppercase; }
 
@@ -83,6 +94,12 @@ th { padding: 0.35rem 0.75rem; color: var(--suave); font-size: 0.82rem; font-wei
 td { padding: 0.65rem 0.75rem; border-top: 1px solid var(--linea); vertical-align: middle; overflow-wrap: break-word; text-wrap: balance; }
 th:first-child, td:first-child { padding-left: 1.25rem; }
 th:last-child, td:last-child { padding-right: 1.25rem; }
+/* Una fila que se edita: se pulsa en cualquier sitio. El botón es el del título, para el teclado y los lectores de pantalla. */
+.pulsable { position: relative; }
+.pulsable:hover { background: var(--encima); }
+.abrir { text-align: left; }
+.abrir::after { position: absolute; inset: 0; content: ''; }
+.pulsable .boton { position: relative; z-index: 1; }
 .numero { text-align: right; white-space: nowrap; }
 .segundo { white-space: nowrap; }
 .dibujo { display: flex; align-items: center; gap: 0.85rem; }
