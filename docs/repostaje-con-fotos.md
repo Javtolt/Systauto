@@ -19,8 +19,9 @@ Idea de Javier (17-dic): apuntar un repostaje haciendo fotos en vez de teclear, 
 de un repostaje con el depósito lleno al siguiente lleno; el combustible del tramo es lo que entró después del
 primero (parciales incluidos) y la distancia, la diferencia de cuentakilómetros. La media es el total de litros
 entre el total de km, no la media de las medias. Si falta un dato (cuánto entró, si se llenó, los km de un lleno) o
-los km retroceden, el tramo se corta: mejor sin consumo que con uno falso. Lo mismo con un parcial sin km del
-mismo día que un lleno, porque no se sabe si fue antes o después. Resultado en l/100 km o kWh/100 km; la
+los km retroceden, el tramo se corta: mejor sin consumo que con uno falso. Lo mismo si un día tiene un
+repostaje sin km y algo más que parciales (no se sabe si fue antes o después del lleno) o si los km de un parcial
+retroceden. Dentro del día se ordena por km ya pasados a kilómetros. Resultado en l/100 km o kWh/100 km; la
 pantalla lo pasa a mpg si hace falta.
 
 ## Puntos débiles (antes de prometerlo)
@@ -37,4 +38,4 @@ pantalla lo pasa a mpg si hace falta.
 - **El surtidor también engaña**: muestra importe, litros y precio por litro juntos, y a veces el del surtidor de al
   lado. El ticket es más fiable y además sirve de justificante.
 - **El OCR va en el móvil** (Apple Vision y ML Kit, gratis y sin enviar fotos fuera; [decisión del
-  11-dic](decisiones.md)). Las apps aún no existen, y antes hay que probarlo con fotos reales (punto 7).
+  11-dic](decisiones.md)). En iPhone ya está (`ios/Systauto/Repostaje.swift`, reglas probadas en `Lectura.swift`); falta Android y probarlo con fotos reales (punto 7).

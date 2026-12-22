@@ -4,3 +4,10 @@ __pycache__/
 .env.*
 !.env.example
 target/
+
+# Xcode
+xcuserdata/
+DerivedData/
+*.xcuserstate
+ios/SystautoKit/.build/
+ios/SystautoKit/.swiftpm/

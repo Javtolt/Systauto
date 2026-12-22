@@ -437,10 +437,16 @@ pub async fn cambiar(
         return Err(ErrorApi::NoValida("el id del cuerpo no coincide con el de la ruta"));
     }
     let a = datos.validar()?;
-    // Lo de la última vez que se hizo (`ultima_*`) solo lo cambia «hecho».
+    // Lo de la última vez que se hizo (`ultima_*`) solo lo cambia «hecho»; si cambia la unidad, la última lectura se
+    // pasa a la nueva (en `SET`, `a.*` son los valores de antes del cambio).
     let cambiado = sqlx::query(concat!(
         "UPDATE avisos a SET tipo = $3, titulo = $4, notas = $5, proxima_fecha = $6, proximo_odometro = $7,
                 cada_meses = $8, cada_distancia = $9, unidad_distancia = COALESCE($10, a.unidad_distancia),
+                ultimo_odometro = CASE
+                    WHEN a.ultimo_odometro IS NULL OR COALESCE($10, a.unidad_distancia) = a.unidad_distancia
+                        THEN a.ultimo_odometro
+                    WHEN a.unidad_distancia = 'km' THEN round(a.ultimo_odometro / 1.609344)::bigint
+                    ELSE LEAST(round(a.ultimo_odometro * 1.609344), 10000000)::bigint END,
                 antelacion_dias = $11, antelacion_distancia = $12, actualizado_en = now()
          FROM vehiculos v
          WHERE a.id = $2 AND v.id = a.vehiculo_id AND (",

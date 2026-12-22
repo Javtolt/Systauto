@@ -20,7 +20,9 @@ mueve o renombra algo importante.
   - `src/lib.rs`: rutas (`app()`) y estado compartido. `src/config.rs`: variables `SYSTAUTO_*`.
   - `src/db.rs`: conexión a Postgres y migraciones. `src/salud.rs`: `GET /health`.
   - `src/auth.rs`: contraseñas (Argon2id), tokens de sesión y el extractor `Sesion` que hace privada una ruta.
-  - `src/cuentas.rs`: alta, inicio y cierre de sesión, `GET /api/yo`.
+  - `src/cuentas.rs`: alta, inicio y cierre de sesión, `GET /api/yo`, borrar la cuenta y exportar sus datos.
+  - `src/compartir.rs`: invitaciones de un solo uso y accesos de otros a un vehículo.
+  - `src/limites.rs`: límite de intentos fallidos de contraseña.
   - `src/vehiculos.rs`: vehículos y la regla de permisos (`sql_permiso!`), que reutilizará todo lo que cuelgue de
     un vehículo. `src/error.rs`: errores de la API.
   - `src/registros.rs`: registros de un vehículo (gastos, mantenimiento, repostajes, lecturas de km).
@@ -28,8 +30,22 @@ mueve o renombra algo importante.
   - `src/consumo.rs`: consumo de lleno a lleno a partir de los repostajes (`calcular`).
   - `migrations/`: migraciones SQL, en orden; nunca se edita una ya publicada.
   - `tests/`: pruebas contra Postgres (`#[sqlx::test]` crea una base por prueba). `tests/vehiculos.rs`,
-    `tests/registros.rs` y `tests/avisos.rs` tienen las de «el usuario B no ve lo de A»; `tests/comun/` las ayudas para pedir a la API.
+    `tests/compartir.rs`, `tests/registros.rs` y `tests/avisos.rs` tienen las de «el usuario B no ve lo de A»;
+    `tests/comun/` las ayudas para pedir a la API.
   - `Dockerfile`: imagen en dos fases, distroless y sin root.
+- `ios/`: app de iPhone ([README](../ios/README.md)).
+  - `SystautoKit/`: paquete de Swift sin interfaz (se prueba en Linux). `Modelos.swift` (lo que da y recibe la
+    API), `ClienteAPI.swift` (rutas y errores; `DireccionServidor` exige HTTPS), `Copia.swift` (copia local, cola de
+    cambios y estado de los avisos sin conexión), `Sincronizacion.swift` (subir, descargar e integrar),
+    `Lectura.swift` (números de tickets, surtidor y cuadro), `Numeros.swift` (céntimos y milésimas),
+    `FechaDia.swift` (fechas sin hora), `AlmacenCopia.swift` (archivo cifrado por el sistema),
+    `ColorVehiculo.swift` (color de cada vehículo a partir de su id, igual que en Android).
+    `Tests/`: pruebas, con un servidor falso y una contra el servidor de verdad (`ServidorRealTests`).
+  - `Systauto/`: pantallas en SwiftUI. `Estilo.swift` (colores y piezas del diseño), `Libreta.swift` (estado de la app y sesión), `Llavero.swift` (token),
+    `OCR.swift` (Vision), `Repostaje.swift`, `Vehiculos.swift`, `Registros.swift`, `Avisos.swift`, `Ajustes.swift`, `BorrarCuenta.swift` (borrar la cuenta desde Ajustes).
+  - `Systauto.xcodeproj`: proyecto de Xcode con la carpeta `Systauto/` enlazada (los archivos nuevos entran solos).
+- `docs/sincronizacion-apps.md`: reglas de la copia sin conexión, comunes a iPhone y Android.
+- `docs/diseno-apps.md`: guía de diseño de las apps (colores, letra, icono y pantallas clave), común a iPhone y Android.
 - `android/`: app de Android ([README](../android/README.md)).
   - `nucleo/`: Kotlin puro, sin el SDK de Android (`./gradlew -p nucleo test`). `Modelos.kt` (lo que da y recibe la
     API), `ApiCliente.kt` (llamadas y fallos; solo HTTPS), `Cambios.kt` (copia y cambios pendientes),
@@ -50,6 +66,8 @@ mueve o renombra algo importante.
 ## Workflows y scripts
 
 - `.github/workflows/servidor.yml`: formato, clippy, pruebas e imagen, una vez por PR que toque `servidor/`.
+- `.github/workflows/ios.yml`: pruebas de `SystautoKit` y compilación de la app en un Mac, una vez por PR que toque
+  `ios/` (etiqueta «compilar» para repetir, también en borrador).
 - `.github/workflows/capturas.yml` + `android/capturas/`: capturas de Google Play con datos inventados (servidor de
   prueba y emulador). La prueba que recorre la app está en `android/app/src/androidTest/`.
 - `.github/workflows/android.yml`: pruebas del núcleo, compilación, lint y APK de depuración, una vez por PR que toque

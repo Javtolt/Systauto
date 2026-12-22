@@ -1,0 +1,226 @@
+import Foundation
+import Combine
+import SystautoKit
+
+/// Estado de la app: la sesión, la copia local y la sincronización. Todas las pantallas leen de aquí y todo cambio
+/// pasa por `hacer(_:)`, que lo aplica al momento y lo deja pendiente de subir.
+@MainActor
+final class Libreta: ObservableObject {
+    @Published private(set) var copia = Copia()
+    @Published private(set) var servidor: URL?
+    @Published private(set) var email: String?
+    @Published private(set) var sincronizando = false
+    /// Último motivo por el que no se pudo sincronizar (sin conexión, sesión caducada…).
+    @Published private(set) var aviso: String?
+    /// La sesión ha caducado o se cerró en otro sitio: hay que volver a entrar (los datos y los cambios se quedan).
+    @Published private(set) var hayQueEntrar = false
+
+    private var token: String?
+    private var repetirSincronizacion = false
+    /// Sube al entrar o salir. Una sincronización que empezó con otra sesión no toca nada al terminar (ni la copia
+    /// ni el llavero).
+    private var generacion = 0
+    private let almacen: AlmacenCopia?
+    private let preferencias = UserDefaults.standard
+
+    var conectado: Bool { servidor != nil && token != nil }
+
+    init() {
+        almacen = try? AlmacenCopia.predeterminado()
+        servidor = preferencias.string(forKey: "servidor").flatMap(URL.init(string:))
+        email = preferencias.string(forKey: "email")
+        token = Llavero.leer()
+        if let servidor, let email {
+            let dueno = Copia.dueno(servidor: servidor, email: email)
+            if let guardada = almacen?.leer(dueno: dueno) {
+                copia = guardada
+                copia.recalcularAvisos(hoy: .hoy())
+            } else {
+                // Sesión guardada pero sin copia (borrada, dañada o de otra cuenta): se empieza una vacía de esta
+                // cuenta y la próxima sincronización la rellena.
+                copia.dueno = dueno
+            }
+        }
+        if servidor != nil, token == nil { hayQueEntrar = true }
+    }
+
+    private var cliente: ClienteAPI? {
+        guard let servidor, let token else { return nil }
+        return ClienteAPI(servidor: servidor, token: token)
+    }
+
+    // MARK: Sesión
+
+    /// Comprueba el servidor, inicia sesión y descarga todo. Si es otro servidor u otra cuenta, empieza de cero.
+    func entrar(direccion: String, email: String, contrasena: String) async throws {
+        let url: URL
+        do {
+            url = try DireccionServidor.normalizar(direccion)
+        } catch DireccionServidor.Problema.sinHTTPS {
+            throw MensajeError("El iPhone solo se conecta por HTTPS. Con Tailscale, activa HTTPS en tu red privada.")
+        } catch {
+            throw MensajeError("Esa dirección no es válida.")
+        }
+        let correo = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let anonimo = ClienteAPI(servidor: url)
+        do {
+            try await anonimo.salud()
+        } catch {
+            throw MensajeError("No hay un servidor de Systauto en esa dirección, o no se llega a él.")
+        }
+        let sesion = try await anonimo.iniciarSesion(email: correo, contrasena: contrasena)
+        let cuenta = try await ClienteAPI(servidor: url, token: sesion.token).yo()
+
+        generacion += 1
+        let dueno = Copia.dueno(servidor: url, email: correo)
+        if copia.dueno != dueno || copia.cuenta.map({ $0.id != cuenta.id }) == true {
+            // Otra cuenta u otro servidor (o una cuenta nueva con el mismo correo): nada de la copia anterior se
+            // enseña ni se sube.
+            copia = Copia()
+            copia.dueno = dueno
+            almacen?.borrar()
+        }
+        copia.cuenta = cuenta
+        Llavero.guardar(sesion.token)
+        token = sesion.token
+        servidor = url
+        self.email = correo
+        preferencias.set(url.absoluteString, forKey: "servidor")
+        preferencias.set(correo, forKey: "email")
+        hayQueEntrar = false
+        aviso = nil
+        await sincronizar()
+    }
+
+    /// Cierra la sesión en el servidor (si se llega) y borra del iPhone el token y la copia.
+    func salir() async {
+        if let cliente { try? await cliente.cerrarSesion() }
+        olvidarTodo()
+    }
+
+    /// Borra la cuenta en el servidor y, solo si el servidor lo confirma, todo lo de este iPhone (copia, cambios sin
+    /// subir, token, servidor y correo). Si falla (contraseña, sin conexión…), el iPhone no toca nada y lanza el motivo.
+    func borrarCuenta(contrasena: String) async throws {
+        guard let cliente else { throw MensajeError("Vuelve a entrar antes de borrar la cuenta.") }
+        do {
+            try await cliente.borrarCuenta(contrasena: contrasena)
+        } catch ErrorAPI.sinConexion {
+            // Puede que la petición llegara y se perdiera la respuesta: no se afirma que no se haya borrado.
+            throw MensajeError("No se llega a tu servidor. Hace falta conexión para borrar la cuenta.")
+        } catch ErrorAPI.noAutenticado(_) {
+            throw MensajeError("La sesión ya no vale. Vuelve a entrar y repítelo.")
+        }
+        olvidarTodo()
+    }
+
+    private func olvidarTodo() {
+        generacion += 1
+        Llavero.borrar()
+        almacen?.borrar()
+        token = nil
+        servidor = nil
+        copia = Copia()
+        hayQueEntrar = false
+        aviso = nil
+        email = nil
+        preferencias.removeObject(forKey: "servidor")
+        preferencias.removeObject(forKey: "email")
+    }
+
+    // MARK: Cambios
+
+    /// Aplica el cambio y lo guarda en el iPhone. Devuelve `false` (y deja la copia como estaba) si no se pudo
+    /// guardar: el formulario sigue abierto para no dar por apuntado algo que se perdería al cerrar la app.
+    @discardableResult
+    func hacer(_ cambio: Cambio) -> Bool {
+        let antes = copia
+        copia.hacer(cambio, hoy: .hoy())
+        guard guardar() else {
+            copia = antes
+            aviso = "No se ha podido guardar en el iPhone. Inténtalo otra vez."
+            return false
+        }
+        Task { await sincronizar() }
+        return true
+    }
+
+    func olvidarProblemas() {
+        copia.problemas = []
+        guardar()
+    }
+
+    /// Sube lo pendiente y descarga todo. Si ya hay una en marcha, se repite al terminar.
+    func sincronizar() async {
+        guard let cliente, let email, let token = cliente.token,
+              copia.dueno == Copia.dueno(servidor: cliente.servidor, email: email) else {
+            return
+        }
+        let miGeneracion = generacion
+        if sincronizando {
+            repetirSincronizacion = true
+            return
+        }
+        sincronizando = true
+        defer { sincronizando = false }
+        repeat {
+            repetirSincronizacion = false
+            let hoy = FechaDia.hoy()
+            // Lo que sale ahora puede llegar aunque no llegue la respuesta: eso se guarda antes de mandar nada.
+            let antes = copia
+            let enviando = copia.empezarSincronizacion()
+            guard guardar() else {
+                copia = antes
+                aviso = "No se ha podido guardar en el iPhone. No se sube nada hasta que se pueda."
+                return
+            }
+            let resultado = await Sincronizacion.sincronizar(pendientes: enviando, cliente: cliente, hoy: hoy,
+                                                             cuenta: copia.cuenta?.id)
+            guard generacion == miGeneracion,
+                  copia.dueno == Copia.dueno(servidor: cliente.servidor, email: email) else { return }
+            copia.integrar(resultado, hoy: hoy)
+            guardar()
+            switch resultado.error {
+            case nil:
+                aviso = nil
+            case .noAutenticado?, .otraCuenta?:
+                // Solo si es la sesión con la que se empezó: un 401 viejo no borra una sesión nueva.
+                if self.token == token {
+                    Llavero.borrar()
+                    self.token = nil
+                }
+                hayQueEntrar = true
+                aviso = resultado.error == .otraCuenta
+                    ? "La sesión es de otra cuenta. Vuelve a entrar."
+                    : "La sesión ha caducado. Vuelve a entrar; lo que has apuntado sigue aquí."
+                return
+            case .sinConexion?:
+                aviso = "Sin conexión con el servidor. Lo que apuntes se subirá al volver."
+                return
+            case let error?:
+                aviso = error.mensaje
+                return
+            }
+        } while repetirSincronizacion
+    }
+
+    @discardableResult
+    private func guardar() -> Bool {
+        guard let almacen else { return false }
+        do {
+            try almacen.guardar(copia)
+            return true
+        } catch {
+            return false
+        }
+    }
+}
+
+struct MensajeError: LocalizedError {
+    let texto: String
+    init(_ texto: String) { self.texto = texto }
+    var errorDescription: String? { texto }
+}
+
+extension ErrorAPI: @retroactive LocalizedError {
+    public var errorDescription: String? { mensaje }
+}
