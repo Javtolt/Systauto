@@ -126,7 +126,7 @@ trap 'PARANDO=1' TERM INT
 trap parar_todo EXIT
 
 preparar_datos
-arrancar_postgres
+[ -n "$PARANDO" ] || arrancar_postgres
 [ -n "$PARANDO" ] || preparar_base
 [ -n "$PARANDO" ] || arrancar_servidor
 

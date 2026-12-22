@@ -12,9 +12,9 @@ así que nadie de tu red puede adelantarse.
 
 ## Ver tus datos desde Home Assistant
 
-*Abrir interfaz web* (o **Systauto** en el menú, si lo has activado) enseña tus vehículos, gastos, avisos y consumo. Pide tu
-cuenta de Systauto aunque ya hayas entrado en Home Assistant, porque su usuario puede compartirlo toda la casa. La sesión
-se olvida al cerrar la pestaña. Para añadir o cambiar algo, de momento, usa la app del móvil.
+*Abrir interfaz web* (o **Systauto** en el menú, si lo has activado) enseña tus vehículos, gastos, avisos y consumo, y
+deja añadirlos y cambiarlos. Pide tu cuenta de Systauto aunque ya hayas entrado en Home Assistant, porque su usuario
+puede compartirlo toda la casa. La sesión se olvida al cerrar la pestaña o si entra otra persona en Home Assistant.
 
 ## Conectar el móvil
 
