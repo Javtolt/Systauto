@@ -65,6 +65,8 @@ jobs:
   construir:
     needs: version
     strategy:
+      # Que un fallo en una arquitectura no tire el trabajo de la otra.
+      fail-fast: false
       matrix:
         include:
           - { runner: ubuntu-24.04, arch: amd64 }
@@ -87,7 +89,14 @@ jobs:
       - run: echo "$CLAVE" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
         env:
           CLAVE: ${{ github.token }}
-      - run: docker push "$IMAGEN:$ETIQUETA"
+      # GHCR responde a veces «unknown blob» a mitad de subida. Al repetir, lo ya subido no se vuelve a mandar.
+      - run: |
+          for intento in 1 2 3 4 5; do
+            docker push "$IMAGEN:$ETIQUETA" && exit 0
+            echo "Intento $intento fallido"
+            sleep $((intento * 5))
+          done
+          exit 1
 
   publicar:
     needs: [version, construir]
