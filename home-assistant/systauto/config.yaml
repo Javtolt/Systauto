@@ -1,7 +1,7 @@
 # App de Home Assistant (antes «add-on»): el servidor de Systauto con su Postgres dentro.
 # Al cambiar `version` hay que publicar la imagen de esa versión (.github/workflows/app-ha.yml).
 name: Systauto
-version: "0.1.0"
+version: "0.2.0"
 slug: systauto
 description: Mantenimiento, gastos y papeles de tus vehículos
 url: https://github.com/Javtolt/systauto
@@ -16,7 +16,7 @@ boot: auto
 timeout: 60
 # Home Assistant para la app, copia /data y la vuelve a arrancar: los archivos de Postgres no se copian en marcha.
 backup: cold
-# La página para crear la primera cuenta se abre dentro de Home Assistant, sin puerto propio.
+# La web, donde también se crea la primera cuenta, se abre dentro de Home Assistant, sin puerto propio.
 ingress: true
 ingress_port: 8099
 panel_icon: mdi:car-wrench

@@ -11,3 +11,8 @@ DerivedData/
 *.xcuserstate
 ios/SystautoKit/.build/
 ios/SystautoKit/.swiftpm/
+
+# Web
+node_modules/
+.svelte-kit/
+web/build/

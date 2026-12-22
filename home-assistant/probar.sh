@@ -70,6 +70,8 @@ bien "primer arranque"
 [ "$(codigo -d "$(credenciales intruso@ejemplo.test)" "$API/api/cuentas")" = 403 ] || mal "la API deja crear la primera cuenta"
 [ "$(ingress 172.30.33.9 POST /cuentas "$(credenciales intruso@ejemplo.test)")" = 403 ] || mal "la página atiende a otro contenedor"
 [ "$(ingress 172.30.32.2 GET /)" = 200 ] || mal "la página no se abre desde Home Assistant"
+[ "$(ingress 172.30.32.2 GET /api/vehiculos)" = 401 ] || mal "la web da datos sin entrar con la cuenta de Systauto"
+[ "$(ingress 172.30.33.9 GET /api/vehiculos)" = 403 ] || mal "la API de la web atiende a otro contenedor"
 [ "$(ingress 172.30.32.2 POST /cuentas "$(credenciales ana@ejemplo.test)")" = 201 ] || mal "no se crea la primera cuenta"
 bien "la primera cuenta solo se crea desde Home Assistant"
 

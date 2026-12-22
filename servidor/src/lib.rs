@@ -67,8 +67,9 @@ impl Estado {
     }
 }
 
-pub fn app(estado: Estado) -> Router {
-    let api = Router::new()
+/// Rutas de la API, sin el `/api` de delante.
+fn api() -> Router<Estado> {
+    Router::new()
         .route("/cuentas", post(cuentas::crear_cuenta))
         .route("/sesiones", post(cuentas::iniciar_sesion))
         .route("/sesiones/actual", delete(cuentas::cerrar_sesion))
@@ -109,10 +110,13 @@ pub fn app(estado: Estado) -> Router {
         )
         .route("/vehiculos/{id}/accesos", get(compartir::listar_accesos))
         .route("/vehiculos/{id}/accesos/{usuario_id}", delete(compartir::quitar_acceso))
-        .route("/invitaciones/aceptar", post(compartir::aceptar));
+        .route("/invitaciones/aceptar", post(compartir::aceptar))
+}
+
+pub fn app(estado: Estado) -> Router {
     Router::new()
         .route("/health", get(salud::salud))
-        .nest("/api", api)
+        .nest("/api", api())
         // Registra método, ruta y código de cada petición; nunca cuerpos, cabeceras ni la parte tras `?` (las URL
         // firmadas llevan ahí su firma).
         .layer(TraceLayer::new_for_http().make_span_with(
