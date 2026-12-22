@@ -104,6 +104,16 @@ pub async fn crear(
         return repetida(&estado, sesion.usuario_id, vehiculo_id, datos.id).await;
     }
 
+    // Si se estaba deshaciendo a la vez, el INSERT esperó a que terminara y su propia consulta aún no veía la lápida.
+    // Esta sentencia ya la ve: READ COMMITTED mira la base de nuevo en cada una.
+    let borrada: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM borrados WHERE id = $1)")
+        .bind(datos.id)
+        .fetch_one(&mut *tx)
+        .await?;
+    if borrada {
+        return Err(YA_BORRADO);
+    }
+
     // Una sola sentencia para todas las filas: cada columna viaja como un array.
     macro_rules! columna {
         ($campo:ident) => {

@@ -1,27 +1,28 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { deflateRawSync } from 'node:zlib';
-import { ErrorArchivo, fechaDeExcel, leerArchivo, leerCsv } from './importar/archivo.ts';
+import { ErrorArchivo, esIlegible, fechaDeExcel, leerArchivo, leerCsv } from './importar/archivo.ts';
 import * as f from './importar/filas.ts';
 
 // Datos inventados.
 
 const bytes = (t: string) => new Uint8Array(new TextEncoder().encode(t));
+const abrir = (datos: Uint8Array<ArrayBuffer>) => leerArchivo(new Blob([datos]));
 
 /** Un ZIP como los de Excel: contenido comprimido, tamaños en el índice. */
-function zip(partes: Record<string, string>): Uint8Array<ArrayBuffer> {
+function zip(partes: Record<string, string>, comprimir = true): Uint8Array<ArrayBuffer> {
   const locales: Buffer[] = [];
   const indice: Buffer[] = [];
   let posicion = 0;
   for (const [nombre, texto] of Object.entries(partes)) {
-    const datos = deflateRawSync(texto);
+    const datos = comprimir ? deflateRawSync(texto) : Buffer.from(texto);
     const local = Buffer.alloc(30);
     local.writeUInt32LE(0x04034b50, 0);
     local.writeUInt16LE(8, 8);
     local.writeUInt16LE(nombre.length, 26);
     const central = Buffer.alloc(46);
     central.writeUInt32LE(0x02014b50, 0);
-    central.writeUInt16LE(8, 10);
+    central.writeUInt16LE(comprimir ? 8 : 0, 10);
     central.writeUInt32LE(datos.length, 20);
     central.writeUInt16LE(nombre.length, 28);
     central.writeUInt32LE(posicion, 42);
@@ -49,22 +50,70 @@ const libro = (hoja: string, extra: Record<string, string> = {}) =>
   });
 
 test('lee un Excel: textos, números, fechas y celdas vacías', async () => {
-  const hojas = await leerArchivo(
+  const { hojas, filas } = await abrir(
     libro(
       '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1" t="inlineStr"><is><t>Km</t></is></c></row>' +
         '<row r="2" spans="1:3"><c r="A2" s="1"/></row>' +
         '<row r="4"><c r="A4" s="1"><v>45291</v></c><c r="B4" t="s"><v>1</v></c><c r="C4" s="2"><v>45.670000000000002</v></c><c r="D4" s="3"><v>45292.5</v></c><c r="E4" t="e"><v>#N/A</v></c><c r="F4" t="str"><f>A1</f><v>a &lt; b</v></c></row>'
     )
   );
-  assert.deepEqual(hojas, [
-    {
-      nombre: 'Gastos & más',
-      filas: [
-        { n: 1, celdas: ['Fecha', null, 'Km'] },
-        { n: 4, celdas: ['2023-12-31', 'Cambio de aceite', 45.670000000000002, '2024-01-01', null, 'a < b'] }
-      ]
-    }
+  assert.deepEqual(hojas.map((h) => h.nombre), ['Gastos & más']);
+  assert.deepEqual(filas, [
+    { n: 1, celdas: ['Fecha', null, 'Km'] },
+    { n: 4, celdas: ['2023-12-31', 'Cambio de aceite', 45.670000000000002, '2024-01-01', '#N/A', 'a < b'] }
   ]);
+});
+
+test('una celda ilegible de Excel no pasa por vacía', async () => {
+  const { filas } = await abrir(
+    libro(
+      '<row r="1"><c r="A1" t="e"><f>1/0</f><v>#DIV/0!</v></c><c r="B1"><f>A2*2</f><v></v></c><c r="C1"><f>A2*2</f></c>' +
+        '<c r="D1" t="s"><v>99</v></c><c r="E1" t="str"><f>""</f><v></v></c><c r="F1"/><c r="G1"><v>5</v></c></row>'
+    )
+  );
+  const celdas = filas[0]!.celdas;
+  assert.deepEqual(celdas.map(esIlegible), [true, true, true, true, false, false, false]);
+  assert.deepEqual(celdas.slice(4), [null, null, 5]);
+  for (const t of ['#N/D', '#¡VALOR!', '#¿NOMBRE?', '#REF!']) assert.ok(esIlegible(t), t);
+  for (const t of ['#12', '# de factura', 'N/A', '']) assert.ok(!esIlegible(t), t);
+});
+
+test('lee los Excel de otros programas: comillas simples, rutas enteras y sin comprimir', async () => {
+  const partes = (destino: string) => ({
+    'xl/workbook.xml': "<workbook><workbookPr date1904='1'/><sheets><sheet name='Hoja' sheetId='1' r:id='rId1'/></sheets></workbook>",
+    'xl/_rels/workbook.xml.rels': `<Relationships><Relationship Id='rId1' Target='${destino}'/></Relationships>`,
+    'xl/worksheets/sheet1.xml': "<worksheet><sheetData><row r='1'><c r='B1'><v>43829</v></c></row></sheetData></worksheet>"
+  });
+  for (const destino of ['worksheets/sheet1.xml', '/xl/worksheets/sheet1.xml', 'xl/worksheets/sheet1.xml', './worksheets/sheet1.xml']) {
+    const { hojas, filas } = await abrir(zip(partes(destino), false));
+    assert.equal(hojas[0]!.desde1904, true);
+    assert.deepEqual(filas[0]!.celdas, [null, 43829], destino);
+  }
+  // Una hoja que no está no es una hoja vacía.
+  await assert.rejects(abrir(zip(partes('worksheets/otra.xml'))), /dañado/);
+  // Al índice le falta un trozo del contenido.
+  const roto = zip(partes('worksheets/sheet1.xml'), false);
+  const corto = Buffer.from(roto);
+  corto.writeUInt32LE(9_000_000, corto.lastIndexOf('xl/worksheets/sheet1.xml') - 46 + 20);
+  await assert.rejects(abrir(new Uint8Array(corto)), /dañado/);
+});
+
+test('abre la primera hoja con datos y no carga las demás', async () => {
+  const hoja = (dentro: string) => `<worksheet><sheetData>${dentro}</sheetData></worksheet>`;
+  const enorme = hoja(' '.repeat(35 * 1024 * 1024));
+  const partes = {
+    'xl/workbook.xml': '<workbook><sheets><sheet name="A" r:id="r1"/><sheet name="B" r:id="r2"/><sheet name="C" r:id="r3"/></sheets></workbook>',
+    'xl/_rels/workbook.xml.rels':
+      '<Relationships><Relationship Id="r1" Target="a.xml"/><Relationship Id="r2" Target="b.xml"/><Relationship Id="r3" Target="c.xml"/></Relationships>',
+    'xl/a.xml': enorme,
+    'xl/b.xml': hoja('<row r="1"><c r="A1"><v>7</v></c></row>'),
+    'xl/c.xml': enorme
+  };
+  const { hojas, n, filas } = await abrir(zip(partes));
+  assert.deepEqual([hojas.length, n, filas[0]!.celdas], [3, 1, [7]]);
+  assert.deepEqual(await hojas[2]!.leer(), []);
+  // El límite cuenta las partes comunes y la hoja juntas.
+  await assert.rejects(abrir(zip({ ...partes, 'xl/sharedStrings.xml': enorme })), /demasiado grande/);
 });
 
 test('las fechas de Excel, también las de Mac y las de antes de marzo de 1900', () => {
@@ -75,10 +124,14 @@ test('las fechas de Excel, también las de Mac y las de antes de marzo de 1900',
 
 test('dice qué pasa con lo que no puede leer', async () => {
   const falla = (datos: Uint8Array<ArrayBuffer>, texto: RegExp) =>
-    assert.rejects(leerArchivo(datos), (e) => e instanceof ErrorArchivo && texto.test(e.message));
+    assert.rejects(abrir(datos), (e) => e instanceof ErrorArchivo && texto.test(e.message));
   await falla(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0, 0]), /antiguo/);
   await falla(new Uint8Array([1, 0, 0, 5]), /no se puede leer/);
   await falla(bytes(''), /vacío/);
+  await falla(libro(''), /vacío/);
+  // Se mira el tamaño sin llegar a leerlo.
+  const grande = { size: 11 * 1024 * 1024, arrayBuffer: () => assert.fail('no hay que cargarlo') } as unknown as Blob;
+  await assert.rejects(leerArchivo(grande), /como mucho, 10 MB/);
   await falla(libro('').subarray(0, 200), /dañado/);
   await falla(zip({ 'content.xml': '<x/>' }), /Guárdalo como Excel/);
   await falla(libro('', { 'xl/worksheets/sheet1.xml': ' '.repeat(61 * 1024 * 1024) }), /demasiado grande/);
@@ -95,8 +148,8 @@ test('lee CSV con distintos separadores, comillas y letras de Windows', async ()
   assert.deepEqual(filas('sep=,\na,b;c\n'), [['a', 'b;c']]);
   assert.deepEqual(leerCsv('a;b\n\n"x\ny";1\nz;2').map((x) => x.n), [1, 3, 5]);
   const windows = new Uint8Array(Buffer.from('Fecha;Descripción\n1/1/2023;Batería', 'latin1'));
-  assert.deepEqual((await leerArchivo(windows))[0]!.filas[1]!.celdas, ['1/1/2023', 'Batería']);
-  assert.deepEqual((await leerArchivo(bytes('\ufeffFecha;Km\n1/1/2023;5')))[0]!.filas[0]!.celdas, ['Fecha', 'Km']);
+  assert.deepEqual((await abrir(windows)).filas[1]!.celdas, ['1/1/2023', 'Batería']);
+  assert.deepEqual((await abrir(bytes('\ufeffFecha;Km\n1/1/2023;5'))).filas[0]!.celdas, ['Fecha', 'Km']);
 });
 
 test('reconoce columnas, y lo que no conoce lo manda a las notas', () => {
@@ -138,6 +191,11 @@ test('si es día o mes lo dice la columna entera, o se pregunta', () => {
   assert.equal(f.ordenDeFechas(['3/4/2023', '4/25/2023']), 'mes');
   assert.equal(f.ordenDeFechas(['3/4/2023', '5/6/2023']), 'duda');
   assert.equal(f.ordenDeFechas(['4/4/2023', '2023-05-06']), 'dia');
+  // Con pruebas de los dos órdenes no se elige ninguno: solo valen las que no dejan duda.
+  assert.equal(f.ordenDeFechas(['13/04/26', '04/13/26', '03/04/26']), 'mezcla');
+  assert.deepEqual(['13/04/26', '04/13/26', '03/04/26', '4/4/26'].map((t) => f.leerFecha(t, 'mezcla')), ['2026-04-13', '2026-04-13', null, '2026-04-04']);
+  assert.match(leer('Fecha;Importe\n03/04/26;5', { orden: 'mezcla' })[0]!.motivo, /qué es el día/);
+  assert.equal(f.leerFecha(43829, 'dia', true), '2023-12-31');
 });
 
 test('importes en céntimos exactos, escritos a la española o a la inglesa', () => {
@@ -157,6 +215,10 @@ test('importes en céntimos exactos, escritos a la española o a la inglesa', ()
   assert.equal(n('EUR 5.00'), 500);
   assert.equal(n(',50 €'), 50);
   assert.equal(n('0,50'), 50);
+  assert.equal(n('(5,00 €) abono'), -500);
+  assert.equal(n('45,00 - pagado'), 4500);
+  assert.equal(n('45 (IVA incluido)'), 4500);
+  assert.equal(n('#DIV/0!'), null);
   // «1.234» depende de la columna.
   assert.equal(n('1.234'), 123400);
   assert.equal(n('1.234', '.'), 123);
@@ -167,6 +229,19 @@ test('importes en céntimos exactos, escritos a la española o a la inglesa', ()
   assert.equal(f.signoDecimal(['1.234', '45,60 €']), ',');
   assert.equal(f.signoDecimal(['1.234', '1.234.567']), ',');
   assert.equal(f.signoDecimal(['45.60', '45,60']), 'duda');
+  assert.equal(f.signoDecimal(['1,234', '0,500']), ',');
+  // Si nada lo aclara, hay que preguntar.
+  assert.equal(f.cifraDudosa(['12', '1.234 €', '0']), '1.234');
+  assert.equal(f.cifraDudosa(['1.234', '45,60']), null);
+  assert.equal(f.cifraDudosa([1.234, 'x', null]), null);
+});
+
+test('«$» es la moneda de la cuenta si se escribe así', () => {
+  assert.equal(f.monedaDeColumna(['$5', '$6'], 'EUR'), 'USD');
+  assert.equal(f.monedaDeColumna(['$5', '$6'], 'MXN'), 'MXN');
+  assert.equal(f.monedaDeColumna(['US$5'], 'MXN'), 'USD');
+  assert.equal(f.monedaDeColumna(['5 €'], 'MXN'), 'EUR');
+  assert.equal(f.monedaDeColumna(['5 €', '$5'], 'MXN'), null);
 });
 
 test('el tipo sale de las palabras', () => {
@@ -180,7 +255,7 @@ test('el tipo sale de las palabras', () => {
 
 const opciones: Omit<f.Opciones, 'destinos'> = {
   orden: 'dia', tipo: 'gasto', adivinarTipo: true, unidadDistancia: 'km', unidadCantidad: 'l', moneda: 'EUR', lleno: null,
-  vehiculo: null, ceroEsSinKm: false
+  vehiculo: null, ceroEsSinKm: false, desde1904: false, tresCifras: { importe: 'miles', cantidad: 'decimales' }
 };
 
 function leer(csv: string, cambios: Partial<f.Opciones> = {}): f.Leida[] {
@@ -208,6 +283,12 @@ test('un Excel casero: repostajes, trabajos, lecturas y la fila del total', () =
   });
   assert.equal(leidas[1]!.registro!.notas, 'Factura: F-12');
   assert.equal(leidas[5]!.n, 7);
+});
+
+test('un error de Excel en una columna que se usa para la fila', () => {
+  const leidas = leer('Fecha;Concepto;Importe;Media\n25/01/2023;Aceite;#¡VALOR!;1\n26/01/2023;Peaje;5;#¡DIV/0!');
+  assert.equal(leidas[0]!.motivo, 'En «Importe» pone #¡VALOR!');
+  assert.equal(leidas[1]!.registro!.notas, 'Media: #¡DIV/0!');
 });
 
 test('los repostajes de LubeLogger, con el que falta sin inventar consumo', () => {
@@ -243,7 +324,7 @@ test('marca lo que ya estaba, y cada apunte tapa una sola fila', () => {
   const leidas = leer(
     'Fecha;Concepto;Importe;Km\n25/01/2023;Peaje;1,90;\n25/01/2023;Peaje;1,90;\n26/01/2023;Aceite;50;90.000\n26/01/2023;Frenos;50;90.000\n27/01/2023;;;91.000'
   );
-  const base = { unidad_distancia: 'km', cantidad_milesimas: null, unidad_cantidad: null, moneda: 'EUR' } as const;
+  const base = { unidad_distancia: 'km', cantidad_milesimas: null, unidad_cantidad: null, moneda: 'EUR', proveedor: null, notas: null } as const;
   const marcadas = f.marcarRepetidas(leidas, [
     { ...base, tipo: 'gasto', fecha: '2023-01-25', titulo: 'peaje', odometro: null, importe_centimos: 190 },
     { ...base, tipo: 'mantenimiento', fecha: '2023-01-26', titulo: 'Aceite', odometro: 90000, importe_centimos: 5000 },
@@ -253,6 +334,21 @@ test('marca lo que ya estaba, y cada apunte tapa una sola fila', () => {
   // Importar dos veces lo mismo no deja nada nuevo.
   const apuntados = leidas.map((l) => l.registro!);
   assert.ok(f.marcarRepetidas(leidas, apuntados).every((l) => l.repetida));
+});
+
+test('de otro tipo es solo una sospecha, y sin cifras cuenta el texto', () => {
+  const base = { unidad_distancia: 'km', cantidad_milesimas: null, unidad_cantidad: null, moneda: 'EUR', proveedor: null, notas: null } as const;
+  const leidas = leer('Fecha;Importe;Km\n25/01/2023;50;90.000');
+  const conReparacion = f.marcarRepetidas(leidas, [
+    { ...base, tipo: 'reparacion', fecha: '2023-01-25', titulo: 'Correa', odometro: 90000, importe_centimos: 5000 }
+  ]);
+  assert.deepEqual([conReparacion[0]!.repetida, conReparacion[0]!.parecida], [false, true]);
+  assert.match(f.avisosDe(conReparacion, '2026-12-22').join(), /Fila 2: ya hay un apunte parecido/);
+  // El trabajo y la lectura que LubeLogger apunta con los mismos kilómetros.
+  const dos = leer('Fecha;Concepto;Importe;Km\n25/01/2023;Aceite;50;90.000\n25/01/2023;;;90.000');
+  assert.ok(f.marcarRepetidas(dos, [dos[0]!.registro!]).every((l) => l.repetida));
+  const solas = leer('Fecha;Concepto\n25/01/2023;Aceite\n25/01/2023;Frenos');
+  assert.deepEqual(f.marcarRepetidas(solas, [solas[0]!.registro!]).map((l) => [l.repetida, l.parecida]), [[true, false], [false, false]]);
 });
 
 test('avisa de lo raro sin impedirlo', () => {

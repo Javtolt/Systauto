@@ -2,11 +2,12 @@
 // estaba ya apuntado. Lo que no se entiende se dice; no se inventa ni se pierde en silencio.
 import { convertir } from '../calculos.ts';
 import type { Registro, Unidad } from '../modelos.ts';
-import { ErrorArchivo, fechaDeExcel, type Celda, type Fila } from './archivo.ts';
+import { ErrorArchivo, esIlegible, fechaDeExcel, type Celda, type Fila } from './archivo.ts';
 
 export type Tipo = 'repostaje' | 'mantenimiento' | 'reparacion' | 'gasto' | 'lectura';
 export type UnidadCantidad = 'l' | 'gal_us' | 'gal_uk' | 'kwh';
-export type OrdenFecha = 'dia' | 'mes';
+/** `mezcla`: el archivo trae de los dos, y solo valen las fechas que no dejan duda. */
+export type OrdenFecha = 'dia' | 'mes' | 'mezcla';
 
 /** Lo que se manda al servidor por cada fila. */
 export interface Nuevo {
@@ -159,20 +160,27 @@ function fechaReal(anio: number, mes: number, dia: number): string | null {
 }
 
 /** `null` si no se entiende o no existe. Las horas se descartan. */
-export function leerFecha(celda: Celda, orden: OrdenFecha): string | null {
-  if (typeof celda === 'number') return celda >= 10_000 && celda < 80_000 ? leerFecha(fechaDeExcel(celda), orden) : null;
+export function leerFecha(celda: Celda, orden: OrdenFecha, desde1904 = false): string | null {
+  if (typeof celda === 'number') {
+    return celda >= 10_000 && celda < 80_000 ? leerFecha(fechaDeExcel(celda, desde1904), orden) : null;
+  }
   const t = (celda ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim().replace(/^[a-z]+\.?,\s*/, '');
   let m = /^(\d{4})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{1,2})(?!\d)/.exec(t);
   if (m) return fechaReal(+m[1]!, +m[2]!, +m[3]!);
   m = NUMERICA.exec(t);
-  if (m) return orden === 'dia' ? fechaReal(+m[3]!, +m[2]!, +m[1]!) : fechaReal(+m[3]!, +m[1]!, +m[2]!);
+  if (m) {
+    const comoDia = fechaReal(+m[3]!, +m[2]!, +m[1]!);
+    const comoMes = fechaReal(+m[3]!, +m[1]!, +m[2]!);
+    if (orden !== 'mezcla') return orden === 'dia' ? comoDia : comoMes;
+    return comoDia && comoMes && comoDia !== comoMes ? null : (comoDia ?? comoMes);
+  }
   m = /^(\d{1,2})[\s\-/.]*(?:de\s+)?([a-z]{3,})[\s\-/.,]*(?:del?\s+)?(\d{4}|\d{2})(?!\d)/.exec(t);
   if (m) return fechaReal(+m[3]!, mesDe(m[2]!), +m[1]!);
   m = /^([a-z]{3,})\.?\s+(\d{1,2}),?\s+(\d{4})(?!\d)/.exec(t);
   return m ? fechaReal(+m[3]!, mesDe(m[1]!), +m[2]!) : null;
 }
 
-/** Si «03/04» es 3 de abril o 4 de marzo, mirando toda la columna. `duda`: ninguna fecha lo aclara. */
+/** Si «03/04» es 3 de abril o 4 de marzo, mirando toda la columna. `duda`: ninguna fecha lo aclara. `mezcla`: unas dicen una cosa y otras la contraria. */
 export function ordenDeFechas(celdas: Celda[]): OrdenFecha | 'duda' {
   let dia = 0;
   let mes = 0;
@@ -184,13 +192,22 @@ export function ordenDeFechas(celdas: Celda[]): OrdenFecha | 'duda' {
     else if (+m[2]! > 12) mes++;
     else if (m[1] !== m[2]) dudosas++;
   }
-  if (dia || mes) return mes > dia ? 'mes' : 'dia';
+  if (dia && mes) return 'mezcla';
+  if (dia || mes) return mes ? 'mes' : 'dia';
   return dudosas ? 'duda' : 'dia';
 }
 
 // --- Números ---
 
-const NUMERO = /^([^\d]*?)(\d{1,3}(?:[ '’\u00a0\u202f]\d{3})+(?:[.,]\d+)?|\d[\d.,]*\d|\d|[.,]\d+)[^\d]*$/;
+const NUMERO = /^([^\d]*?)(\d{1,3}(?:[ '’\u00a0\u202f]\d{3})+(?:[.,]\d+)?|\d[\d.,]*\d|\d|[.,]\d+)([^\d]*)$/;
+/** «5- €», «5 EUR-»; pero no «45,00 - pagado». */
+const MENOS_DETRAS = /^\s*(?:[€$£]|[a-z]{3})?\s*[-−]\s*(?:[€$£]|[a-z]{3})?\s*$/i;
+
+/** «1.234»: sin más pistas, tanto mil doscientos treinta y cuatro como uno con tres decimales. */
+const esDudoso = (n: string): boolean => /^[1-9]\d{0,2}[.,]\d{3}$/.test(n);
+
+const cifrasDe = (celda: Celda): string | null =>
+  typeof celda === 'string' ? (NUMERO.exec(celda)?.[2]?.replace(/[ '’\u00a0\u202f]/g, '') ?? null) : null;
 
 export type Decimal = ',' | '.' | 'duda' | null;
 
@@ -198,17 +215,21 @@ export type Decimal = ',' | '.' | 'duda' | null;
 export function signoDecimal(celdas: Celda[]): Decimal {
   const vistos = new Set<string>();
   for (const c of celdas) {
-    const n = typeof c === 'string' ? NUMERO.exec(c)?.[2] : null;
+    const n = cifrasDe(c);
     if (!n) continue;
     const ultimo = Math.max(n.lastIndexOf(','), n.lastIndexOf('.'));
     if (ultimo < 0) continue;
     const signo = n[ultimo]!;
     const otro = signo === ',' ? '.' : ',';
     if (n.split(signo).length > 2) vistos.add(otro);
-    else if (n.includes(otro) || n.length - ultimo - 1 !== 3) vistos.add(signo);
+    else if (!esDudoso(n)) vistos.add(signo);
   }
   return vistos.size > 1 ? 'duda' : ((([...vistos][0] as Decimal) ?? null));
 }
+
+/** El primer valor que no se sabe leer porque nada en la columna lo aclara: hay que preguntarlo. `null` si no hay. */
+export const cifraDudosa = (celdas: Celda[]): string | null =>
+  signoDecimal(celdas) === null ? (celdas.map(cifrasDe).find((n) => n !== null && esDudoso(n)) ?? null) : null;
 
 /**
  * Un número escrito («1.234,56 €», «$45.67», «(5,00)») en unidades de 10^-`decimales`, redondeado, sin pasar por coma
@@ -230,20 +251,20 @@ export function leerNumero(
     negativo = t.startsWith('-');
     [entera = '', resto = ''] = t.replace('-', '').split('.') as [string, string?];
   } else {
-    const m = NUMERO.exec(celda ?? '');
+    // «#¡DIV/0!» no es un cero.
+    const m = esIlegible(celda) ? null : NUMERO.exec(celda ?? '');
     if (!m) return null;
     // El signo puede ir antes o después de la moneda: «-5 €», «€ -5», «5- €». También el menos tipográfico.
-    negativo = /[-−]/.test(m[1]!) || /^\s*\(.*\)\s*$/.test(celda!) || /\d\s*[-−]\s*\D*$/.test(celda!);
-    const n = m[2]!.replace(/[ '’\u00a0\u202f]/g, '');
+    negativo = /[-−]/.test(m[1]!) || (/\([^)]*$/.test(m[1]!) && /^[^(]*\)/.test(m[3]!)) || MENOS_DETRAS.test(m[3]!);
+    const n = cifrasDe(celda)!;
     const ultimo = Math.max(n.lastIndexOf(','), n.lastIndexOf('.'));
     const signo = n[ultimo];
     let corte = ultimo;
     if (signo) {
       const otro = signo === ',' ? '.' : ',';
       const veces = n.split(signo).length - 1;
-      const detras = n.length - ultimo - 1;
       if (veces > 1) corte = n.includes(otro) ? -2 : -1;
-      else if (!n.includes(otro) && detras === 3 && /^[1-9]\d{0,2}$/.test(n.slice(0, ultimo))) {
+      else if (esDudoso(n)) {
         if (decimal === 'duda') return null;
         const esDecimal = decimal ? decimal === signo : siDuda === 'decimales';
         if (!esDecimal) corte = -1;
@@ -264,14 +285,19 @@ export function leerNumero(
 
 const SIMBOLOS: [RegExp, string][] = [[/€|\beur(os?)?\b/i, 'EUR'], [/£|\bgbp\b/i, 'GBP'], [/\$|\busd\b/i, 'USD']];
 
-const monedaDe = (celda: Celda): string | null => {
+/** Las que también se escriben con «$». */
+const CON_DOLAR = ['MXN', 'ARS', 'CLP', 'COP', 'UYU', 'DOP', 'CAD', 'AUD', 'NZD', 'HKD', 'SGD'];
+
+/** `propia`: la moneda de quien importa. Un «$» a secas es la suya si se escribe así. */
+const monedaDe = (celda: Celda, propia: string): string | null => {
   const t = String(celda ?? '');
-  return SIMBOLOS.find(([s]) => s.test(t))?.[1] ?? null;
+  const moneda = SIMBOLOS.find(([s]) => s.test(t))?.[1] ?? null;
+  return moneda === 'USD' && CON_DOLAR.includes(propia) && !/\busd\b|\bus\$/i.test(t) ? propia : moneda;
 };
 
 /** La moneda de los símbolos de una columna, si todos dicen la misma. */
-export function monedaDeColumna(celdas: Celda[]): string | null {
-  const vistas = new Set(celdas.map(monedaDe).filter((m) => m !== null));
+export function monedaDeColumna(celdas: Celda[], propia: string): string | null {
+  const vistas = new Set(celdas.map((c) => monedaDe(c, propia)).filter((m) => m !== null));
   return vistas.size === 1 ? [...vistas][0]! : null;
 }
 
@@ -308,6 +334,10 @@ export interface Opciones {
   vehiculo: string | null;
   /** LubeLogger pone un cero cuando no se apuntaron los kilómetros. */
   ceroEsSinKm: boolean;
+  /** El Excel cuenta los días desde 1904. */
+  desde1904: boolean;
+  /** Qué es «1.234» si la columna no lo aclara. */
+  tresCifras: { importe: 'miles' | 'decimales'; cantidad: 'miles' | 'decimales' };
 }
 
 export interface Leida {
@@ -317,6 +347,8 @@ export interface Leida {
   motivo: string;
   /** Ya estaba apuntado en Systauto. */
   repetida: boolean;
+  /** Coincide con uno ya apuntado de otro tipo: puede ser el mismo o no. */
+  parecida: boolean;
 }
 
 export function columna(filas: Fila[], destinos: Destino[], destino: Destino): Celda[] {
@@ -355,7 +387,7 @@ export function convertirFilas(filas: Fila[], cabecera: Celda[], o: Opciones): L
     odometro: signoDecimal(columna(filas, o.destinos, 'odometro'))
   };
   // Con un solo signo en toda la columna manda la moneda elegida («$» puede ser de muchos países).
-  const signos = new Set(columna(filas, o.destinos, 'importe').map(monedaDe).filter(Boolean));
+  const signos = new Set(columna(filas, o.destinos, 'importe').map((c) => monedaDe(c, o.moneda)).filter(Boolean));
   const conCantidad = o.destinos.includes('lleno') || o.destinos.includes('parcial');
 
   return filas.flatMap((fila): Leida[] => {
@@ -364,23 +396,29 @@ export function convertirFilas(filas: Fila[], cabecera: Celda[], o: Opciones): L
       const c = i < 0 ? null : (fila.celdas[i] ?? null);
       return typeof c === 'string' && SIN_DATO.test(c) ? null : c;
     };
-    const mal = (motivo: string): Leida[] => [{ n: fila.n, registro: null, motivo, repetida: false }];
+    const mal = (motivo: string): Leida[] => [{ n: fila.n, registro: null, motivo, repetida: false, parecida: false }];
 
     if (o.vehiculo !== null && String(celda('vehiculo') ?? '').trim() !== o.vehiculo) return [];
 
     const fechaEscrita = celda('fecha');
     if (fechaEscrita === null) return mal('No tiene fecha');
-    const fecha = leerFecha(fechaEscrita, o.orden);
+    // Un error de Excel no es una celda vacía: sin el dato, el apunte entraría incompleto y nadie lo notaría.
+    const rota = o.destinos.findIndex((d, i) => d !== 'a_notas' && d !== 'nada' && esIlegible(fila.celdas[i] ?? null));
+    if (rota >= 0) return mal(`En «${textoDe(cabecera[rota] ?? null) || `Columna ${rota + 1}`}» pone ${textoDe(fila.celdas[rota]!)}`);
+    const fecha = leerFecha(fechaEscrita, o.orden, o.desde1904);
+    if (!fecha && o.orden === 'mezcla' && leerFecha(fechaEscrita, 'dia')) {
+      return mal(`No se sabe qué es el día y qué el mes en «${textoDe(fechaEscrita)}»`);
+    }
     if (!fecha) return mal(`No se entiende la fecha «${textoDe(fechaEscrita)}»`);
 
     const importeEscrito = celda('importe');
-    const importe = importeEscrito === null ? null : leerNumero(importeEscrito, 2, decimales.importe, 'miles');
+    const importe = importeEscrito === null ? null : leerNumero(importeEscrito, 2, decimales.importe, o.tresCifras.importe);
     if (importeEscrito !== null && importe === null) return mal(`No se entiende el importe «${textoDe(importeEscrito)}»`);
     if (importe !== null && importe < 0) return mal('El importe es negativo');
     if (importe !== null && importe > 10_000_000_000) return mal('El importe es demasiado grande');
 
     const cantidadEscrita = celda('cantidad');
-    let cantidad = cantidadEscrita === null ? null : leerNumero(cantidadEscrita, 3, decimales.cantidad, 'decimales');
+    let cantidad = cantidadEscrita === null ? null : leerNumero(cantidadEscrita, 3, decimales.cantidad, o.tresCifras.cantidad);
     if (cantidadEscrita !== null && cantidad === null) return mal(`No se entiende la cantidad «${textoDe(cantidadEscrita)}»`);
     if (cantidad === 0) cantidad = null;
     if (cantidad !== null && (cantidad < 0 || cantidad > 10_000_000)) return mal('La cantidad no es posible');
@@ -395,10 +433,10 @@ export function convertirFilas(filas: Fila[], cabecera: Celda[], o: Opciones): L
     let moneda = o.moneda;
     const escrita = celda('moneda');
     if (escrita !== null) {
-      const codigo = monedaDe(escrita) ?? textoDe(escrita).toUpperCase();
+      const codigo = monedaDe(escrita, o.moneda) ?? textoDe(escrita).toUpperCase();
       if (!/^[A-Z]{3}$/.test(codigo)) return mal(`No se entiende la moneda «${textoDe(escrita)}»`);
       moneda = codigo;
-    } else if (signos.size > 1) moneda = monedaDe(importeEscrito) ?? o.moneda;
+    } else if (signos.size > 1) moneda = monedaDe(importeEscrito, o.moneda) ?? o.moneda;
 
     let titulo: string | null = textoDe(celda('titulo')) || null;
     let proveedor: string | null = textoDe(celda('proveedor')) || null;
@@ -449,6 +487,7 @@ export function convertirFilas(filas: Fila[], cabecera: Celda[], o: Opciones): L
       n: fila.n,
       motivo: '',
       repetida: false,
+      parecida: false,
       registro: {
         tipo, fecha, titulo, proveedor, notas: nota || null, odometro,
         unidad_distancia: o.unidadDistancia,
@@ -466,14 +505,16 @@ export function convertirFilas(filas: Fila[], cabecera: Celda[], o: Opciones): L
 
 type Comparable = Pick<
   Registro,
-  'tipo' | 'fecha' | 'titulo' | 'odometro' | 'unidad_distancia' | 'importe_centimos' | 'moneda' | 'cantidad_milesimas' | 'unidad_cantidad'
+  'tipo' | 'fecha' | 'titulo' | 'proveedor' | 'notas' | 'odometro' | 'unidad_distancia' | 'importe_centimos' | 'moneda' | 'cantidad_milesimas' | 'unidad_cantidad'
 >;
 
-/** Del mismo día. Lo que falta en uno de los dos no cuenta en contra, pero hacen falta al menos dos datos iguales. */
+const km = (r: Comparable) => (r.odometro === null ? null : convertir(r.odometro, r.unidad_distancia, 'km'));
+
+/**
+ * Del mismo día, sin mirar el tipo. Lo que falta en uno de los dos no cuenta en contra, pero hacen falta al menos dos
+ * datos iguales, o que lo escrito sea idéntico.
+ */
 function esElMismo(a: Comparable, b: Comparable): boolean {
-  const km = (r: Comparable) => (r.odometro === null ? null : convertir(r.odometro, r.unidad_distancia, 'km'));
-  // LubeLogger apunta además una lectura por cada trabajo: si esos kilómetros ya están ese día, sobra.
-  if (a.tipo === 'lectura') return km(a) === km(b);
   let iguales = 0;
   const datos: [unknown, unknown][] = [
     [a.importe_centimos === null ? null : `${a.importe_centimos} ${a.moneda}`, b.importe_centimos === null ? null : `${b.importe_centimos} ${b.moneda}`],
@@ -485,6 +526,10 @@ function esElMismo(a: Comparable, b: Comparable): boolean {
     if (x !== y) return false;
     iguales++;
   }
+  // Sin importe, cantidad ni kilómetros en ninguno, solo queda el texto.
+  if (datos.every(([x, y]) => x === null && y === null)) {
+    return a.titulo === b.titulo && a.proveedor === b.proveedor && a.notas === b.notas;
+  }
   if (!a.titulo || !b.titulo) return iguales >= 2;
   // Dos trabajos distintos de la misma visita al taller pueden costar lo mismo.
   return llano(a.titulo) === llano(b.titulo) ? iguales >= 1 : iguales === 3;
@@ -493,15 +538,24 @@ function esElMismo(a: Comparable, b: Comparable): boolean {
 /** Marca las que ya están apuntadas. Cada apunte solo tapa una fila: dos peajes iguales el mismo día son dos. */
 export function marcarRepetidas(leidas: Leida[], apuntados: Comparable[]): Leida[] {
   const porDia = Map.groupBy(apuntados, (r) => r.fecha);
-  return leidas.map((l) => {
+  const libres = new Map([...porDia].map(([dia, rs]) => [dia, [...rs]]));
+  const marcadas = leidas.map((l) => {
     const r = l.registro;
-    const delDia = r && porDia.get(r.fecha);
-    if (!delDia) return l;
-    const i = delDia.findIndex((a) => esElMismo(r, a));
+    if (!r) return l;
+    if (r.tipo === 'lectura') {
+      // LubeLogger apunta además una lectura por cada trabajo: si esos kilómetros ya están ese día, sobra.
+      return porDia.get(r.fecha)?.some((a) => km(a) === km(r)) ? { ...l, repetida: true } : l;
+    }
+    const delDia = libres.get(r.fecha) ?? [];
+    const i = delDia.findIndex((a) => a.tipo === r.tipo && esElMismo(r, a));
     if (i < 0) return l;
-    if (r.tipo !== 'lectura') delDia.splice(i, 1);
+    delDia.splice(i, 1);
     return { ...l, repetida: true };
   });
+  // El tipo a veces se supone: si solo falla eso, se dice, pero no se deja fuera sin preguntar.
+  return marcadas.map((l) =>
+    l.registro && !l.repetida && libres.get(l.registro.fecha)?.some((a) => esElMismo(l.registro!, a)) ? { ...l, parecida: true } : l
+  );
 }
 
 /** Cosas que se pueden importar pero conviene mirar antes. */
@@ -513,6 +567,11 @@ export function avisosDe(leidas: Leida[], hoy: string): string[] {
 
   const futuras = filas.filter((l) => l.registro.fecha > hoy).map((l) => l.n);
   if (futuras.length) avisos.push(`${lista(futuras)}: la fecha aún no ha llegado.`);
+
+  const parecidas = filas.filter((l) => l.parecida).map((l) => l.n);
+  if (parecidas.length) {
+    avisos.push(`${lista(parecidas)}: ya hay un apunte parecido de otro tipo. Si es el mismo, desmárcalo aquí para no tenerlo dos veces.`);
+  }
 
   const bajan: number[] = [];
   let anterior: Nuevo | null = null;

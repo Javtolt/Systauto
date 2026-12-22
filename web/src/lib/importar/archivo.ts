@@ -12,7 +12,16 @@ export interface Fila {
 
 export interface Hoja {
   nombre: string;
-  /** Sin las filas vacías. */
+  /** Los Excel de Mac antiguos cuentan los días desde 1904. */
+  desde1904: boolean;
+  /** Sin las filas vacías. Se lee al pedirla: un libro puede traer muchas hojas grandes que no hacen falta. */
+  leer: () => Promise<Fila[]>;
+}
+
+export interface Libro {
+  hojas: Hoja[];
+  /** La primera hoja con algo dentro, y sus filas. */
+  n: number;
   filas: Fila[];
 }
 
@@ -20,23 +29,39 @@ export interface Hoja {
 export class ErrorArchivo extends Error {}
 
 export const MAX_ARCHIVO = 10 * 1024 * 1024;
-/** Lo que puede ocupar cada parte del Excel una vez descomprimida. */
-const MAX_PARTE = 60 * 1024 * 1024;
+/** Lo que puede ocupar, una vez descomprimido, todo lo que hace falta para leer una hoja. */
+const MAX_DESCOMPRIMIDO = 60 * 1024 * 1024;
 const MAX_FILAS = 20_000;
 const MAX_COLUMNAS = 100;
 
-export async function leerArchivo(datos: Uint8Array<ArrayBuffer>): Promise<Hoja[]> {
-  if (datos.length > MAX_ARCHIVO) throw new ErrorArchivo('El archivo es demasiado grande: como mucho, 10 MB.');
+/**
+ * Así llega una celda con un error de Excel («#N/A», «#¡DIV/0!»), también en un CSV, o con un valor que no se puede leer.
+ * No es una celda vacía: quien la use tiene que decirlo.
+ */
+export const esIlegible = (celda: Celda): boolean =>
+  typeof celda === 'string' && /^#(?:[¡¿].+|N\/[AD]|[A-Z_/0]+[!?])$/.test(celda.trim());
+const SIN_CALCULAR = '#¡FÓRMULA SIN CALCULAR!';
+const ILEGIBLE = '#¡VALOR ILEGIBLE!';
+
+export async function leerArchivo(archivo: Blob): Promise<Libro> {
+  // Antes de cargarlo en memoria.
+  if (archivo.size > MAX_ARCHIVO) throw new ErrorArchivo('El archivo es demasiado grande: como mucho, 10 MB.');
+  const datos = new Uint8Array(await archivo.arrayBuffer());
   const empieza = (...bytes: number[]) => bytes.every((b, i) => datos[i] === b);
   let hojas: Hoja[];
   if (empieza(0x50, 0x4b, 0x03, 0x04)) hojas = await leerXlsx(datos);
   else if (empieza(0xd0, 0xcf, 0x11, 0xe0)) {
     throw new ErrorArchivo('Es un Excel antiguo (.xls) o con contraseña. Ábrelo y guárdalo como .xlsx, sin contraseña.');
-  } else hojas = [{ nombre: '', filas: leerCsv(descodificar(datos)) }];
+  } else {
+    const filas = leerCsv(descodificar(datos));
+    hojas = [{ nombre: '', desde1904: false, leer: async () => filas }];
+  }
 
-  hojas = hojas.filter((h) => h.filas.length);
-  if (!hojas.length) throw new ErrorArchivo('El archivo está vacío.');
-  return hojas;
+  for (const [n, hoja] of hojas.entries()) {
+    const filas = await hoja.leer();
+    if (filas.length) return { hojas, n, filas };
+  }
+  throw new ErrorArchivo('El archivo está vacío.');
 }
 
 function anadir(filas: Fila[], n: number, celdas: Celda[]): void {
@@ -126,9 +151,10 @@ function* trocear(texto: string, separador: string): Generator<{ n: number; camp
 
 async function leerXlsx(datos: Uint8Array<ArrayBuffer>): Promise<Hoja[]> {
   const partes = indiceZip(datos);
-  const texto = async (nombre: string) => {
+  const cupo = { queda: MAX_DESCOMPRIMIDO };
+  const texto = async (nombre: string, limite = cupo) => {
     const parte = partes.get(nombre);
-    return parte ? new TextDecoder().decode(await descomprimir(datos, parte)) : '';
+    return parte ? new TextDecoder().decode(await descomprimir(datos, parte, limite)) : '';
   };
   const libro = await texto('xl/workbook.xml');
   if (!libro) throw new ErrorArchivo('Ese archivo no se puede leer. Guárdalo como Excel (.xlsx) o como CSV.');
@@ -141,16 +167,25 @@ async function leerXlsx(datos: Uint8Array<ArrayBuffer>): Promise<Hoja[]> {
   );
   const compartidos = etiquetas(await texto('xl/sharedStrings.xml'), 'si').map((e) => textoDe(e.dentro));
   const esFecha = estilosDeFecha(await texto('xl/styles.xml'));
-  const desde1904 = /<(?:\w+:)?workbookPr\b[^>]*\bdate1904="(?:1|true)"/.test(libro);
+  const desde1904 = /^(?:1|true)$/.test(atributo(etiquetas(libro, 'workbookPr')[0]?.atributos ?? '', 'date1904') ?? '');
 
-  const hojas: Hoja[] = [];
-  for (const { atributos } of etiquetas(libro, 'sheet')) {
-    if (atributo(atributos, 'state')?.toLowerCase().includes('hidden')) continue;
-    const destino = enlaces.get(atributo(atributos, 'id')) ?? '';
-    const xml = await texto(destino.startsWith('/') ? destino.slice(1) : `xl/${destino}`);
+  return etiquetas(libro, 'sheet')
+    .filter(({ atributos }) => !atributo(atributos, 'state')?.toLowerCase().includes('hidden'))
+    .map(({ atributos }) => ({
+      nombre: atributo(atributos, 'name') ?? '',
+      desde1904,
+      leer: () => leerHoja(enlaces.get(atributo(atributos, 'id')) ?? '')
+    }));
+
+  async function leerHoja(destino: string): Promise<Fila[]> {
+    // Lo normal es una ruta desde «xl/»; algunos programas la escriben entera, con barra delante o sin ella.
+    const nombre = [destino.startsWith('/') ? destino.slice(1) : `xl/${destino.replace(/^\.\//, '')}`, destino].find((x) => partes.has(x));
+    if (!nombre) throw new ErrorArchivo(ROTO);
+    // Cada hoja gasta de lo que dejaron las partes comunes, no de lo que gastó otra hoja.
+    const xml = await texto(nombre, { ...cupo });
     const filas: Fila[] = [];
     let n = 0;
-    for (const fila of etiquetas(xml, 'row')) {
+    for (const fila of recorrer(xml, 'row')) {
       n = Number(atributo(fila.atributos, 'r')) || n + 1;
       const celdas: Celda[] = [];
       let columna = -1;
@@ -160,21 +195,22 @@ async function leerXlsx(datos: Uint8Array<ArrayBuffer>): Promise<Hoja[]> {
       }
       anadir(filas, n, celdas);
     }
-    hojas.push({ nombre: atributo(atributos, 'name') ?? '', filas });
+    return filas;
   }
-  return hojas;
 
   function valor(atributos: string, dentro: string): Celda {
     const tipo = atributo(atributos, 't');
     if (tipo === 'inlineStr') return textoDe(dentro).trim() || null;
     const v = etiquetas(dentro, 'v')[0]?.dentro;
-    if (!v || tipo === 'e') return null;
-    if (tipo === 's') return compartidos[Number(v)]?.trim() || null;
+    // Una fórmula que da un texto vacío es una celda vacía; sin resultado guardado, no se sabe qué valía.
+    if (!v) return tipo !== 'str' && etiquetas(dentro, 'f').length ? SIN_CALCULAR : null;
+    if (tipo === 'e') return esIlegible(sinEscapes(v)) ? sinEscapes(v).trim() : ILEGIBLE;
+    if (tipo === 's') return (compartidos[Number(v)] ?? ILEGIBLE).trim() || null;
     if (tipo === 'b') return v === '1' ? 'sí' : 'no';
     if (tipo === 'd') return v.slice(0, 10);
     if (tipo === 'str') return sinEscapes(v).trim() || null;
     const numero = Number(v);
-    if (!Number.isFinite(numero)) return null;
+    if (!Number.isFinite(numero)) return ILEGIBLE;
     return numero >= 1 && esFecha[Number(atributo(atributos, 's') ?? 0)] ? fechaDeExcel(numero, desde1904) : numero;
   }
 }
@@ -213,14 +249,16 @@ function numeroDeColumna(celda: string | undefined): number | undefined {
 
 // El XML de un Excel lo escribe un programa y es siempre igual de simple: no hace falta más.
 
-function etiquetas(xml: string, nombre: string): { atributos: string; dentro: string }[] {
+const etiquetas = (xml: string, nombre: string) => [...recorrer(xml, nombre)];
+
+function* recorrer(xml: string, nombre: string): Generator<{ atributos: string; dentro: string }> {
   const patron = new RegExp(`<(?:\\w+:)?${nombre}(?=[\\s/>])([^>]*?)(?:/>|>([\\s\\S]*?)</(?:\\w+:)?${nombre}>)`, 'g');
-  return Array.from(xml.matchAll(patron), (m) => ({ atributos: m[1] ?? '', dentro: m[2] ?? '' }));
+  for (const m of xml.matchAll(patron)) yield { atributos: m[1] ?? '', dentro: m[2] ?? '' };
 }
 
 const atributo = (atributos: string, nombre: string): string | undefined => {
-  const encontrado = new RegExp(`(?:^|[\\s:])${nombre}="([^"]*)"`).exec(atributos)?.[1];
-  return encontrado === undefined ? undefined : sinEscapes(encontrado);
+  const m = new RegExp(`(?:^|[\\s:])${nombre}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`).exec(atributos);
+  return m ? sinEscapes(m[1] ?? m[2] ?? '') : undefined;
 };
 
 /** El texto de una celda puede ir en trozos con distinto formato; `rPh` es la pronunciación japonesa. */
@@ -277,20 +315,29 @@ function indiceZip(datos: Uint8Array<ArrayBuffer>): Map<string, Parte> {
   return partes;
 }
 
-async function descomprimir(datos: Uint8Array<ArrayBuffer>, parte: Parte): Promise<Uint8Array> {
+async function descomprimir(datos: Uint8Array<ArrayBuffer>, parte: Parte, cupo: { queda: number }): Promise<Uint8Array> {
   const vista = new DataView(datos.buffer, datos.byteOffset, datos.byteLength);
   try {
+    if (vista.getUint32(parte.cabecera, true) !== 0x04034b50) throw new RangeError();
     const inicio = parte.cabecera + 30 + vista.getUint16(parte.cabecera + 26, true) + vista.getUint16(parte.cabecera + 28, true);
+    if (inicio + parte.tamano > datos.length) throw new RangeError();
     const contenido = datos.subarray(inicio, inicio + parte.tamano);
-    if (!parte.comprimida) return contenido;
+    const gastar = (bytes: number) => {
+      cupo.queda -= bytes;
+      if (cupo.queda < 0) throw new ErrorArchivo('El Excel es demasiado grande. Deja solo las filas que quieras importar.');
+    };
+    if (!parte.comprimida) {
+      gastar(contenido.length);
+      return contenido;
+    }
     const trozos: Uint8Array<ArrayBuffer>[] = [];
-    let total = 0;
     const lector = new Blob([contenido]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
     for (let r = await lector.read(); !r.done; r = await lector.read()) {
-      total += r.value.length;
-      if (total > MAX_PARTE) {
+      try {
+        gastar(r.value.length);
+      } catch (e) {
         void lector.cancel();
-        throw new ErrorArchivo('El Excel es demasiado grande. Deja solo las filas que quieras importar.');
+        throw e;
       }
       trozos.push(r.value);
     }

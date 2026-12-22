@@ -5,7 +5,7 @@
   import { sesion } from '../sesion.svelte.ts';
   import { deshacer, listar, type Importacion } from './api.ts';
 
-  let { vehiculo, alDeshacer }: { vehiculo: string; alDeshacer: () => void } = $props();
+  let { vehiculo }: { vehiculo: string } = $props();
 
   let hechas = $state.raw<Importacion[]>([]);
   let confirmando = $state('');
@@ -30,7 +30,6 @@
     error = '';
     try {
       await sesion.guardar((token) => deshacer(token, id));
-      alDeshacer();
       confirmando = '';
     } catch (e) {
       error = e instanceof ErrorApi ? e.message : 'Algo ha fallado. Recarga la página.';

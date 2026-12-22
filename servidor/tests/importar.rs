@@ -194,3 +194,43 @@ async fn compartido_en_edicion_importa_y_deshace(pool: PgPool) {
     assert_eq!(codigo, StatusCode::NO_CONTENT);
     assert_eq!(cuantos(&api).await, 0);
 }
+
+#[sqlx::test(migrator = "systauto::db::MIGRACIONES")]
+async fn un_reintento_mientras_se_deshace_no_la_resucita(pool: PgPool) {
+    let (api, a, _, vehiculo) = preparar(pool).await;
+    let ruta = format!("/api/vehiculos/{vehiculo}/importaciones");
+    let id = Uuid::new_v4();
+    api.pedir(Method::POST, &ruta, Some(&a), Some(cuerpo(id))).await;
+
+    let mut borrado = api.pool().begin().await.unwrap();
+    sqlx::query("DELETE FROM importaciones WHERE id = $1")
+        .bind(id)
+        .execute(&mut *borrado)
+        .await
+        .unwrap();
+    // El borrado se confirma cuando el alta ya está esperándolo.
+    let confirmar = async {
+        loop {
+            let esperando: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database()
+                 AND wait_event_type = 'Lock' AND query LIKE 'INSERT INTO importaciones%')",
+            )
+            .fetch_one(api.pool())
+            .await
+            .unwrap();
+            if esperando {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        borrado.commit().await.unwrap();
+    };
+    let alta = api.pedir(Method::POST, &ruta, Some(&a), Some(cuerpo(id)));
+    let ((codigo, _), ()) = tokio::time::timeout(std::time::Duration::from_secs(20), async {
+        tokio::join!(alta, confirmar)
+    })
+    .await
+    .expect("el alta no llegó a esperar al borrado");
+    assert_eq!(codigo, StatusCode::CONFLICT);
+    assert_eq!(cuantos(&api).await, 0);
+}

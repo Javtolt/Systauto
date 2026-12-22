@@ -6,7 +6,7 @@
   import type { Unidad, Vehiculo } from '../modelos.ts';
   import { sesion } from '../sesion.svelte.ts';
   import { importar, MAX_FILAS } from './api.ts';
-  import { ErrorArchivo, leerArchivo, type Hoja } from './archivo.ts';
+  import { ErrorArchivo, leerArchivo, type Fila, type Libro } from './archivo.ts';
   import * as f from './filas.ts';
   import Hechas from './Hechas.svelte';
   import Selector from './Selector.svelte';
@@ -17,7 +17,8 @@
   const datos = $derived(sesion.datos!);
 
   let archivo = $state('');
-  let hojas = $state.raw<Hoja[]>([]);
+  let hojas = $state.raw<Libro['hojas']>([]);
+  let contenido = $state.raw<Fila[] | null>(null);
   let nHoja = $state('0');
   let nCabecera = $state('0');
   let destinos = $state<f.Destino[]>([]);
@@ -28,6 +29,8 @@
   let distancia = $state<Unidad | ''>('km');
   let cantidad = $state<f.UnidadCantidad | ''>('l');
   let moneda = $state('EUR');
+  /** Qué es «1.234» en los importes y en las cantidades, cuando la columna no lo aclara. */
+  let tresCifras = $state<Record<'importe' | 'cantidad', 'miles' | 'decimales' | ''>>({ importe: '', cantidad: '' });
   let lleno = $state<'si' | 'no' | 'no_se' | ''>('no_se');
   let cual = $state('');
 
@@ -38,12 +41,14 @@
   let ocupado = $state(false);
   let error = $state('');
   let hecho = $state('');
-  const SIN_ENVIO = { contenido: '', id: '' };
-  let envio = SIN_ENVIO;
+  /**
+   * Un envío que falló sin que se sepa si el servidor lo guardó. Hasta saberlo solo se puede repetir tal cual, con el
+   * mismo id: otra selección, con otro id, duplicaría lo que sí entró.
+   */
+  let pendiente = $state.raw<{ id: string; registros: f.Nuevo[] } | null>(null);
 
-  const hoja = $derived(hojas[Number(nHoja)]);
-  const cabecera = $derived(hoja?.filas[Number(nCabecera)]?.celdas ?? []);
-  const filas = $derived(hoja?.filas.slice(Number(nCabecera) + 1) ?? []);
+  const cabecera = $derived(contenido?.[Number(nCabecera)]?.celdas ?? []);
+  const filas = $derived(contenido?.slice(Number(nCabecera) + 1) ?? []);
   // Una celda de más a la derecha, sin nombre, también es una columna.
   const columnas = $derived(
     destinos
@@ -52,12 +57,20 @@
   );
   const vehiculos = $derived(f.vehiculosDe(filas, destinos));
   /** Las de Excel y las que empiezan por el año no dejan duda. */
-  const fechasEscritas = $derived(f.columna(filas, destinos, 'fecha').some((x) => typeof x === 'string' && /^\d{1,2}\D/.test(x)));
+  const fechas = $derived(f.columna(filas, destinos, 'fecha'));
+  const fechasEscritas = $derived(fechas.some((x) => typeof x === 'string' && /^\d{1,2}\D/.test(x)));
+  const mezcladas = $derived(f.ordenDeFechas(fechas) === 'mezcla');
+  const dudosas = $derived({
+    importe: f.cifraDudosa(f.columna(filas, destinos, 'importe')),
+    cantidad: f.cifraDudosa(f.columna(filas, destinos, 'cantidad'))
+  });
   const hay = (d: f.Destino) => destinos.includes(d);
 
   const falta = $derived(
     !hay('fecha') ? 'Elige qué columna lleva la fecha.'
     : !orden ? 'Elige cómo están escritas las fechas.'
+    : dudosas.importe && !tresCifras.importe ? 'Elige cómo se leen los importes.'
+    : dudosas.cantidad && !tresCifras.cantidad ? 'Elige cómo se leen las cantidades.'
     : !tipo ? 'Elige de qué pestaña de LubeLogger es.'
     : vehiculos.length > 1 && !cual ? 'Elige qué vehículo del archivo es este.'
     : ''
@@ -71,7 +84,10 @@
       unidadCantidad: cantidad,
       lleno: lleno === 'si' ? true : lleno === 'no' ? false : null,
       vehiculo: vehiculos.length > 1 ? cual : null,
-      ceroEsSinKm: pestana !== null
+      ceroEsSinKm: pestana !== null,
+      desde1904: hojas[Number(nHoja)]?.desde1904 ?? false,
+      // Con dudas no se llega aquí sin haber elegido.
+      tresCifras: { importe: tresCifras.importe || 'miles', cantidad: tresCifras.cantidad || 'decimales' }
     });
     return f.marcarRepetidas(convertidas, datos.registros[vehiculo.id] ?? []);
   });
@@ -100,11 +116,11 @@
     ocupado = true;
     try {
       // Lo repetido se busca en lo que hay ahora, no en lo que había al abrir la página.
-      const [leido] = await Promise.all([elegido.arrayBuffer().then((b) => leerArchivo(new Uint8Array(b))), sesion.cargar()]);
-      hojas = leido;
+      const [leido] = await Promise.all([leerArchivo(elegido), sesion.cargar()]);
+      hojas = leido.hojas;
       archivo = elegido.name;
-      nHoja = '0';
-      alElegirHoja();
+      nHoja = String(leido.n);
+      empezar(leido.filas);
     } catch (x) {
       olvidar();
       error = x instanceof ErrorArchivo ? x.message : 'Ese archivo no se puede leer.';
@@ -115,12 +131,29 @@
 
   function olvidar() {
     hojas = [];
+    contenido = null;
+    pendiente = null;
     archivo = '';
     error = '';
   }
 
-  function alElegirHoja() {
-    nCabecera = String(hoja ? f.buscarCabecera(hoja.filas) : 0);
+  async function alElegirHoja(n: string) {
+    nHoja = n;
+    ocupado = true;
+    try {
+      const leidas = await hojas[Number(n)]!.leer();
+      if (nHoja === n) empezar(leidas);
+    } catch (x) {
+      olvidar();
+      error = x instanceof ErrorArchivo ? x.message : 'Ese archivo no se puede leer.';
+    } finally {
+      ocupado = false;
+    }
+  }
+
+  function empezar(leidas: Fila[]) {
+    contenido = leidas;
+    nCabecera = String(f.buscarCabecera(leidas));
     alElegirCabecera();
   }
 
@@ -152,16 +185,20 @@
     const nombre = (d: f.Destino) => String(cabecera[destinos.indexOf(d)] ?? '').toLowerCase();
     if (toca('fecha')) {
       const o = f.ordenDeFechas(f.columna(filas, destinos, 'fecha'));
-      orden = o === 'duda' ? '' : o;
+      orden = o === 'duda' || o === 'mezcla' ? '' : o;
     }
     if (toca('odometro')) {
       distancia = /\b(mi|millas|miles)\b/.test(nombre('odometro')) ? 'mi' : /km|kil/.test(nombre('odometro')) ? 'km'
         : vehiculo.unidad_distancia;
     }
     if (toca('cantidad')) {
+      tresCifras.cantidad = '';
       cantidad = /kwh/.test(nombre('cantidad')) || vehiculo.combustible === 'electrico' ? 'kwh' : /gal/.test(nombre('cantidad')) ? 'gal_us' : 'l';
     }
-    if (toca('importe')) moneda = f.monedaDeColumna(f.columna(filas, destinos, 'importe')) ?? datos.cuenta.moneda;
+    if (toca('importe')) {
+      tresCifras.importe = '';
+      moneda = f.monedaDeColumna(f.columna(filas, destinos, 'importe'), datos.cuenta.moneda) ?? datos.cuenta.moneda;
+    }
   }
 
   /** Cada dato sale de una sola columna: la que lo tuviera pasa a las notas. */
@@ -173,23 +210,21 @@
   }
 
   async function enviar() {
-    const registros = elegidas.map((l) => l.registro!);
-    // Un reintento de lo mismo lleva el mismo id, y el servidor no lo duplica. Tras guardarlo o deshacerlo ya no es un
-    // reintento: el id viejo no metería nada, o lo rechazaría el servidor por borrado.
-    const contenido = JSON.stringify(registros);
-    if (envio.contenido !== contenido) envio = { contenido, id: nuevoId() };
+    const reintento = pendiente !== null;
+    const envio = pendiente ?? { id: nuevoId(), registros: elegidas.map((l) => l.registro!) };
+    const cuantos = envio.registros.length;
     ocupado = true;
     error = '';
     try {
-      await sesion.guardar((token) => importar(token, vehiculo.id, envio.id, archivo, registros));
-      envio = SIN_ENVIO;
-      hecho = `${registros.length === 1 ? 'Importado 1 apunte' : `Importados ${numero(registros.length)} apuntes`} de «${archivo}».`;
+      await sesion.guardar((token) => importar(token, vehiculo.id, envio.id, archivo, envio.registros));
+      hecho = `${cuantos === 1 ? 'Importado 1 apunte' : `Importados ${numero(cuantos)} apuntes`} de «${archivo}».`;
       olvidar();
       scrollTo({ top: 0 });
     } catch (x) {
-      error = x instanceof ErrorApi ? x.message : 'Algo ha fallado. Recarga la página.';
-      // Pudo guardarse y perderse la respuesta: entonces ahora saldrán como ya apuntados.
-      void sesion.cargar();
+      // Un rechazo (4xx) es seguro: no se guardó. Un 401 no dice nada del intento anterior.
+      const rechazado = x instanceof ErrorApi && x.estado >= 400 && x.estado < 500 && !(reintento && x.estado === 401);
+      pendiente = rechazado ? null : envio;
+      error = x instanceof ErrorApi ? x.message : 'Algo ha fallado.';
     } finally {
       ocupado = false;
     }
@@ -226,24 +261,31 @@
       <p class="suave">Desde LubeLogger: abre el vehículo y exporta a CSV cada pestaña. Aquí se importan una a una. Los recordatorios no se pueden exportar.</p>
     {/if}
   </div>
-  <label class={['boton', { ocupado }]}>
+  <label class={['boton', { ocupado: ocupado || pendiente !== null }]}>
     {archivo ? 'Cambiar' : 'Elegir archivo'}
-    <input class="oculto" type="file" accept=".xlsx,.csv,.tsv,.txt" disabled={ocupado} onchange={abrir} />
+    <input class="oculto" type="file" accept=".xlsx,.csv,.tsv,.txt" disabled={ocupado || pendiente !== null} onchange={abrir} />
   </label>
 </section>
 {#if error && !archivo}<p class="error" role="alert">{error}</p>{/if}
 
-{#if hoja}
+{#if pendiente}
+  <section class="tarjeta duda">
+    <h2>No se sabe si se ha guardado</h2>
+    <p class="pronto" role="alert">{error}</p>
+    <p class="suave">Vuelve a intentarlo antes de salir de aquí. Si los apuntes ya habían entrado, no se duplican.</p>
+    <button class="principal" disabled={ocupado} onclick={enviar}>{ocupado ? 'Importando…' : 'Reintentar'}</button>
+  </section>
+{:else if contenido}
   <section class="tarjeta tabla">
     <div class="titulo"><h2>Qué es cada columna</h2></div>
     {#if hojas.length > 1 || !pestana}
       <div class="opciones">
         {#if hojas.length > 1}
-          <Selector nombre="Hoja" opciones={hojas.map((h, i) => [String(i), h.nombre])} bind:valor={() => nHoja, (x) => ((nHoja = x), alElegirHoja())} />
+          <Selector nombre="Hoja" opciones={hojas.map((h, i) => [String(i), h.nombre])} bind:valor={() => nHoja, (x) => void alElegirHoja(x)} />
         {/if}
         <Selector
           nombre="Fila con los nombres"
-          opciones={hoja.filas.slice(0, 20).map((x, i) => [String(i), `${x.n}: ${recorte(x.celdas.filter((y) => y !== null).join(', '))}`])}
+          opciones={contenido.slice(0, 20).map((x, i) => [String(i), `${x.n}: ${recorte(x.celdas.filter((y) => y !== null).join(', '))}`])}
           bind:valor={() => nCabecera, (x) => ((nCabecera = x), alElegirCabecera())}
         />
       </div>
@@ -281,12 +323,24 @@
       {#if fechasEscritas}
         <Selector
           nombre="Fechas"
-          opciones={[['dia', 'Día/mes/año'], ['mes', 'Mes/día/año']]}
+          opciones={[['dia', 'Día/mes/año'], ['mes', 'Mes/día/año'], ...(mezcladas ? [['mezcla', 'Mezcladas: solo las claras'] as ['mezcla', string]] : [])]}
           bind:valor={orden}
           falta={!orden}
-          ayuda={orden ? '' : 'Ninguna fecha aclara si va antes el día o el mes.'}
+          ayuda={mezcladas ? 'Hay fechas escritas de las dos maneras. Revísalas.' : orden ? '' : 'Ninguna fecha aclara si va antes el día o el mes.'}
         />
       {/if}
+      {#each [['importe', 'los importes'], ['cantidad', 'las cantidades']] as const as [d, cuales] (d)}
+        {const cifra = $derived(dudosas[d])}
+        {#if cifra}
+          <Selector
+            nombre="«{cifra}» en {cuales} es"
+            opciones={[['miles', cifra.replace(/[.,]/, '')], ['decimales', `${cifra.replace(/[.,]/, ',')} (con decimales)`]]}
+            bind:valor={tresCifras[d]}
+            falta={!tresCifras[d]}
+            ayuda={tresCifras[d] ? '' : 'Nada en la columna aclara si el signo separa miles o decimales.'}
+          />
+        {/if}
+      {/each}
       {#if pestana === 'trabajos'}
         <Selector
           nombre="Pestaña de LubeLogger"
@@ -377,7 +431,7 @@
                 <td class="fecha">{c.textoFecha(r.fecha)}</td>
                 <td class="primero">
                   <strong>{r.titulo ?? c.tipoRegistro(r.tipo)}</strong>
-                  {#if l.repetida}<span class="suave"> · Ya apuntada</span>{/if}
+                  {#if l.repetida}<span class="suave"> · Ya apuntada</span>{:else if l.parecida}<span class="pronto"> · ¿Ya apuntada?</span>{/if}
                   {#if r.proveedor}<div class="suave">{r.proveedor}</div>{/if}
                   {#if r.notas}<div class="suave notas">{r.notas}</div>{/if}
                 </td>
@@ -399,7 +453,7 @@
   </section>
 {/if}
 
-{#if !hoja}<Hechas vehiculo={vehiculo.id} alDeshacer={() => (envio = SIN_ENVIO)} />{/if}
+{#if !contenido}<Hechas vehiculo={vehiculo.id} />{/if}
 
 <style>
   header { margin-bottom: 1.5rem; }
@@ -407,6 +461,7 @@
   header a:hover { text-decoration: underline; }
   section { margin-bottom: 1.25rem; }
   .elegir, .hecho { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.8rem 1.25rem; padding: 1.1rem 1.25rem; }
+  .duda { display: grid; justify-items: start; gap: 0.6rem; padding: 1.1rem 1.25rem; }
   .elegir > div { flex: 1 1 18rem; min-width: 0; }
   .elegir p { max-width: 46rem; margin-top: 0.35rem; }
   .hecho a { color: inherit; text-decoration: none; }
