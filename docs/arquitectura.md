@@ -5,7 +5,7 @@ Cómo se monta Systauto por dentro. Qué hace el producto, en [producto.md](prod
 
 **Tecnología decidida (13-dic):** servidor en **Rust** (Axum + SQLx), base de datos **Postgres** en todas las
 formas de instalarlo, web en **SvelteKit** compilada como archivos estáticos, y **dos apps nativas** (Swift en
-iPhone y Kotlin en Android) desde el principio. Sigue pendiente el alcance de la primera versión (al final).
+iPhone y Kotlin en Android) desde el principio. El alcance de la primera versión se decidió el 16-dic (al final).
 
 ## Las piezas
 
@@ -66,7 +66,8 @@ Reglas fijas (también en las pautas de revisión de `AGENTS.md`):
 - Un **almacén compatible con S3**: el disco local o MinIO en autoalojado, Cloudflare R2 (región UE) en alojado.
   En Home Assistant, el disco del propio add-on.
 - Cada archivo, con nombre aleatorio y la ruta del usuario dentro; el nombre original solo en la base de datos.
-- Se sube y se descarga con **URL firmadas que caducan** en minutos. Nada público.
+- Se sube **a través del servidor** (que lo comprueba antes de guardarlo) y se descarga con **URL firmadas que
+  caducan** en minutos. Nada público.
 - Tipos permitidos: JPEG, PNG, HEIC, WebP y PDF; tamaño máximo configurable. Se comprueba el contenido, no solo la
   extensión. Las fotos se reducen y se les quitan los datos de ubicación (EXIF) antes de guardarlas.
 
@@ -134,6 +135,6 @@ el servidor; SQLite en autoalojado; Leptos para la web; e iPhone primero o Kotli
 ## Alcance de la primera versión (decidido el 16-dic)
 
 Servidor y web completos; avisos de mantenimiento, ITV, seguro e impuesto de circulación; documentos; importar de
-LubeLogger; app de Home Assistant; apps nativas para capturar y ver todo (foto con OCR, repostaje rápido, avisos y consulta de todos los datos; la configuración y la edición a fondo, en la web). Traccar,
+LubeLogger; app de Home Assistant; apps nativas con las mismas funciones que la web (decidido el 16-dic; antes, solo capturar y ver). Traccar,
 los CSV de otras apps y la parte de pago, después. Motivos en [decisiones.md](decisiones.md) y
 [consejo-alcance-v1.md](consejo-alcance-v1.md).

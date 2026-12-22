@@ -1,6 +1,6 @@
 # Consejo: alcance de la primera versión
 
-16-dic-2026. Propuesta de partida: [`producto.md`](producto.md#diferenciación-sin-cerrar-y-es-lo-más-importante)
+16-dic-2026. Propuesta de partida: [`producto.md`](producto.md#diferenciación)
 («la libreta del coche que se rellena sola»). Lo pasó Claude por el consejo de cinco puntos de vista
 ([`revision-manual.md`](revision-manual.md#consejo-de-cinco-puntos-de-vista)). **Javier eligió «cambiarlo» el
 16-dic, con un cambio: las apps nativas sirven para capturar y también para ver todo**; apuntado en [`decisiones.md`](decisiones.md).

@@ -2,11 +2,14 @@
 
 use std::fmt;
 use std::net::SocketAddr;
+use std::path::PathBuf;
 
 /// Dirección por defecto: solo el propio equipo. La imagen de Docker la cambia a `0.0.0.0:8080`, porque dentro de un
 /// contenedor hace falta escuchar en todas las interfaces y es Docker quien decide qué puerto se publica.
 pub const DIRECCION_POR_DEFECTO: &str = "127.0.0.1:8080";
 const MAX_CONEXIONES_POR_DEFECTO: u32 = 10;
+/// Tamaño máximo de una subida (foto o documento), en MB.
+pub const MAX_SUBIDA_MB_POR_DEFECTO: usize = 15;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FormatoLog {
@@ -27,6 +30,12 @@ pub struct Config {
     /// Filtro de logs al estilo de `RUST_LOG` (por ejemplo `info` o `systauto=debug`).
     pub filtro_log: String,
     pub formato_log: FormatoLog,
+    /// Si cualquiera puede crearse una cuenta. La primera cuenta (la de administración) se puede crear siempre.
+    pub registro_abierto: bool,
+    /// Carpeta donde se guardan fotos y documentos. Sin ella, no se pueden subir.
+    pub almacen: Option<PathBuf>,
+    /// Tamaño máximo de una subida, en MB.
+    pub max_subida_mb: usize,
 }
 
 // A mano, para que la cadena de conexión (con su contraseña) no salga nunca en un log ni en un error.
@@ -42,6 +51,9 @@ impl fmt::Debug for Config {
             .field("max_conexiones", &self.max_conexiones)
             .field("filtro_log", &self.filtro_log)
             .field("formato_log", &self.formato_log)
+            .field("registro_abierto", &self.registro_abierto)
+            .field("almacen", &self.almacen)
+            .field("max_subida_mb", &self.max_subida_mb)
             .finish()
     }
 }
@@ -114,6 +126,36 @@ impl Config {
             }
         };
 
+        let registro_abierto = match leer("SYSTAUTO_REGISTRO_ABIERTO").map(|v| v.to_lowercase()).as_deref() {
+            None | Some("false") | Some("no") | Some("0") => false,
+            Some("true") | Some("si") | Some("sí") | Some("1") => true,
+            Some(_) => {
+                return Err(ErrorConfig::NoValida {
+                    variable: "SYSTAUTO_REGISTRO_ABIERTO",
+                    motivo: "se espera true o false".into(),
+                });
+            }
+        };
+
+        let almacen = leer("SYSTAUTO_ALMACEN").map(PathBuf::from);
+        if almacen.as_ref().is_some_and(|c| !c.is_absolute()) {
+            return Err(ErrorConfig::NoValida {
+                variable: "SYSTAUTO_ALMACEN",
+                motivo: "se espera una ruta absoluta, por ejemplo /datos".into(),
+            });
+        }
+        let max_subida_mb = match leer("SYSTAUTO_MAX_SUBIDA_MB") {
+            None => MAX_SUBIDA_MB_POR_DEFECTO,
+            Some(v) => v
+                .parse()
+                .ok()
+                .filter(|n| (1..=100).contains(n))
+                .ok_or(ErrorConfig::NoValida {
+                    variable: "SYSTAUTO_MAX_SUBIDA_MB",
+                    motivo: "se espera un número entre 1 y 100".into(),
+                })?,
+        };
+
         Ok(Config {
             direccion,
             url_base_de_datos,
@@ -122,6 +164,9 @@ impl Config {
             max_conexiones,
             filtro_log: leer("SYSTAUTO_LOG").unwrap_or_else(|| "info".into()),
             formato_log,
+            registro_abierto,
+            almacen,
+            max_subida_mb,
         })
     }
 }
@@ -145,6 +190,24 @@ mod tests {
         assert_eq!(c.max_conexiones, 10);
         assert_eq!(c.filtro_log, "info");
         assert_eq!(c.formato_log, FormatoLog::Texto);
+        assert!(!c.registro_abierto);
+        assert_eq!(c.almacen, None);
+        assert_eq!(c.max_subida_mb, 15);
+    }
+
+    #[test]
+    fn almacen_y_tamano_de_subida() {
+        let c = con(&[
+            ("SYSTAUTO_DATABASE_URL", URL),
+            ("SYSTAUTO_ALMACEN", "/datos"),
+            ("SYSTAUTO_MAX_SUBIDA_MB", "20"),
+        ])
+        .unwrap();
+        assert_eq!(c.almacen.as_deref(), Some(std::path::Path::new("/datos")));
+        assert_eq!(c.max_subida_mb, 20);
+        assert!(con(&[("SYSTAUTO_DATABASE_URL", URL), ("SYSTAUTO_ALMACEN", "datos")]).is_err());
+        assert!(con(&[("SYSTAUTO_DATABASE_URL", URL), ("SYSTAUTO_MAX_SUBIDA_MB", "0")]).is_err());
+        assert!(con(&[("SYSTAUTO_DATABASE_URL", URL), ("SYSTAUTO_MAX_SUBIDA_MB", "500")]).is_err());
     }
 
     #[test]
@@ -162,6 +225,7 @@ mod tests {
         assert!(con(&[("SYSTAUTO_DATABASE_URL", URL), ("SYSTAUTO_ADDRESS", "8080")]).is_err());
         assert!(con(&[("SYSTAUTO_DATABASE_URL", URL), ("SYSTAUTO_DB_MAX_CONNECTIONS", "0")]).is_err());
         assert!(con(&[("SYSTAUTO_DATABASE_URL", URL), ("SYSTAUTO_LOG_FORMAT", "xml")]).is_err());
+        assert!(con(&[("SYSTAUTO_DATABASE_URL", URL), ("SYSTAUTO_REGISTRO_ABIERTO", "quizá")]).is_err());
     }
 
     #[test]
@@ -172,12 +236,14 @@ mod tests {
             ("SYSTAUTO_DB_MAX_CONNECTIONS", "5"),
             ("SYSTAUTO_LOG", "systauto=debug"),
             ("SYSTAUTO_LOG_FORMAT", "json"),
+            ("SYSTAUTO_REGISTRO_ABIERTO", "TRUE"),
         ])
         .unwrap();
         assert_eq!(c.direccion.port(), 9000);
         assert_eq!(c.max_conexiones, 5);
         assert_eq!(c.filtro_log, "systauto=debug");
         assert_eq!(c.formato_log, FormatoLog::Json);
+        assert!(c.registro_abierto);
     }
 
     #[test]

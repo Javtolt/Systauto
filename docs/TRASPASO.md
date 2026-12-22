@@ -1,13 +1,14 @@
 # Traspaso
 
-Documento para retomar el proyecto sin contexto previo. Actualizado el **13-dic-2026**.
+Documento para retomar el proyecto sin contexto previo. Actualizado el **18-dic-2026**.
 
 ## Lo que falta — empezar por aquí
 
 Lista numerada. Al terminar algo, se quita en la misma PR. Los números no se reutilizan: lo nuevo lleva el
-siguiente (último usado: 26).
+siguiente (último usado: 29).
 
 1. **CLA: activar la firma** (Javier). El texto ya está en [`CLA.md`](CLA.md), pendiente de que lo mire un abogado
+   (junto con el permiso adicional para ML Kit, [`LICENSE-EXCEPCION-MLKIT.md`](../LICENSE-EXCEPCION-MLKIT.md))
    antes de aceptar la primera PR externa. Falta: crear un gist (puede ser secreto) con ese `CLA.md`, entrar en
    [cla-assistant.io](https://cla-assistant.io) con GitHub, «Configure CLA», elegir `Javtolt/Systauto`, pegar la URL
    *raw* del gist y añadir `*[bot]` a las excepciones. No usa workflows ni `pull_request_target`.
@@ -28,14 +29,85 @@ siguiente (último usado: 26).
 7. **Probar el OCR del móvil con tickets reales** de taller y gasolinera (sin subirlos al repositorio) antes de
    prometerlo como lo que diferencia el producto.
 8. **Precios de los planes de pago** y diseño del acceso remoto con túnel. No antes de tener la primera versión.
-9. **Modelo de datos, cuentas y permisos** con sus tests («el usuario B no ve lo de A»). El esqueleto del servidor
-   ya está ([`servidor/`](../servidor/README.md)). No depende del alcance: puede empezar ya.
 26. **Publicar las apps en Google Play y App Store**. Fichas, formularios y lo que falta en
     [`tiendas.md`](tiendas.md); política de privacidad en [`privacidad.md`](privacidad.md). La app ya está creada en
-    Play Console (18-dic, `io.github.javtolt.systauto`). Bloquean la publicación: borrar la cuenta desde la app,
+    Play Console (18-dic, `io.github.javtolt.systauto`). Bloquean la publicación (borrar la cuenta ya está en las dos apps):
     servidor de demostración, prueba cerrada de 14 días con 12 personas, firma, icono de iPhone y capturas.
 11. **API en OpenAPI y web estática**: describir la API en un archivo OpenAPI (fuente de los clientes de la web y
     las apps) y que el servidor sirva la web de SvelteKit. Llega con las primeras rutas de producto.
+17. **Documentos (facturas, tickets, papeles del coche)**: tabla `documentos`, subida, descarga, tipo comprobado
+    por el contenido (JPEG, PNG, HEIC, WebP y PDF) y ligado a un registro o suelto. Permisos del vehículo
+    (`sql_permiso!`). Ver [arquitectura.md](arquitectura.md#documentos). **Ya está la base** (con la foto del
+    vehículo, 18-dic): `servidor/src/archivos.rs` guarda en la carpeta `SYSTAUTO_ALMACEN` (`0700`, archivos `0600`)
+    con nombre aleatorio dentro de la carpeta del propietario, descarga con URL firmada de 15 minutos (relativa a la
+    base del servidor y solo si la clave sigue en uso), tamaño máximo `SYSTAUTO_MAX_SUBIDA_MB`, una subida a la vez
+    y fotos vueltas a codificar en JPEG sin EXIF. Lo que deja de usarse lo apunta un disparador en
+    `archivos_por_borrar` y se borra del disco después, con reintentos. Falta: la tabla, los PDF (se guardan tal
+    cual, comprobando que lo son), **HEIC** (hoy se rechaza: hace falta libheif, que es C, o que las apps manden
+    JPEG), el almacén S3 para el alojado, una clave de firma fija si hay varias copias del servidor (hoy se genera al
+    arrancar), y borrar los archivos escritos que nunca llegaron a la base (corte entre guardar y apuntar; no se
+    pueden descargar).
+18. **Conceptos de un registro** (`registro_lineas`: aceite, filtro, mano de obra… con su importe) e **historial de
+    cambios** («gana el último cambio y se guarda el anterior», de [arquitectura.md](arquitectura.md)). Hoy un
+    registro tiene un solo importe y un cambio pisa al anterior sin guardarlo.
+15. **Sesiones de la web y de las apps**: cookie `HttpOnly` + `SameSite` con protección CSRF para la web; tokens
+    cortos que se renuevan en las apps; llaves de acceso (passkeys) y OIDC opcional. Hoy hay un solo tipo de
+    sesión: token `Bearer` de 30 días.
+19. **Acceso desde el móvil a un servidor de casa** (Tailscale o similar): la app de Home Assistant necesita un
+    puerto propio para la API, visible solo desde la red privada (el ingress sirve para la web, no para las apps, que
+    no tienen la sesión de Home Assistant), y HTTPS (certificados de Tailscale), porque iPhone y Android bloquean HTTP.
+    Documentarlo paso a paso.
+20. **Servidor de demostración para la revisión de las tiendas**: Apple y Google piden un servidor y una cuenta de
+    prueba para revisar una app que necesita servidor. Pequeño, público, con datos inventados y en un plan gratis.
+    Antes de subir la primera app.
+21. **API para la copia sin conexión de las apps**: pedir «lo que ha cambiado desde X» (por `actualizado_en` o un
+    contador) y saber **qué se ha borrado** (hace falta guardar los borrados o una marca), además de decidir qué
+    documentos se guardan en el móvil. Ya no bloquea: la app de iPhone descarga todo en cada sincronización y así
+    se entera de lo borrado ([`sincronizacion-apps.md`](sincronizacion-apps.md)); esto es para bajar solo lo nuevo
+    cuando haya muchos datos.
+22. **Repostaje con fotos en las apps** (surtidor o ticket + cuadro, y «¿has llenado?»): diseño y puntos débiles
+    en [`repostaje-con-fotos.md`](repostaje-con-fotos.md). Ya están la pantalla y la lectura en las dos apps: iPhone
+    con Vision (`ios/Systauto/Repostaje.swift`, reglas en `ios/SystautoKit/Sources/SystautoKit/Lectura.swift`) y
+    Android con ML Kit (`android/app/.../ui/FormRegistro.kt`, reglas en `android/nucleo/.../LecturaFoto.kt`). Falta
+    afinar las reglas con fotos reales (punto 7) y guardar las fotos como documentos (punto 17). El trip va como
+    alternativa (decidido el 18-dic).
+23. **App de iPhone: lo que falta para probarla en serio y publicarla** ([`ios/README.md`](../ios/README.md)):
+    - Probarla en un iPhone de verdad contra el servidor de casa (Javier): entrar, apuntar sin conexión, volver a
+      casa y ver que sube; repostaje con fotos reales de tickets y del cuadro.
+    - Guardar las fotos del repostaje como documentos cuando exista el punto 17 (hoy solo se leen y se descartan).
+    - Diseño «E · Limpia» aplicado ([`diseno-apps.md`](diseno-apps.md)). Falta la foto opcional del vehículo en la
+      tarjeta, cuando el servidor la guarde, y pulir el icono (hoy es el boceto de la guía).
+    - Equipo de firma y ficha de la App Store (necesita el servidor de demostración, punto 20). El identificador ya
+      es el definitivo, `io.github.javtolt.systauto` (decidido el 18-dic).
+    - Avisar dentro de los formularios si no se pudo guardar en el iPhone (hoy el formulario no se cierra y el
+      aviso sale en la lista de vehículos; solo pasa con el disco lleno).
+    - Compartir vehículos y exportar los datos: ya están en la API, falta ponerlos en la app. Borrar la cuenta ya
+      está en Ajustes (pide la contraseña y borra también la copia del iPhone).
+    - Pasar la app a Swift 6 estricto (hoy el núcleo ya lo está; la app compila en modo Swift 5).
+    - Crear la primera cuenta desde la app (hoy se crea desde la API o la web).
+24. **App de Android: lo que falta para probarla en serio y publicarla** ([`android/README.md`](../android/README.md)):
+    - Probarla en un móvil de verdad contra el servidor de casa (Javier): entrar, apuntar sin conexión, volver a
+      casa y ver que sube; repostaje con fotos reales de tickets y del cuadro. El APK de depuración sale como
+      artefacto de la CI de cada PR.
+    - Icono definitivo, firma de la versión de publicación (clave fuera del repositorio) y ficha de Google Play (necesita
+      el servidor de demostración, punto 20).
+    - «Hecho» repetido tras perderse la respuesta: si entre medias otro dispositivo cambia la repetición del aviso, el
+      servidor recalcula con la regla nueva. Arreglarlo necesita que el servidor reconozca la operación repetida (un id
+      de operación) o una versión del aviso; vale para las dos apps.
+    - Sincronizar en segundo plano (WorkManager) y avisos como notificaciones; hoy sincroniza al abrir la app, tras
+      cada cambio y al volver la red con la app abierta.
+    - Compartir vehículos y exportar los datos: ya están en la API, falta ponerlos en la app. Borrar la cuenta ya
+      está en Ajustes (pide la contraseña y borra también la copia del móvil).
+27. **«Hecho» de un aviso que no se pueda repetir encima de una edición posterior** (servidor, `avisos.rs`): si el
+    móvil manda «hecho», la respuesta se pierde y antes del reintento alguien cambia el aviso en la web, el
+    reintento recalcula y pisa ese cambio. Arreglo: un id de operación que el servidor recuerde (o una versión del
+    aviso como condición). Poco probable con un solo usuario; afecta a iPhone y Android a la vez.
+28. **Límites que faltan antes del alojado**: tope de altas cuando el registro está abierto, y llevar el límite de
+    intentos (hoy en memoria, por proceso) a la base si el alojado corre con varios procesos. Si la única cuenta
+    de administración se borra, la instalación se queda sin ella: decidir qué hacer cuando la administración sirva
+    para algo.
+29. **Exportar la cuenta con todo** (RGPD): `GET /api/yo/exportar` aún da solo la cuenta, los vehículos y los
+    accesos; faltan sus registros y avisos (y los documentos cuando existan). Al borrar la cuenta sí se van en cascada.
 
 ## Qué es
 
@@ -51,7 +123,25 @@ de Home Assistant), de pago alojada. Sin facturación: solo guarda facturas y ti
 - Esqueleto del servidor (13-dic): Rust con Axum y SQLx, configuración por variables de entorno, Postgres con
   migraciones, `GET /health`, imagen de Docker, `compose.yaml` y CI. Sin funciones de producto. Base de pruebas
   alojada en Neon (Frankfurt, plan gratis), solo para comprobar `main`: «Prueba en Neon» en verde el 14-dic.
-- Lo siguiente: el punto 9 (modelo de datos, cuentas y permisos).
+- Cuentas, sesiones y permisos (16-dic): tablas `usuarios`, `sesiones`, `vehiculos` y `vehiculo_accesos`; alta
+  (la primera cuenta es la de administración, el resto solo con registro abierto), inicio y cierre de sesión, y
+  vehículos con permisos de propietario, edición y lectura. Pruebas de «el usuario B no ve lo de A».
+- 18-dic, en la misma PR: compartir con invitaciones de un solo uso, límite de 5 intentos fallidos de contraseña
+  cada 15 minutos por cuenta, y borrar la cuenta o exportar sus datos desde la API.
+- Registros y avisos (16-dic): tablas `registros` (mantenimiento, reparación, repostaje, gasto y lectura de km;
+  importe en céntimos con moneda, distancia y cantidad con su unidad) y `avisos` (por fecha, por distancia o lo
+  que llegue antes, con repetición; cubre ITV, seguro e impuesto). El estado de cada aviso (vencido, pronto, al
+  día) se calcula con la lectura más alta del vehículo. Mismos permisos que el vehículo, con sus pruebas.
+- App de iPhone (18-dic): Swift y SwiftUI en `ios/`, con un núcleo sin interfaz (`SystautoKit`) probado en Linux y
+  contra el servidor de verdad. Vehículos, registros, avisos, consumo y repostaje con fotos (OCR con Vision en el
+  propio iPhone); copia completa sin conexión y sincronización «manda el servidor» ([`sincronizacion-apps.md`](sincronizacion-apps.md)).
+- App de Android (18-dic): Kotlin y Jetpack Compose en `android/`, con un núcleo en Kotlin puro (`android/nucleo`)
+  probado sin el SDK de Android. Vehículos, registros, avisos, consumo y repostaje con fotos (OCR con ML Kit en el
+  propio móvil); copia completa sin conexión y sincronización «manda el servidor».
+- Foto de cada vehículo (18-dic): opcional, para la tarjeta de la lista (diseño E). `PUT` y `DELETE
+  /api/vehiculos/{id}/foto`; cada vehículo trae `foto_url` (firmada, caduca) y `foto_cambiada_en`. Es la base del
+  almacén de documentos.
+- Lo siguiente: los documentos (punto 17).
 
 ## Dónde se trabaja
 

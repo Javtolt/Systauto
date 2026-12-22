@@ -10,7 +10,7 @@ use systauto::{Estado, app};
 use tower::ServiceExt;
 
 async fn pedir_salud(pool: PgPool) -> (StatusCode, serde_json::Value) {
-    let respuesta = app(Estado { pool })
+    let respuesta = app(Estado::nuevo(pool, false))
         .oneshot(Request::get("/health").body(Body::empty()).unwrap())
         .await
         .unwrap();
