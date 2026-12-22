@@ -89,19 +89,20 @@ pub struct DatosRegistro {
     pub deposito_lleno: Option<bool>,
 }
 
-struct RegistroValido {
-    tipo: String,
-    fecha: NaiveDate,
-    titulo: Option<String>,
-    proveedor: Option<String>,
-    notas: Option<String>,
-    odometro: Option<i64>,
-    unidad_distancia: Option<String>,
-    importe_centimos: Option<i64>,
-    moneda: Option<String>,
-    cantidad_milesimas: Option<i64>,
-    unidad_cantidad: Option<String>,
-    deposito_lleno: Option<bool>,
+/// Un registro ya comprobado. Lo usa también `importar.rs`.
+pub(crate) struct RegistroValido {
+    pub(crate) tipo: String,
+    pub(crate) fecha: NaiveDate,
+    pub(crate) titulo: Option<String>,
+    pub(crate) proveedor: Option<String>,
+    pub(crate) notas: Option<String>,
+    pub(crate) odometro: Option<i64>,
+    pub(crate) unidad_distancia: Option<String>,
+    pub(crate) importe_centimos: Option<i64>,
+    pub(crate) moneda: Option<String>,
+    pub(crate) cantidad_milesimas: Option<i64>,
+    pub(crate) unidad_cantidad: Option<String>,
+    pub(crate) deposito_lleno: Option<bool>,
 }
 
 /// Fecha de calendario razonable (sin hora). Se admiten fechas futuras cercanas (un gasto ya pagado de algo que
@@ -141,7 +142,7 @@ pub(crate) fn de_la_lista(valor: String, lista: &[&str], error: &'static str) ->
 }
 
 impl DatosRegistro {
-    fn validar(self) -> Result<RegistroValido, ErrorApi> {
+    pub(crate) fn validar(self) -> Result<RegistroValido, ErrorApi> {
         let tipo = de_la_lista(self.tipo, TIPOS, "tipo de registro no válido")?;
         let odometro = validar_odometro(self.odometro, ODOMETRO_MAX)?;
         if tipo == "lectura" && odometro.is_none() {

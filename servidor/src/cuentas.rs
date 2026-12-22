@@ -285,7 +285,7 @@ pub async fn borrar_cuenta(
 }
 
 /// `GET /api/yo/exportar`: todos los datos de la cuenta en JSON (RGPD): la cuenta, sus vehículos (con un enlace a su
-/// foto), sus registros y avisos, y los accesos compartidos. Los documentos se añadirán cuando existan.
+/// foto), sus registros, avisos e importaciones, y los accesos compartidos. Los documentos se añadirán cuando existan.
 pub async fn exportar(State(estado): State<Estado>, sesion: Sesion) -> Result<impl IntoResponse, ErrorApi> {
     let cuenta = sqlx::query_as::<_, Cuenta>(concat!("SELECT ", columnas_cuenta!(), " FROM usuarios WHERE id = $1"))
         .bind(sesion.usuario_id)
@@ -318,6 +318,13 @@ pub async fn exportar(State(estado): State<Estado>, sesion: Sesion) -> Result<im
         sesion.usuario_id,
     )
     .await?;
+    let importaciones = filas_en_json(
+        &estado,
+        "SELECT coalesce(jsonb_agg(to_jsonb(i) ORDER BY i.creada_en, i.id), '[]')::text
+         FROM importaciones i JOIN vehiculos v ON v.id = i.vehiculo_id WHERE v.propietario_id = $1",
+        sesion.usuario_id,
+    )
+    .await?;
     let compartidos_por_mi = sqlx::query_as::<_, AccesoExportado>(
         "SELECT a.vehiculo_id, u.email, a.permiso, a.creado_en
          FROM vehiculo_accesos a JOIN vehiculos v ON v.id = a.vehiculo_id JOIN usuarios u ON u.id = a.usuario_id
@@ -345,6 +352,7 @@ pub async fn exportar(State(estado): State<Estado>, sesion: Sesion) -> Result<im
             vehiculos,
             registros,
             avisos,
+            importaciones,
             compartidos_por_mi,
             compartidos_conmigo,
         }),
@@ -358,6 +366,7 @@ pub struct Exportacion {
     pub vehiculos: Vec<VehiculoExportado>,
     pub registros: serde_json::Value,
     pub avisos: serde_json::Value,
+    pub importaciones: serde_json::Value,
     pub compartidos_por_mi: Vec<AccesoExportado>,
     pub compartidos_conmigo: Vec<CompartidoConmigo>,
 }
