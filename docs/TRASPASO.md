@@ -5,7 +5,7 @@ Documento para retomar el proyecto sin contexto previo. Actualizado el **22-dic-
 ## Lo que falta — empezar por aquí
 
 Lista numerada. Al terminar algo, se quita en la misma PR. Los números no se reutilizan: lo nuevo lleva el
-siguiente (último usado: 30).
+siguiente (último usado: 31).
 
 1. **CLA: activar la firma** (Javier). El texto ya está en [`CLA.md`](CLA.md), pendiente de que lo mire un abogado
    (junto con el permiso adicional para ML Kit, [`LICENSE-EXCEPCION-MLKIT.md`](../LICENSE-EXCEPCION-MLKIT.md))
@@ -33,8 +33,10 @@ siguiente (último usado: 30).
     [`tiendas.md`](tiendas.md); política de privacidad en [`privacidad.md`](privacidad.md). La app ya está creada en
     Play Console (18-dic, `io.github.javtolt.systauto`). Bloquean la publicación (borrar la cuenta ya está en las dos apps):
     servidor de demostración, prueba cerrada de 14 días con 12 personas, firma, icono de iPhone y capturas.
-11. **API en OpenAPI y web estática**: describir la API en un archivo OpenAPI (fuente de los clientes de la web y
-    las apps) y que el servidor sirva la web de SvelteKit. Llega con las primeras rutas de producto.
+11. **Web** ([`web/`](../web/README.md)): ya se ven vehículos, gasto, avisos, consumo y apuntes dentro de Home Assistant.
+    Lleva el diseño S (cuadro con aguja y piezas que se gastan). Falta: añadir, cambiar y borrar; servirla también sin Home
+    Assistant (Docker: la imagen de `servidor/` no la lleva); y describir la API en OpenAPI, de donde saldrán los tipos
+    (hoy `web/src/lib/modelos.ts` va a mano).
 17. **Documentos (facturas, tickets, papeles del coche)**: tabla `documentos`, subida, descarga, tipo comprobado
     por el contenido (JPEG, PNG, HEIC, WebP y PDF) y ligado a un registro o suelto. Permisos del vehículo
     (`sql_permiso!`). Ver [arquitectura.md](arquitectura.md#documentos). **Ya está la base** (con la foto del
@@ -53,11 +55,14 @@ siguiente (último usado: 30).
 15. **Sesiones de la web y de las apps**: cookie `HttpOnly` + `SameSite` con protección CSRF para la web; tokens
     cortos que se renuevan en las apps; llaves de acceso (passkeys) y OIDC opcional. Hoy hay un solo tipo de
     sesión: token `Bearer` de 30 días.
-19. **App de Home Assistant: publicarla y probarla en un Home Assistant de verdad** ([`home-assistant/`](../home-assistant/systauto/DOCS.md)).
-    La app está hecha y probada en Docker. Falta: lanzar el workflow «App de Home Assistant» en `main`; la primera vez,
-    hacer pública la imagen (Javier: GitHub → *Packages → systauto-ha → Package settings → Change visibility*);
-    instalarla, crear la cuenta, conectar un móvil por HTTPS y medir la memoria en una Raspberry Pi 4 (en un PC, unos
-    85-110 MB en reposo). Cuando haya web, el ingress la servirá en vez de la página de la primera cuenta.
+19. **App de Home Assistant** ([`home-assistant/`](../home-assistant/systauto/DOCS.md)). La 0.1.0 está publicada y probada
+    en un Home Assistant de verdad (22-dic), con un móvil Android conectado por Tailscale. Falta: publicar la 0.2.0 (trae
+    la web; workflow «App de Home Assistant» en `main` nada más fusionar), conectar un móvil por HTTPS, y medir la
+    memoria en una Raspberry Pi 4 (en un PC, unos 85-110 MB en reposo).
+31. **Cambiar y recuperar la contraseña**: no hay ninguna de las dos. Hoy, quien olvida la contraseña de la única
+    cuenta tiene que borrar los datos del servidor y empezar de cero. Falta: cambiarla con la sesión abierta
+    (pidiendo la actual y cerrando las demás sesiones) y una vía de recuperación para el administrador que exija
+    acceso a la máquina (en Home Assistant, desde el ingress), nunca por el puerto de la API.
 20. **Servidor de demostración para la revisión de las tiendas**: Apple y Google piden un servidor y una cuenta de
     prueba para revisar una app que necesita servidor. Pequeño, público, con datos inventados y en un plan gratis.
     Antes de subir la primera app.

@@ -29,7 +29,7 @@ async fn pedir(api: &Api, origen: Option<&str>, metodo: &str, ruta: &str, email:
         let origen: SocketAddr = format!("{ip}:40000").parse().unwrap();
         peticion.extensions_mut().insert(ConnectInfo(origen));
     }
-    ingress::app(api.estado.clone(), IP_DE_HOME_ASSISTANT)
+    ingress::app(api.estado.clone(), IP_DE_HOME_ASSISTANT, "<!doctype html>".into())
         .oneshot(peticion)
         .await
         .unwrap()
@@ -83,7 +83,12 @@ async fn con_registro_abierto_la_primera_tambien_es_desde_home_assistant(pool: P
 async fn la_pagina_solo_atiende_al_proxy_de_home_assistant(pool: PgPool) {
     let api = en_home_assistant(pool, false);
     for origen in [Some("192.168.1.50"), Some("172.30.33.4"), Some("127.0.0.1"), None] {
-        for (metodo, ruta) in [("GET", "/"), ("GET", "/estado"), ("POST", "/cuentas")] {
+        for (metodo, ruta) in [
+            ("GET", "/"),
+            ("GET", "/estado"),
+            ("POST", "/cuentas"),
+            ("GET", "/api/yo"),
+        ] {
             assert_eq!(
                 pedir(&api, origen, metodo, ruta, "intruso@ejemplo.test").await,
                 StatusCode::FORBIDDEN,
@@ -91,7 +96,15 @@ async fn la_pagina_solo_atiende_al_proxy_de_home_assistant(pool: PgPool) {
             );
         }
     }
-    for ruta in ["/", "/pagina.js", "/estado"] {
+    for ruta in ["/", "/estado"] {
         assert_eq!(pedir(&api, HA, "GET", ruta, "").await, StatusCode::OK, "{ruta}");
+    }
+    // Haber entrado en Home Assistant no basta para ver los datos.
+    for ruta in ["/api/yo", "/api/vehiculos", "/api/avisos"] {
+        assert_eq!(
+            pedir(&api, HA, "GET", ruta, "").await,
+            StatusCode::UNAUTHORIZED,
+            "{ruta}"
+        );
     }
 }

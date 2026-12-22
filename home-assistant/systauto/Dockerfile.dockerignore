@@ -4,5 +4,9 @@
 !servidor/Cargo.lock
 !servidor/src
 !servidor/migrations
+!web
+web/node_modules
+web/.svelte-kit
+web/build
 !home-assistant/systauto/iniciar.sh
 !home-assistant/systauto/pg_hba.conf

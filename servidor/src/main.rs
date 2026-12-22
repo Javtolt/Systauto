@@ -65,13 +65,14 @@ async fn arrancar(config: Config) -> Result<(), String> {
     tracing::info!(direccion = %config.direccion, "escuchando");
 
     let mut estado = Estado::nuevo(pool.clone(), config.registro_abierto).con_archivos(archivos);
-    if let Some(direccion) = config.direccion_ingress {
+    if let (Some(direccion), Some(web)) = (config.direccion_ingress, &config.web) {
+        let web = std::fs::read(web).map_err(|e| format!("no se pudo leer SYSTAUTO_WEB ({}): {e}", web.display()))?;
         estado = estado.con_primera_cuenta_por_ingress();
         let escucha_ingress = tokio::net::TcpListener::bind(direccion)
             .await
             .map_err(|e| format!("no se pudo escuchar en {direccion}: {e}"))?;
         tracing::info!(%direccion, "página de Home Assistant lista");
-        let pagina = ingress::app(estado.clone(), ingress::IP_DE_HOME_ASSISTANT)
+        let pagina = ingress::app(estado.clone(), ingress::IP_DE_HOME_ASSISTANT, web.into())
             .into_make_service_with_connect_info::<SocketAddr>();
         tokio::spawn(async move {
             if let Err(e) = axum::serve(escucha_ingress, pagina).await {
