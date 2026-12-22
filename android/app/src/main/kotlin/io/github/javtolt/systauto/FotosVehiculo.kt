@@ -36,12 +36,15 @@ object FotosVehiculo {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = muestra })
         } ?: throw IOException("no es una imagen")
         val giro = resolver.openInputStream(uri)?.use { entrada ->
-            when (ExifInterface(entrada).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
-                ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-                ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-                ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-                else -> 0f
-            }
+            // Unos datos EXIF raros no impiden usar la foto: se deja como viene.
+            runCatching {
+                when (ExifInterface(entrada).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+                    ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                    ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                    ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                    else -> 0f
+                }
+            }.getOrDefault(0f)
         } ?: 0f
         val escala = minOf(1f, LADO_MAXIMO.toFloat() / max(leida.width, leida.height))
         val matriz = Matrix().apply {
@@ -75,11 +78,19 @@ object FotosVehiculo {
         olvidar(context, vehiculoId)
         val destino = archivo(context, vehiculoId, cambiadaEn)
         destino.parentFile?.mkdirs()
-        destino.writeBytes(bytes)
+        // Primero en uno temporal: si se corta a medias, no queda una foto rota que se dé por buena.
+        val temporal = File(destino.parentFile, destino.name + ".tmp")
+        temporal.writeBytes(bytes)
+        temporal.renameTo(destino)
     }
 
     suspend fun olvidar(context: Context, vehiculoId: String) = withContext(Dispatchers.IO) {
         carpeta(context).listFiles()?.filter { it.name.startsWith("$vehiculoId-") }?.forEach { it.delete() }
+    }
+
+    /** Borra las fotos de los vehículos que ya no están o que ya no tienen foto (`conFoto`: los que sí). */
+    suspend fun podar(context: Context, conFoto: Set<String>) = withContext(Dispatchers.IO) {
+        carpeta(context).listFiles()?.filter { f -> conFoto.none { f.name.startsWith("$it-") } }?.forEach { it.delete() }
     }
 
     /** Al cerrar la sesión o borrar la cuenta: no se queda ninguna foto en el móvil. */

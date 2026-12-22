@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.javtolt.systauto.Contenedor
 import io.github.javtolt.systauto.Ocr
 import kotlinx.coroutines.CancellationException
@@ -58,7 +59,8 @@ fun PantallaConectar(contenedor: Contenedor, reentrar: Boolean) {
     var confirmarSalir by rememberSaveable { mutableStateOf(false) }
     var crearCuenta by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
-    var ocupado by rememberSaveable { mutableStateOf(false) }
+    // Sin guardar: si Android recrea la pantalla, lo que estaba en marcha se corta y los botones tienen que volver.
+    var ocupado by remember { mutableStateOf(false) }
     val ambito = rememberCoroutineScope()
 
     val context = LocalContext.current
@@ -211,6 +213,24 @@ fun PantallaConectar(contenedor: Contenedor, reentrar: Boolean) {
                 }
             }
         }
+    }
+
+    val porConfirmar by contenedor.porConfirmar.collectAsStateWithLifecycle()
+    porConfirmar?.let { entrada ->
+        AlertDialog(
+            onDismissRequest = { if (!ocupado) contenedor.cancelarQr() },
+            title = { Text("¿Entrar en esta cuenta?") },
+            text = {
+                Text(
+                    "Cuenta: ${entrada.email}\nServidor: ${entrada.servidor}\n\n" +
+                        "Entra solo si es la tuya: lo que apuntes en este móvil se guardará ahí.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { intentar { contenedor.confirmarQr() } }, enabled = !ocupado) { Text("Entrar") }
+            },
+            dismissButton = { TextButton(onClick = contenedor::cancelarQr, enabled = !ocupado) { Text("Cancelar") } },
+        )
     }
 
     if (confirmarSalir) {

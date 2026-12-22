@@ -30,6 +30,9 @@ import java.time.ZoneOffset
 private class ServidorFalso {
     val vehiculos = linkedMapOf<String, JsonObject>()
     val registros = linkedMapOf<String, JsonObject>()
+    /** El único aviso que hay, del vehículo de su `vehiculo_id`. */
+    var aviso: JsonObject? = null
+    val hechos = mutableListOf<JsonObject>()
     var sinRed = false
     /** Servidor anterior al tipo de vehículo: rechaza los campos que no conoce, como el de verdad. */
     var antiguo = false
@@ -109,7 +112,16 @@ private class ServidorFalso {
                     resp(chain, 201, registros[id].toString())
                 }
             }
-            partes.size == 4 && partes[3] == "avisos" -> resp(chain, 200, "[]")
+            partes.size == 4 && partes[3] == "avisos" ->
+                resp(chain, 200, listOfNotNull(aviso).filter { it["vehiculo_id"]!!.jsonPrimitive.content == partes[2] }.toString())
+            partes.size == 3 && partes[1] == "avisos" && p.method == "GET" -> resp(chain, 200, aviso.toString())
+            partes.size == 4 && partes[3] == "hecho" ->
+                if (antiguo && json!!.containsKey("unidad_distancia")) {
+                    resp(chain, 422, """{"error":"campo desconocido"}""")
+                } else {
+                    hechos += json!!
+                    resp(chain, 200, aviso.toString())
+                }
             partes.size == 4 && partes[3] == "consumo" -> resp(chain, 200, """{"tramos":[],"medias":[]}""")
             else -> resp(chain, 404, """{"error":"no encontrado"}""")
         }
@@ -424,5 +436,43 @@ class RepositorioTest {
         val http = ApiCliente.clienteHttpPorDefecto()
         assertFalse(http.followRedirects)
         assertFalse(http.followSslRedirects)
+    }
+
+    private suspend fun hechoEnKmConElAvisoEnMillas(alPreguntar: ServidorFalso.() -> Unit = {}): Pair<ServidorFalso, Repositorio> {
+        val s = ServidorFalso().apply { antiguo = true }
+        s.vehiculos["v1"] = JsonApi.parseToJsonElement("""{"id":"v1","nombre":"Coche","permiso":"propietario"}""").jsonObject
+        fun aviso(unidad: String) = JsonApi.parseToJsonElement(
+            """{"id":"a1","vehiculo_id":"v1","tipo":"mantenimiento","titulo":"Aceite","cada_distancia":10000,"proximo_odometro":50000,"unidad_distancia":"$unidad"}""",
+        ).jsonObject
+        s.aviso = aviso("km")
+        val r = Repositorio(AlmacenMemoria(), ApiCliente("https://casa.ejemplo", OkHttpClient.Builder().addInterceptor(s.interceptor).build()), "bueno", "u1")
+        r.sincronizar()
+        // Se apunta sin conexión, en km; mientras tanto, desde la web, el aviso pasa a millas.
+        r.apuntar(Cambio.MarcarHecho("a1", "Aceite", Hecho(LocalDate.of(2027, 1, 1), 16_094, "km")))
+        s.aviso = aviso("mi")
+        s.alPreguntar()
+        r.sincronizar()
+        return s to r
+    }
+
+    @Test
+    fun hecho_unServidorAntiguoLoRecibeEnLaUnidadQueTieneElAviso() = runTest {
+        val (s, r) = hechoEnKmConElAvisoEnMillas()
+        assertEquals(1, s.hechos.size)
+        assertEquals("10000", s.hechos[0]["odometro"]!!.jsonPrimitive.content)
+        assertFalse(s.hechos[0].containsKey("unidad_distancia"))
+        assertEquals(0, r.vista.value.pendientes)
+        assertTrue(r.vista.value.rechazados.isEmpty())
+    }
+
+    @Test
+    fun hecho_siSeCortaAlPreguntarLaUnidadSigueEnLaCola() = runTest {
+        val (s, r) = hechoEnKmConElAvisoEnMillas { alLlegar = { sinRed = true } }
+        assertTrue(s.hechos.isEmpty())
+        assertEquals(1, r.vista.value.pendientes)
+        s.sinRed = false
+        r.sincronizar()
+        assertEquals("10000", s.hechos.single()["odometro"]!!.jsonPrimitive.content)
+        assertEquals(0, r.vista.value.pendientes)
     }
 }

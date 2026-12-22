@@ -1,5 +1,6 @@
 package io.github.javtolt.systauto.ui
 
+import android.content.ActivityNotFoundException
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -92,10 +93,13 @@ fun FormRegistro(p: Pantalla.EditarRegistro, vista: Vista, acciones: Acciones) {
     var importe by rememberSaveable { mutableStateOf(antes?.importeCentimos?.let(Numeros::textoCentimos).orEmpty()) }
     var cantidad by rememberSaveable { mutableStateOf(antes?.cantidadMilesimas?.let(Numeros::textoMilesimas).orEmpty()) }
     var lleno by rememberSaveable { mutableStateOf(antes?.depositoLleno) }
+    // Un repostaje guardado sin ese dato puede seguir sin él; en uno nuevo hay que decirlo.
+    val puedeNoSaberse = antes?.tipo == TiposRegistro.REPOSTAJE && antes.depositoLleno == null
     var esTrip by rememberSaveable { mutableStateOf(false) }
     var tripACero by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var candidatosKm by remember { mutableStateOf(listOf<Long>()) }
-    var leyendo by rememberSaveable { mutableStateOf(false) }
+    // Sin guardar: si Android recrea la pantalla, la lectura se corta y el botón no puede quedarse apagado.
+    var leyendo by remember { mutableStateOf(false) }
     var avisoFoto by rememberSaveable { mutableStateOf<String?>(null) }
     var fotoCamara by rememberSaveable { mutableStateOf<String?>(null) }
     var queFoto by rememberSaveable { mutableStateOf("ticket") }
@@ -166,7 +170,12 @@ fun FormRegistro(p: Pantalla.EditarRegistro, vista: Vista, acciones: Acciones) {
         } else {
             val uri = Ocr.nuevaFoto(context)
             fotoCamara = uri.toString()
-            camara.launch(uri)
+            try {
+                camara.launch(uri)
+            } catch (e: ActivityNotFoundException) {
+                Ocr.borrarFotos(context)
+                avisoFoto = "Este móvil no tiene ninguna app de cámara."
+            }
         }
     }
 
@@ -197,7 +206,7 @@ fun FormRegistro(p: Pantalla.EditarRegistro, vista: Vista, acciones: Acciones) {
         if (importe.isNotBlank() && (importeC == null || importeC !in 0..10_000_000_000)) e["importe"] = "Importe no válido."
         val cantidadM = cantidad.takeIf { it.isNotBlank() }?.let { Numeros.milesimas(it) }
         if (cantidad.isNotBlank() && (cantidadM == null || cantidadM !in 1..10_000_000)) e["cantidad"] = "Cantidad no válida."
-        if (tipo == TiposRegistro.REPOSTAJE && lleno == null) e["lleno"] = "Dinos si has llenado el depósito."
+        if (tipo == TiposRegistro.REPOSTAJE && lleno == null && !puedeNoSaberse) e["lleno"] = "Dinos si has llenado el depósito."
         if (titulo.length > 200) e["titulo"] = "Hasta 200 caracteres."
         if (proveedor.length > 200) e["proveedor"] = "Hasta 200 caracteres."
         if (notas.length > 5000) e["notas"] = "Hasta 5000 caracteres."
@@ -412,7 +421,11 @@ fun FormRegistro(p: Pantalla.EditarRegistro, vista: Vista, acciones: Acciones) {
                 if (tipo == TiposRegistro.REPOSTAJE) {
                     trip()
                     Text("¿Has llenado el depósito?", modifier = Modifier.padding(top = 8.dp))
-                    Segmentos(listOf("Sí", "No"), when (lleno) { true -> 0; false -> 1; null -> null }, { lleno = it == 0 })
+                    Segmentos(
+                        if (puedeNoSaberse) listOf("Sí", "No", "No lo sé") else listOf("Sí", "No"),
+                        when (lleno) { true -> 0; false -> 1; null -> if (puedeNoSaberse) 2 else null },
+                        { lleno = when (it) { 0 -> true; 1 -> false; else -> null } },
+                    )
                     errores["lleno"]?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                     Campo(proveedor, { proveedor = it }, "Gasolinera", error = errores["proveedor"])
                 } else if (tipo != TiposRegistro.LECTURA) {
