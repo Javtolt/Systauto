@@ -69,6 +69,14 @@ test('registro: abrir y guardar sin tocar nada conserva unidades y moneda', () =
   assert.deepEqual(f.leerRegistro(campos, f.unidadesRegistro(vehiculo, 'EUR', registro)).datos, datos);
 });
 
+test('registro: un repostaje sin saber si se llenó se puede editar y sigue sin saberse', () => {
+  const sinSaber = { ...registro, deposito_lleno: null };
+  const campos = f.camposRegistro('2026-12-22', sinSaber);
+  const unidades = f.unidadesRegistro(vehiculo, 'EUR', sinSaber);
+  assert.equal(f.leerRegistro(campos, unidades).datos!.deposito_lleno, null);
+  assert.equal(f.leerRegistro({ ...campos, lleno: true }, unidades).datos!.deposito_lleno, true);
+});
+
 test('registro: solo se guarda lo que se ve con cada tipo', () => {
   const campos = f.camposRegistro('2026-12-22', registro);
   const unidades = f.unidadesRegistro(vehiculo, 'EUR');

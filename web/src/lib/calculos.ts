@@ -45,8 +45,11 @@ export function odometroActual(registros: Registro[], unidad: Unidad): number | 
   return lecturas.length ? Math.max(...lecturas) : null;
 }
 
+/** Siempre con dos decimales: se guardan centésimas también en monedas que no las usan, como el yen. */
 export function importe(centimos: number, moneda: string): string {
-  return (centimos / 100).toLocaleString(ES, { style: 'currency', currency: moneda, useGrouping: 'always' });
+  return (centimos / 100).toLocaleString(ES, {
+    style: 'currency', currency: moneda, useGrouping: 'always', minimumFractionDigits: 2, maximumFractionDigits: 2
+  });
 }
 
 export interface Gasto {

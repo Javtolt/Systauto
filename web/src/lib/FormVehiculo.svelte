@@ -21,18 +21,19 @@
   let errores = $state.raw<f.Errores>({});
   let foto = $state.raw<File | null>(null);
   let quitarFoto = $state(false);
-  let reintento = false;
+  /** Lo que ya se ha mandado, por si se perdió la respuesta y hay que repetirlo. */
+  const enviados: object[] = [];
   const nombreTipo = $props.id();
 
   async function guardar(): Promise<boolean> {
     const { datos, errores: mal } = f.leerVehiculo(campos, new Date().getFullYear());
     errores = mal ?? {};
     if (!datos) return false;
-    const repetido = reintento;
-    reintento = true;
+    const anteriores = [...enviados];
+    enviados.push(datos);
     await sesion.guardar(async (token) => {
       if (antes) await api.cambiar(token, 'vehiculos', id, datos);
-      else await api.crear(token, 'vehiculos', id, datos, repetido);
+      else await api.crear(token, 'vehiculos', id, datos, anteriores);
       if (foto || quitarFoto) await api.ponerFoto(token, id, foto);
     });
     if (!antes) void goto(`#/vehiculos/${id}`);
