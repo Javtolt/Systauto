@@ -26,8 +26,9 @@ object FotosVehiculo {
     suspend fun jpeg(context: Context, uri: Uri): ByteArray = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
         val limites = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, limites) }
-            ?: throw IOException("no se puede abrir la foto")
+        // Solo mide: aquí decodeStream devuelve null aunque la foto sea buena; lo que vale es `limites`.
+        val entrada = resolver.openInputStream(uri) ?: throw IOException("no se puede abrir la foto")
+        entrada.use { BitmapFactory.decodeStream(it, null, limites) }
         if (limites.outWidth <= 0 || limites.outHeight <= 0) throw IOException("no es una imagen")
         var muestra = 1
         while (max(limites.outWidth, limites.outHeight) / (muestra * 2) >= LADO_MAXIMO) muestra *= 2
