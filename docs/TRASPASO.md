@@ -55,9 +55,9 @@ siguiente (último usado: 33).
 15. **Sesiones de la web y de las apps**: cookie `HttpOnly` + `SameSite` con protección CSRF para la web; tokens
     cortos que se renuevan en las apps; llaves de acceso (passkeys) y OIDC opcional. Hoy hay un solo tipo de
     sesión: token `Bearer` de 30 días.
-19. **App de Home Assistant** ([`home-assistant/`](../home-assistant/systauto/DOCS.md)). La 0.2.0 está publicada e instalada
-    en un Home Assistant de verdad (22-dic), con un móvil Android conectado por Tailscale. Falta: publicar la 0.3.0 (trae
-    el QR; workflow «App de Home Assistant» en `main` nada más fusionar), conectar un móvil por HTTPS, y medir la
+19. **App de Home Assistant** ([`home-assistant/`](../home-assistant/systauto/DOCS.md)). La 0.3.0 está publicada e instalada
+    en un Home Assistant de verdad (22-dic), con un móvil Android conectado por Tailscale. Falta:
+    conectar un móvil por HTTPS, y medir la
     memoria en una Raspberry Pi 4 (en un PC, unos 85-110 MB en reposo).
 31. **Cambiar y recuperar la contraseña**: no hay ninguna de las dos. Hoy, quien olvida la contraseña de la única
     cuenta tiene que borrar los datos del servidor y empezar de cero. Falta: cambiarla con la sesión abierta
