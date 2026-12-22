@@ -200,6 +200,47 @@ public struct ClienteAPI: Sendable {
         try await pedir("POST", "avisos/\(id.uuidString.lowercased())/hecho", hoy: hoy, cuerpo: hecho)
     }
 
+    // MARK: Foto del vehículo
+
+    /// `PUT /api/vehiculos/{id}/foto` con la imagen en JPEG. Devuelve el vehículo con su `fotoUrl` nueva.
+    public func ponerFoto(_ id: UUID, jpeg: Data) async throws -> Vehiculo {
+        try await pedir("PUT", "vehiculos/\(id.uuidString.lowercased())/foto", datos: jpeg, tipo: "image/jpeg")
+    }
+
+    /// `DELETE /api/vehiculos/{id}/foto`. Quitarla dos veces no es un error.
+    public func quitarFoto(_ id: UUID) async throws {
+        let _: Vacio = try await pedir("DELETE", "vehiculos/\(id.uuidString.lowercased())/foto")
+    }
+
+    /// Dirección completa de una ruta de archivo que da el servidor (`fotoUrl`). Solo admite `api/archivos/...` del
+    /// propio servidor: una ruta con esquema, `..` o que apunte a otro sitio da `nil`.
+    public func urlArchivo(_ ruta: String) -> URL? {
+        guard ruta.hasPrefix("api/archivos/"), !ruta.contains(".."), !ruta.contains("://"), !ruta.contains("#"),
+              !ruta.contains("\\") else { return nil }
+        let base = servidor.absoluteString.hasSuffix("/") ? servidor.absoluteString : servidor.absoluteString + "/"
+        guard let url = URL(string: base + ruta), url.host == servidor.host, url.scheme == servidor.scheme,
+              url.port == servidor.port else { return nil }
+        return url
+    }
+
+    /// Descarga un archivo con su ruta firmada. No manda la sesión: la firma es el permiso.
+    public func descargarArchivo(_ ruta: String) async throws -> Data {
+        guard let url = urlArchivo(ruta) else { throw ErrorAPI.respuestaRara }
+        let datos: Data
+        let respuesta: HTTPURLResponse
+        do {
+            (datos, respuesta) = try await transporte.enviar(URLRequest(url: url))
+        } catch {
+            throw ErrorAPI.sinConexion
+        }
+        switch respuesta.statusCode {
+        case 200..<300: return datos
+        case 403: throw ErrorAPI.prohibido(Self.texto(datos))
+        case 404: throw ErrorAPI.noEncontrado
+        default: throw ErrorAPI.servidor(respuesta.statusCode)
+        }
+    }
+
     // MARK: Petición
 
     struct Vacio: Decodable {}
@@ -212,6 +253,12 @@ public struct ClienteAPI: Sendable {
 
     private func pedir<C: Encodable, R: Decodable>(_ metodo: String, _ ruta: String, hoy: FechaDia? = nil,
                                                    sinApi: Bool = false, cuerpo: C?) async throws -> R {
+        let json = try cuerpo.map { try JSON.codificador.encode($0) }
+        return try await pedir(metodo, ruta, hoy: hoy, sinApi: sinApi, datos: json, tipo: "application/json")
+    }
+
+    private func pedir<R: Decodable>(_ metodo: String, _ ruta: String, hoy: FechaDia? = nil, sinApi: Bool = false,
+                                     datos cuerpo: Data?, tipo: String) async throws -> R {
         var url = servidor.appendingPathComponent(sinApi ? ruta : "api/" + ruta)
         if let hoy, var partes = URLComponents(url: url, resolvingAgainstBaseURL: false) {
             partes.queryItems = [URLQueryItem(name: "hoy", value: hoy.texto)]
@@ -224,8 +271,8 @@ public struct ClienteAPI: Sendable {
             peticion.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
         if let cuerpo {
-            peticion.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            peticion.httpBody = try JSON.codificador.encode(cuerpo)
+            peticion.setValue(tipo, forHTTPHeaderField: "Content-Type")
+            peticion.httpBody = cuerpo
         }
 
         let datos: Data

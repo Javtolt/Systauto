@@ -80,6 +80,10 @@ public struct Vehiculo: Codable, Identifiable, Equatable, Sendable {
     public var creadoEn: String?
     public var actualizadoEn: String?
     public var permiso: Permiso
+    /// Ruta firmada para descargar la foto (`api/archivos/...`), o `nil` si no tiene. Caduca a los 15 minutos: cada
+    /// sincronización trae una nueva. La foto se guarda en caché por `fotoCambiadaEn`, no por la ruta.
+    public var fotoUrl: String? = nil
+    public var fotoCambiadaEn: String? = nil
 }
 
 public struct Registro: Codable, Identifiable, Equatable, Sendable {

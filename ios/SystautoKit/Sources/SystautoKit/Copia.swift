@@ -116,6 +116,20 @@ public struct Copia: Codable, Equatable, Sendable {
         registros.filter { $0.vehiculoId == vehiculo }.sorted(by: Self.masNuevoPrimero)
     }
 
+    /// Tras subir o quitar la foto (fuera de la cola: hace falta conexión), deja en la copia la del servidor sin tocar
+    /// los cambios pendientes del vehículo.
+    public mutating func ponerFoto(de vehiculo: Vehiculo) {
+        guard let i = vehiculos.firstIndex(where: { $0.id == vehiculo.id }) else { return }
+        vehiculos[i].fotoUrl = vehiculo.fotoUrl
+        vehiculos[i].fotoCambiadaEn = vehiculo.fotoCambiadaEn
+    }
+
+    public mutating func quitarFoto(de vehiculo: UUID) {
+        guard let i = vehiculos.firstIndex(where: { $0.id == vehiculo }) else { return }
+        vehiculos[i].fotoUrl = nil
+        vehiculos[i].fotoCambiadaEn = nil
+    }
+
     public func avisos(de vehiculo: UUID? = nil) -> [Aviso] {
         avisos.filter { vehiculo == nil || $0.vehiculoId == vehiculo }.sorted(by: Self.ordenAvisos)
     }
