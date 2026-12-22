@@ -201,8 +201,15 @@ pub async fn iniciar_sesion(
 ) -> Result<(StatusCode, Json<NuevaSesion>), ErrorApi> {
     let usuario_id = comprobar_credenciales(&estado, &datos.email, datos.contrasena).await?;
 
-    let token = auth::nuevo_token();
     let mut tx = estado.pool.begin().await?;
+    let sesion = abrir_sesion(&mut tx, usuario_id).await?;
+    tx.commit().await?;
+    Ok((StatusCode::CREATED, Json(sesion)))
+}
+
+/// Abre una sesión para una cuenta. Quien llama ya ha comprobado que es ella.
+pub(crate) async fn abrir_sesion(tx: &mut sqlx::PgConnection, usuario_id: Uuid) -> Result<NuevaSesion, ErrorApi> {
+    let token = auth::nuevo_token();
     // De paso, se limpian las sesiones caducadas de esta cuenta.
     sqlx::query("DELETE FROM sesiones WHERE usuario_id = $1 AND caduca_en <= now()")
         .bind(usuario_id)
@@ -217,8 +224,7 @@ pub async fn iniciar_sesion(
     .bind(auth::DIAS_DE_SESION as i32)
     .fetch_one(&mut *tx)
     .await?;
-    tx.commit().await?;
-    Ok((StatusCode::CREATED, Json(NuevaSesion { token, caduca_en })))
+    Ok(NuevaSesion { token, caduca_en })
 }
 
 pub async fn cerrar_sesion(State(estado): State<Estado>, sesion: Sesion) -> Result<StatusCode, ErrorApi> {

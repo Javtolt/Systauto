@@ -79,5 +79,4 @@
   .acceso { max-width: 25rem; margin: 0 auto; padding: 3rem 1.25rem; }
   form { display: grid; gap: 1rem; margin-top: 1.5rem; }
   label { display: grid; gap: 0.3rem; font-size: 0.9rem; }
-  input { padding: 0.7rem 0.8rem; border: 1px solid var(--linea); border-radius: 0.6rem; background: var(--tarjeta); color: inherit; font: inherit; }
 </style>

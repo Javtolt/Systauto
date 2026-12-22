@@ -33,6 +33,7 @@ Systauto es un programa libre ([AGPL-3.0](../LICENSE)) que cualquiera puede inst
 | Registros: fecha, kilómetros, importes, litros, taller o gasolinera y notas | Gastos, consumo y mantenimiento | En el servidor y una copia en el móvil |
 | Avisos: ITV, seguro, revisiones y otros vencimientos | Recordarte lo que toca | En el servidor y una copia en el móvil |
 | Fotos de tickets, del surtidor y del cuadro | Leer litros, importe y kilómetros para rellenar el registro | **Solo en el móvil**, y se borran al terminar |
+| Código QR para entrar | Entrar sin escribir la dirección ni la contraseña | En ningún sitio: se lee en el móvil y vale una sola vez |
 
 La copia del móvil sirve para que la app funcione sin conexión. Es privada de la app y se borra al cerrar sesión.
 No va a la copia de seguridad de Google ni a la de iCloud: la app la excluye, y la clave de sesión no sale del
@@ -40,7 +41,7 @@ teléfono. En iPhone, solo la dirección del servidor y tu correo (para rellenar
 la copia de iCloud si la tienes activada.
 
 La app no usa tu ubicación, tus contactos ni el micrófono. La cámara y las fotos solo se usan cuando tú lo pides
-para leer un ticket o el cuadro.
+para leer un ticket, el cuadro o el QR de entrar.
 
 ## Conexión
 

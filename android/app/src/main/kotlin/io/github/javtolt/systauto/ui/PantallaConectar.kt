@@ -1,5 +1,8 @@
 package io.github.javtolt.systauto.ui
 
+import android.content.ActivityNotFoundException
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -27,11 +31,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import io.github.javtolt.systauto.Contenedor
+import io.github.javtolt.systauto.Ocr
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import systauto.nucleo.CodigoQr
 import systauto.nucleo.FalloApi
 
 /**
@@ -52,12 +61,18 @@ fun PantallaConectar(contenedor: Contenedor, reentrar: Boolean) {
     var ocupado by rememberSaveable { mutableStateOf(false) }
     val ambito = rememberCoroutineScope()
 
-    fun entrar() {
+    val context = LocalContext.current
+    // Se guarda: con la cámara abierta, Android puede cerrar la app para ahorrar memoria.
+    var fotoQr by rememberSaveable { mutableStateOf<String?>(null) }
+
+    fun intentar(entrar: suspend () -> Unit) {
         ocupado = true
         error = null
         ambito.launch {
             try {
-                contenedor.entrar(servidor, email, contrasena, crearCuenta, soloMismaCuenta = reentrar)
+                entrar()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Contenedor.OtraCuenta) {
                 error = "Esa no es la cuenta de los datos de este móvil. Para entrar con otra, pulsa «Salir de esta cuenta»."
             } catch (e: IllegalArgumentException) {
@@ -73,6 +88,49 @@ fun PantallaConectar(contenedor: Contenedor, reentrar: Boolean) {
             } finally {
                 ocupado = false
             }
+        }
+    }
+
+    fun entrar() = intentar {
+        contenedor.entrar(servidor, email, contrasena, crearCuenta, soloMismaCuenta = reentrar)
+    }
+
+    val camara = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val uri = fotoQr?.toUri()
+        fotoQr = null
+        if (!ok || uri == null) {
+            Ocr.borrarFotos(context)
+        } else {
+            intentar {
+                val texto = try {
+                    Ocr.leerQr(context, uri)
+                } finally {
+                    // La foto lleva una llave de la cuenta: fuera en cuanto se lee.
+                    Ocr.borrarFotos(context)
+                }
+                val qr = texto?.let(CodigoQr::deTexto)
+                if (qr != null) {
+                    contenedor.entrarConQr(qr, soloMismaCuenta = reentrar)
+                } else {
+                    error = if (texto == null) {
+                        "No se ve ningún QR en la foto. Acércate hasta que casi la llene y repítela."
+                    } else {
+                        "Ese QR no es de Systauto."
+                    }
+                }
+            }
+        }
+    }
+
+    fun escanear() {
+        val uri = Ocr.nuevaFoto(context)
+        fotoQr = uri.toString()
+        try {
+            camara.launch(uri)
+        } catch (e: ActivityNotFoundException) {
+            fotoQr = null
+            Ocr.borrarFotos(context)
+            error = "Este móvil no tiene ninguna app de cámara."
         }
     }
 
@@ -132,6 +190,16 @@ fun PantallaConectar(contenedor: Contenedor, reentrar: Boolean) {
                 enabled = !ocupado && servidor.isNotBlank() && email.isNotBlank() && contrasena.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(if (crearCuenta) "Crear cuenta" else "Entrar") }
+            if (!crearCuenta) {
+                OutlinedButton(onClick = ::escanear, enabled = !ocupado, modifier = Modifier.fillMaxWidth()) {
+                    Text("Entrar con un QR")
+                }
+                Text(
+                    "En el ordenador, abre Systauto, pulsa «Conectar un móvil» y haz una foto al QR.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (!reentrar) {
                 TextButton(onClick = { crearCuenta = !crearCuenta }, modifier = Modifier.fillMaxWidth()) {
                     Text(if (crearCuenta) "Ya tengo cuenta" else "Crear una cuenta")

@@ -51,6 +51,24 @@ class Sesion {
     }
   }
 
+  async pedirCodigo(): Promise<api.Vinculo> {
+    const token = this.token;
+    if (!token) throw new api.ErrorApi('La sesión se ha cerrado. Vuelve a entrar.');
+    try {
+      return await api.crearVinculo(token);
+    } catch (e) {
+      if (e instanceof api.ErrorApi && e.sinSesion && this.token === token) {
+        this.olvidar('La sesión ha caducado. Vuelve a entrar.');
+      }
+      throw e;
+    }
+  }
+
+  /** Si falla no pasa nada: el código caduca solo. */
+  anularCodigo(): void {
+    if (this.token) void api.anularVinculo(this.token).catch(() => {});
+  }
+
   /** Cierra la sesión también en el servidor; si no se llega a él, al menos se olvida aquí. */
   async salir(): Promise<void> {
     const token = this.token;

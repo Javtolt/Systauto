@@ -49,6 +49,16 @@ export const entrar = async (email: string, contrasena: string): Promise<string>
 
 export const salir = (token: string): Promise<void> => pedir('api/sesiones/actual', { method: 'DELETE' }, token);
 
+/** Código de un solo uso para entrar en un móvil. */
+export interface Vinculo {
+  codigo: string;
+  caduca_en: string;
+}
+
+export const crearVinculo = (token: string): Promise<Vinculo> => pedir('api/vinculos', { method: 'POST' }, token);
+
+export const anularVinculo = (token: string): Promise<void> => pedir('api/vinculos', { method: 'DELETE' }, token);
+
 export async function cargar(token: string, hoy: string): Promise<Datos> {
   const [cuenta, vehiculos, avisos] = await Promise.all([
     pedir<Cuenta>('api/yo', {}, token),

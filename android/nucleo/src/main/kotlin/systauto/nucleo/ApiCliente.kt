@@ -101,6 +101,11 @@ class ApiCliente(
         llamar("POST", "api/sesiones", null, JsonApi.encodeToString(credenciales))
             .let { JsonApi.decodeFromString(it!!) }
 
+    /** Cambia el código del QR de la web por una sesión. Gastado o caducado da `Rechazado(400)`. */
+    suspend fun canjearCodigo(codigo: String): NuevaSesion =
+        llamar("POST", "api/vinculos/canjear", null, buildJsonObject { put("codigo", codigo) }.toString())
+            .let { JsonApi.decodeFromString(it!!) }
+
     suspend fun cerrarSesion(token: String) {
         llamar("DELETE", "api/sesiones/actual", token, null)
     }

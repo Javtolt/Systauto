@@ -52,6 +52,7 @@ struct Entrar: View {
     @State private var email = ""
     @State private var contrasena = ""
     @State private var entrando = false
+    @State private var escaneando = false
     @State private var error: String?
 
     var body: some View {
@@ -93,6 +94,12 @@ struct Entrar: View {
                     }
                     .disabled(entrando || contrasena.isEmpty || (!soloContrasena && (direccion.isEmpty || email.isEmpty)))
                 }
+                Section {
+                    Button("Entrar con un QR", icono: "qrcode.viewfinder") { escaneando = true }
+                        .disabled(entrando)
+                } footer: {
+                    Text("En el ordenador, abre Systauto y pulsa «Conectar un móvil».")
+                }
                 if soloContrasena {
                     Section {
                         Button("Salir de esta cuenta", role: .destructive) {
@@ -104,6 +111,11 @@ struct Entrar: View {
                 }
             }
             .navigationTitle(soloContrasena ? "Vuelve a entrar" : "Systauto")
+            .sheet(isPresented: $escaneando) {
+                EscanerQr { qr in
+                    intentar { try await libreta.entrar(qr: qr, soloMismaCuenta: soloContrasena) }
+                }
+            }
             .onAppear {
                 if soloContrasena {
                     direccion = libreta.servidor?.absoluteString ?? ""
@@ -114,13 +126,17 @@ struct Entrar: View {
     }
 
     private func entrar() {
+        intentar { try await libreta.entrar(direccion: direccion, email: email, contrasena: contrasena) }
+    }
+
+    private func intentar(_ pasos: @escaping () async throws -> Void) {
         guard !entrando else { return }
         entrando = true
         error = nil
         Task {
             defer { entrando = false }
             do {
-                try await libreta.entrar(direccion: direccion, email: email, contrasena: contrasena)
+                try await pasos()
                 contrasena = ""
             } catch {
                 self.error = error.localizedDescription

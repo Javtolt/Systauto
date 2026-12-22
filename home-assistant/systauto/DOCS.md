@@ -22,6 +22,10 @@ Las apps hablan con el puerto **8480** de tu Home Assistant (se cambia en *Confi
 esta app no pone por sí misma. La dirección de Nabu Casa no sirve: solo lleva a Home Assistant, no a este puerto.
 Elige una de estas dos formas. Ninguna abre nada a internet: el móvil necesita Tailscale encendido fuera de casa.
 
+Cuando tengas la dirección, entra en Systauto desde Home Assistant y pulsa **Conectar un móvil**. Escribe la dirección una
+vez y sale un QR; en la app, pulsa *Entrar con un QR*. Vale una sola vez y caduca a los 5 minutos. No se lo enseñes a
+nadie: quien lo escanee entra en tu cuenta.
+
 ### Con un dominio tuyo y Nginx Proxy Manager
 
 1. En el DNS de tu dominio, crea un registro A (por ejemplo `systauto.tu-dominio.com`) que apunte a la dirección de

@@ -14,6 +14,7 @@ pub mod limites;
 pub mod registros;
 pub mod salud;
 pub mod vehiculos;
+pub mod vincular;
 
 use std::sync::Arc;
 
@@ -73,6 +74,8 @@ fn api() -> Router<Estado> {
         .route("/cuentas", post(cuentas::crear_cuenta))
         .route("/sesiones", post(cuentas::iniciar_sesion))
         .route("/sesiones/actual", delete(cuentas::cerrar_sesion))
+        .route("/vinculos", post(vincular::crear).delete(vincular::anular))
+        .route("/vinculos/canjear", post(vincular::canjear))
         .route("/yo", get(cuentas::yo).delete(cuentas::borrar_cuenta))
         .route("/yo/exportar", get(cuentas::exportar))
         .route("/vehiculos", get(vehiculos::listar).post(vehiculos::crear))
