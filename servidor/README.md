@@ -26,6 +26,7 @@ caducado, responden 401. Los errores llevan `{"error": "texto"}`.
 | `DELETE /api/vehiculos/{id}/accesos/{usuario_id}` | Quitar un acceso (el propietario) o salirte (tú mismo) |
 | `GET`, `POST /api/vehiculos/{id}/registros` | Registros del vehículo (del más nuevo al más viejo) y crear uno. `tipo`: `mantenimiento`, `reparacion`, `repostaje`, `gasto` o `lectura`; `fecha` (`AAAA-MM-DD`); `importe_centimos` y `moneda` (si falta, la de la cuenta); `odometro` y `unidad_distancia` (si falta, la del vehículo); `cantidad_milesimas` y `unidad_cantidad` (`l`, `gal_us`, `gal_uk`, `kwh`) |
 | `GET`, `PUT`, `DELETE /api/registros/{id}` | Ver, cambiar y borrar un registro. No se puede mover a otro vehículo |
+| `GET /api/vehiculos/{id}/consumo` | Consumo de lleno a lleno a partir de los repostajes con `deposito_lleno`: `tramos` y `medias` en l/100 km o kWh/100 km (cualquier permiso) |
 | `GET /api/avisos` | Los avisos de todos tus vehículos, primero los vencidos |
 | `GET`, `POST /api/vehiculos/{id}/avisos` | Avisos del vehículo y crear uno. `tipo`: `mantenimiento`, `itv`, `seguro`, `impuesto` u `otro`; `proxima_fecha` y/o `proximo_odometro`; repetición opcional `cada_meses` y `cada_distancia`; `antelacion_dias` (30) y `antelacion_distancia` (1000) |
 | `GET`, `PUT`, `DELETE /api/avisos/{id}` | Ver, cambiar y borrar un aviso |

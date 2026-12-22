@@ -50,6 +50,9 @@ siguiente (último usado: 29).
 21. **API para la copia sin conexión de las apps**: pedir «lo que ha cambiado desde X» (por `actualizado_en` o un
     contador) y saber **qué se ha borrado** (hoy se borra la fila y el móvil no se enteraría: hace falta guardar los
     borrados o una marca), además de decidir qué documentos se guardan en el móvil. Antes de empezar las apps.
+22. **Repostaje con fotos en las apps** (surtidor o ticket + cuadro, y «¿has llenado?»): diseño y puntos débiles
+    en [`repostaje-con-fotos.md`](repostaje-con-fotos.md). El cálculo del consumo ya está en el servidor. Falta: la
+    pantalla en las dos apps, y la lectura con el OCR del móvil (después del punto 7). El trip va como alternativa (decidido el 18-dic).
 28. **Límites que faltan antes del alojado**: tope de altas cuando el registro está abierto, y llevar el límite de
     intentos (hoy en memoria, por proceso) a la base si el alojado corre con varios procesos. Si la única cuenta
     de administración se borra, la instalación se queda sin ella: decidir qué hacer cuando la administración sirva

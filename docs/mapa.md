@@ -27,6 +27,7 @@ mueve o renombra algo importante.
     un vehículo. `src/error.rs`: errores de la API.
   - `src/registros.rs`: registros de un vehículo (gastos, mantenimiento, repostajes, lecturas de km).
   - `src/avisos.rs`: avisos por fecha o distancia, su estado (`calcular_estado`) y «hecho».
+  - `src/consumo.rs`: consumo de lleno a lleno a partir de los repostajes (`calcular`).
   - `migrations/`: migraciones SQL, en orden; nunca se edita una ya publicada.
   - `tests/`: pruebas contra Postgres (`#[sqlx::test]` crea una base por prueba). `tests/vehiculos.rs`,
     `tests/compartir.rs`, `tests/registros.rs` y `tests/avisos.rs` tienen las de «el usuario B no ve lo de A»;
@@ -35,6 +36,7 @@ mueve o renombra algo importante.
 - `compose.yaml` + `.env.example`: autoalojado con Docker (servidor + Postgres).
 - `docs/CLA.md`: acuerdo de licencia de colaborador. `docs/consejo-alcance-v1.md`: consejo sobre el alcance de la
   primera versión.
+- `docs/repostaje-con-fotos.md`: repostaje con fotos (surtidor, ticket, cuadro) y cálculo del consumo.
 - `docs/neon.md`: base de pruebas alojada y cómo se configura su secreto.
 
 ## Workflows y scripts
