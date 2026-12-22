@@ -257,8 +257,10 @@ class RepositorioTest {
     fun cerrarSesion_borraLaCopiaDelMovil() = runTest {
         val r = repo()
         r.apuntar(Cambio.CrearVehiculo(coche))
+        almacen.apartado = "copia vieja que no se pudo leer"
         r.cerrarSesion()
         assertEquals(null, almacen.texto)
+        assertEquals(null, almacen.apartado)
         assertTrue(r.vista.value.datos.vehiculos.isEmpty())
     }
 

@@ -1,6 +1,6 @@
 # Política de privacidad de las apps de Systauto
 
-Última actualización: 18 de diciembre de 2026.
+Última actualización: 22 de diciembre de 2026.
 
 Esta política explica qué hacen con tus datos las apps de Systauto para iPhone y Android. Es corta a propósito:
 la app guarda poco y no lo usa para nada más que para que lleves el mantenimiento de tus vehículos.
@@ -27,7 +27,7 @@ Systauto es un programa libre ([AGPL-3.0](../LICENSE)) que cualquiera puede inst
 
 | Dato | Para qué | Dónde se guarda |
 | --- | --- | --- |
-| Tu correo y tu contraseña | Entrar en tu cuenta | En el servidor (la contraseña, cifrada de forma que nadie puede leerla). En el móvil solo queda una clave de sesión, en el almacén seguro del teléfono |
+| Tu correo y tu contraseña | Entrar en tu cuenta | En el servidor; de la contraseña solo se guarda una huella (Argon2id) de la que no se puede sacar. En el móvil, la contraseña no se guarda nunca: queda una clave de sesión en el almacén seguro del teléfono, y el correo, hasta que cierres sesión |
 | Dirección del servidor | Saber dónde conectarse | En el móvil |
 | Vehículos: nombre, marca, modelo, año, combustible, matrícula y número de bastidor | Llevar cada vehículo | En el servidor y una copia en el móvil |
 | Registros: fecha, kilómetros, importes, litros, taller o gasolinera y notas | Gastos, consumo y mantenimiento | En el servidor y una copia en el móvil |
@@ -35,8 +35,9 @@ Systauto es un programa libre ([AGPL-3.0](../LICENSE)) que cualquiera puede inst
 | Fotos de tickets, del surtidor y del cuadro | Leer litros, importe y kilómetros para rellenar el registro | **Solo en el móvil**, y se borran al terminar |
 
 La copia del móvil sirve para que la app funcione sin conexión. Es privada de la app y se borra al cerrar sesión.
-En Android no va a la copia de seguridad de Google. En iPhone puede ir en la copia de iCloud del propio teléfono si
-la tienes activada, como el resto de tus apps.
+No va a la copia de seguridad de Google ni a la de iCloud: la app la excluye, y la clave de sesión no sale del
+teléfono. En iPhone, solo la dirección del servidor y tu correo (para rellenarlos al volver a entrar) pueden ir en
+la copia de iCloud si la tienes activada.
 
 La app no usa tu ubicación, tus contactos ni el micrófono. La cámara y las fotos solo se usan cuando tú lo pides
 para leer un ticket o el cuadro.
@@ -72,7 +73,8 @@ contraseña). Los pasos, también sin la app, están en [Borrar tu cuenta](borra
 ## Cuánto tiempo se guardan
 
 Mientras tengas la cuenta. Al cerrar sesión se borra la copia del móvil; al borrar la cuenta, sus datos salen del
-servidor.
+servidor al momento. Si el servidor guarda fotos de tus vehículos y en ese momento no puede borrarlas del disco, lo
+reintenta cada hora hasta conseguirlo; mientras tanto ya no se pueden descargar.
 
 ## Menores
 

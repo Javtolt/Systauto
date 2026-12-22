@@ -314,3 +314,17 @@ fun unidadConsumo(u: String) = if (u == "kwh") "kWh/100" else "l/100"
 /** Un consumo con un decimal y coma: es una medida, no dinero. */
 fun textoConsumo(x: Double): String =
     java.math.BigDecimal(x).setScale(1, java.math.RoundingMode.HALF_UP).toPlainString().replace('.', ',')
+
+/**
+ * Lo que se estaba editando ya no existe (se borró, quizá en otro dispositivo, y llegó al sincronizar). No se ofrece
+ * guardar: sería crearlo otra vez con otro id.
+ */
+@Composable
+fun NoDisponible(titulo: String, texto: String, atras: () -> Unit) {
+    androidx.compose.material3.Scaffold(topBar = { Barra(titulo, atras = atras) }) { relleno ->
+        Column(Modifier.padding(relleno).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(texto)
+            TextButton(onClick = atras) { Text("Volver") }
+        }
+    }
+}

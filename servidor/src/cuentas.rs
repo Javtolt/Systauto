@@ -231,10 +231,12 @@ pub async fn borrar_cuenta(
     sesion: Sesion,
     Json(datos): Json<Confirmacion>,
 ) -> Result<StatusCode, ErrorApi> {
+    // Si otra petición acaba de borrarla, la sesión ya no vale.
     let email: String = sqlx::query_scalar("SELECT email FROM usuarios WHERE id = $1")
         .bind(sesion.usuario_id)
-        .fetch_one(&estado.pool)
-        .await?;
+        .fetch_optional(&estado.pool)
+        .await?
+        .ok_or(ErrorApi::NoAutenticado("hace falta iniciar sesión"))?;
     let id = comprobar_credenciales(&estado, &email, datos.contrasena)
         .await
         .map_err(|e| match e {
@@ -255,19 +257,39 @@ pub async fn borrar_cuenta(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// `GET /api/yo/exportar`: todos los datos de la cuenta en JSON (RGPD). Los documentos se añadirán cuando existan.
+/// `GET /api/yo/exportar`: todos los datos de la cuenta en JSON (RGPD): la cuenta, sus vehículos (con un enlace a su
+/// foto), sus registros y avisos, y los accesos compartidos. Los documentos se añadirán cuando existan.
 pub async fn exportar(State(estado): State<Estado>, sesion: Sesion) -> Result<impl IntoResponse, ErrorApi> {
     let cuenta = sqlx::query_as::<_, Cuenta>(concat!("SELECT ", columnas_cuenta!(), " FROM usuarios WHERE id = $1"))
         .bind(sesion.usuario_id)
-        .fetch_one(&estado.pool)
-        .await?;
-    let vehiculos = sqlx::query_as::<_, VehiculoExportado>(
-        "SELECT id, nombre, marca, modelo, anio, combustible, unidad_distancia, matricula, bastidor, creado_en,
-                actualizado_en
+        .fetch_optional(&estado.pool)
+        .await?
+        .ok_or(ErrorApi::NoAutenticado("hace falta iniciar sesión"))?;
+    let mut vehiculos = sqlx::query_as::<_, VehiculoExportado>(
+        "SELECT id, nombre, marca, modelo, anio, combustible, unidad_distancia, matricula, bastidor, foto,
+                foto_cambiada_en, creado_en, actualizado_en
          FROM vehiculos WHERE propietario_id = $1 ORDER BY creado_en, id",
     )
     .bind(sesion.usuario_id)
     .fetch_all(&estado.pool)
+    .await?;
+    for v in &mut vehiculos {
+        v.foto_url = v.foto.as_deref().map(|clave| estado.archivos.url_firmada(clave));
+    }
+    // Registros y avisos de sus vehículos, con todas sus columnas (también las que se añadan más adelante).
+    let registros = filas_en_json(
+        &estado,
+        "SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.fecha, r.creado_en, r.id), '[]')::text
+         FROM registros r JOIN vehiculos v ON v.id = r.vehiculo_id WHERE v.propietario_id = $1",
+        sesion.usuario_id,
+    )
+    .await?;
+    let avisos = filas_en_json(
+        &estado,
+        "SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY a.creado_en, a.id), '[]')::text
+         FROM avisos a JOIN vehiculos v ON v.id = a.vehiculo_id WHERE v.propietario_id = $1",
+        sesion.usuario_id,
+    )
     .await?;
     let compartidos_por_mi = sqlx::query_as::<_, AccesoExportado>(
         "SELECT a.vehiculo_id, u.email, a.permiso, a.creado_en
@@ -294,6 +316,8 @@ pub async fn exportar(State(estado): State<Estado>, sesion: Sesion) -> Result<im
             exportado_en: Utc::now(),
             cuenta,
             vehiculos,
+            registros,
+            avisos,
             compartidos_por_mi,
             compartidos_conmigo,
         }),
@@ -305,6 +329,8 @@ pub struct Exportacion {
     pub exportado_en: DateTime<Utc>,
     pub cuenta: Cuenta,
     pub vehiculos: Vec<VehiculoExportado>,
+    pub registros: serde_json::Value,
+    pub avisos: serde_json::Value,
     pub compartidos_por_mi: Vec<AccesoExportado>,
     pub compartidos_conmigo: Vec<CompartidoConmigo>,
 }
@@ -320,8 +346,23 @@ pub struct VehiculoExportado {
     pub unidad_distancia: String,
     pub matricula: Option<String>,
     pub bastidor: Option<String>,
+    /// Clave en el almacén: no sale; en su lugar, `foto_url` para descargar la foto (caduca a los pocos minutos).
+    #[serde(skip)]
+    pub foto: Option<String>,
+    #[sqlx(skip)]
+    pub foto_url: Option<String>,
+    pub foto_cambiada_en: Option<DateTime<Utc>>,
     pub creado_en: DateTime<Utc>,
     pub actualizado_en: DateTime<Utc>,
+}
+
+/// Una consulta que devuelve un array JSON (como texto) con un parámetro: el usuario.
+async fn filas_en_json(estado: &Estado, sql: &'static str, usuario: Uuid) -> Result<serde_json::Value, ErrorApi> {
+    let texto: String = sqlx::query_scalar(sql).bind(usuario).fetch_one(&estado.pool).await?;
+    serde_json::from_str(&texto).map_err(|e| {
+        tracing::error!(error = %e, "la base devolvió un JSON que no se puede leer");
+        ErrorApi::Interno
+    })
 }
 
 #[derive(Serialize, sqlx::FromRow)]

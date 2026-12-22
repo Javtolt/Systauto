@@ -30,7 +30,9 @@ caducado, responden 401. Los errores llevan `{"error": "texto"}`.
 | `GET /api/avisos` | Los avisos de todos tus vehículos, primero los vencidos |
 | `GET`, `POST /api/vehiculos/{id}/avisos` | Avisos del vehículo y crear uno. `tipo`: `mantenimiento`, `itv`, `seguro`, `impuesto` u `otro`; `proxima_fecha` y/o `proximo_odometro`; repetición opcional `cada_meses` y `cada_distancia`; `antelacion_dias` (30) y `antelacion_distancia` (1000) |
 | `GET`, `PUT`, `DELETE /api/avisos/{id}` | Ver, cambiar y borrar un aviso |
-| `POST /api/avisos/{id}/hecho` `{fecha, odometro}` | Apunta que se ha hecho y calcula el siguiente con la repetición |
+| `POST /api/avisos/{id}/hecho` `{fecha, odometro, unidad_distancia}` | Apunta que se ha hecho y calcula el siguiente con la repetición. Si la unidad no es la del aviso, se convierte (sin ella, se entiende la del aviso) |
+
+Repetir un alta con un `id` que ya se borró responde 409 y no lo vuelve a crear.
 
 Un vehículo de otra persona al que no tienes acceso responde 404, igual que uno que no existe; lo mismo sus
 registros y avisos, que tienen los permisos de su vehículo (crear, cambiar y borrar piden propietario o edición).

@@ -129,7 +129,7 @@ class Repositorio(
             return propia
         }
         if (leida.servidorUrl != propia.servidorUrl || leida.cuentaId != cuentaId) {
-            almacen.borrar()
+            almacen.borrarTodo()
             return propia
         }
         return leida
@@ -176,6 +176,7 @@ class Repositorio(
             otraVez = true
             return
         }
+        var bienAlFinal = false
         try {
             do {
                 otraVez = false
@@ -197,11 +198,14 @@ class Repositorio(
                     false
                 }
                 if (bien) _vista.update { it.copy(sinConexion = false) }
+                bienAlFinal = bien
             } while (bien && otraVez)
         } finally {
             _vista.update { it.copy(sincronizando = false) }
             cerrojoSincronizar.unlock()
         }
+        // Alguien pidió sincronizar justo entre la última vuelta y soltar el cerrojo: no se le deja fuera.
+        if (bienAlFinal && otraVez) sincronizar()
     }
 
     /** Manda los cambios en orden. Si se corta (sin conexión), lanza el fallo y los que faltan siguen en la cola. */
@@ -274,7 +278,8 @@ class Repositorio(
         cerrojo.withLock {
             cerrado = true
             guardado = EstadoGuardado(servidorUrl = api.base.toString(), cuentaId = cuentaId)
-            almacen.borrar()
+            // También lo apartado y el temporal: llevan los mismos datos.
+            almacen.borrarTodo()
             _vista.value = Vista()
         }
         alBorrar()

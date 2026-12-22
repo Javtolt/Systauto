@@ -40,10 +40,21 @@ impl LimiteIntentos {
         }
         if !mapa.contains_key(clave) && mapa.len() >= MAX_CLAVES {
             mapa.retain(|_, f| f.desde.elapsed() < VENTANA);
-            if mapa.len() >= MAX_CLAVES
-                && let Some(mas_vieja) = mapa.iter().min_by_key(|(_, f)| f.desde).map(|(k, _)| k.clone())
-            {
-                mapa.remove(&mas_vieja);
+            if mapa.len() >= MAX_CLAVES {
+                // Se hace sitio quitando la que menos fallos lleva (y, entre esas, la más vieja). Nunca una cuenta
+                // bloqueada: si no, llenar el mapa con correos inventados levantaría el bloqueo de una de verdad. Si
+                // todas lo están, no se vigila una más y se responde como bloqueada.
+                let candidata = mapa
+                    .iter()
+                    .filter(|(_, f)| f.cuantos < MAX_FALLOS)
+                    .min_by_key(|(_, f)| (f.cuantos, f.desde))
+                    .map(|(k, _)| k.clone());
+                match candidata {
+                    Some(k) => {
+                        mapa.remove(&k);
+                    }
+                    None => return Err(VENTANA),
+                }
             }
         }
         let f = mapa.entry(clave.to_owned()).or_insert(Fallos {
@@ -70,6 +81,37 @@ impl LimiteIntentos {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn llenar_el_mapa_no_levanta_un_bloqueo() {
+        let l = LimiteIntentos::default();
+        for _ in 0..MAX_FALLOS {
+            l.reservar(A).unwrap();
+        }
+        for i in 0..MAX_CLAVES + 10 {
+            let _ = l.reservar(&format!("inventado{i}@ejemplo.test"));
+        }
+        assert!(l.reservar(A).is_err());
+    }
+
+    #[test]
+    fn con_todo_bloqueado_no_se_vigila_una_mas() {
+        let l = LimiteIntentos::default();
+        {
+            let mut mapa = l.fallos.lock().unwrap();
+            for i in 0..MAX_CLAVES {
+                mapa.insert(
+                    format!("b{i}"),
+                    Fallos {
+                        cuantos: MAX_FALLOS,
+                        desde: Instant::now(),
+                    },
+                );
+            }
+        }
+        assert!(l.reservar(A).is_err());
+        assert_eq!(l.fallos.lock().unwrap().len(), MAX_CLAVES);
+    }
 
     const A: &str = "a@ejemplo.test";
 

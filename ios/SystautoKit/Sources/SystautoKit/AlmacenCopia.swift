@@ -29,7 +29,7 @@ public struct AlmacenCopia: Sendable {
     public func leer(dueno: String) -> Copia? {
         guard let datos = try? Data(contentsOf: url) else { return nil }
         guard let copia = try? JSON.decodificador.decode(Copia.self, from: datos) else {
-            let apartada = url.deletingLastPathComponent().appendingPathComponent("copia.danada.json")
+            let apartada = self.apartada
             try? FileManager.default.removeItem(at: apartada)
             try? FileManager.default.moveItem(at: url, to: apartada)
             return nil
@@ -50,7 +50,13 @@ public struct AlmacenCopia: Sendable {
         #endif
     }
 
+    /// Donde se aparta una copia que no se pudo leer.
+    public var apartada: URL { url.deletingLastPathComponent().appendingPathComponent("copia.danada.json") }
+
+    /// Borra la copia y la apartada (lleva los mismos datos personales): al cerrar sesión, al borrar la cuenta y al
+    /// cambiar de cuenta.
     public func borrar() {
         try? FileManager.default.removeItem(at: url)
+        try? FileManager.default.removeItem(at: apartada)
     }
 }

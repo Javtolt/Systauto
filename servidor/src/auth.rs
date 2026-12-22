@@ -23,12 +23,15 @@ const LARGO_TOKEN_HEX: usize = 64;
 
 /// Calcula el hash de una contraseña (formato PHC, Argon2id).
 pub async fn hash_contrasena(estado: &Estado, contrasena: String) -> Result<String, ErrorApi> {
-    let _turno = estado
+    // El turno viaja dentro del cálculo: si se corta la petición, el cálculo sigue y el turno no se suelta antes.
+    let turno = estado
         .calculos_contrasena
-        .acquire()
+        .clone()
+        .acquire_owned()
         .await
         .map_err(|_| ErrorApi::Interno)?;
     tokio::task::spawn_blocking(move || {
+        let _turno = turno;
         Argon2::default()
             .hash_password(contrasena.as_bytes())
             .map(|h| h.to_string())
@@ -52,12 +55,15 @@ static HASH_SENUELO: LazyLock<String> = LazyLock::new(|| {
 
 /// Comprueba una contraseña contra su hash. Con `None` compara contra el señuelo (y devuelve siempre `false`).
 pub async fn comprobar_contrasena(estado: &Estado, contrasena: String, hash: Option<String>) -> Result<bool, ErrorApi> {
-    let _turno = estado
+    // El turno viaja dentro del cálculo: si se corta la petición, el cálculo sigue y el turno no se suelta antes.
+    let turno = estado
         .calculos_contrasena
-        .acquire()
+        .clone()
+        .acquire_owned()
         .await
         .map_err(|_| ErrorApi::Interno)?;
     tokio::task::spawn_blocking(move || {
+        let _turno = turno;
         let existe = hash.is_some();
         let hash = hash.unwrap_or_else(|| HASH_SENUELO.clone());
         let Ok(hash) = PasswordHash::new(&hash) else {

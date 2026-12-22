@@ -40,6 +40,16 @@ final class FechaYNumerosTests: XCTestCase {
         XCTAssertEqual(FechaDia(instante, calendario: madrid).texto, "2026-12-19")
     }
 
+    /// Revisión manual: lo que el servidor rechaza no se da por bueno en el iPhone (se quedaría pendiente sin fin).
+    func testTopesDelServidor() {
+        XCTAssertEqual(Numeros.kilometros("10.000.000"), 10_000_000)
+        XCTAssertNil(Numeros.kilometros("10.000.001"))
+        XCTAssertEqual(Numeros.centimos("100.000.000,00"), 10_000_000_000)
+        XCTAssertNil(Numeros.centimos("100.000.000,01"))
+        XCTAssertEqual(Numeros.milesimas("10000"), 10_000_000)
+        XCTAssertNil(Numeros.milesimas("10000,001"))
+    }
+
     func testImportesEnCentimos() {
         XCTAssertEqual(Numeros.centimos("45,30"), 4530)
         XCTAssertEqual(Numeros.centimos("45.3"), 4530)

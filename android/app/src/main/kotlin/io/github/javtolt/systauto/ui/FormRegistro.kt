@@ -34,6 +34,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,8 +69,17 @@ import java.time.LocalDate
 @Composable
 fun FormRegistro(p: Pantalla.EditarRegistro, vista: Vista, acciones: Acciones) {
     val datos = vista.datos
-    val v = datos.vehiculo(p.vehiculoId) ?: return
+    val v = datos.vehiculo(p.vehiculoId)
+    if (v == null) {
+        // Borrado (aquí o desde otro sitio): vuelve al inicio en vez de dejar la pantalla en blanco.
+        LaunchedEffect(p.vehiculoId) { acciones.nav.alInicio() }
+        return
+    }
     val antes = p.registroId?.let { id -> datos.registros.firstOrNull { it.id == id } }
+    if (p.registroId != null && antes == null) {
+        NoDisponible("Registro", "Este registro ya no existe: se ha borrado, quizá en otro dispositivo.", acciones.nav::atras)
+        return
+    }
     val context = LocalContext.current
     val ambito = rememberCoroutineScope()
 
@@ -142,7 +152,8 @@ fun FormRegistro(p: Pantalla.EditarRegistro, vista: Vista, acciones: Acciones) {
 
     val camara = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val uri = fotoCamara?.toUri()
-        if (ok && uri != null) leerFoto(uri)
+        // Si se cancela la cámara, el archivo vacío (o a medias) no se queda en el móvil.
+        if (ok && uri != null) leerFoto(uri) else Ocr.borrarFotos(context)
     }
     val galeria = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) leerFoto(uri)
@@ -162,7 +173,9 @@ fun FormRegistro(p: Pantalla.EditarRegistro, vista: Vista, acciones: Acciones) {
     /** Km totales que se guardarán: los escritos o, con el trip, los del último lleno más el trip. */
     fun kmTotales(): Long? {
         if (!esTrip) return Numeros.entero(km)
-        val trip = Numeros.decimal(km)?.setScale(0, RoundingMode.FLOOR)?.toLong() ?: return null
+        val trip = Numeros.decimal(km)?.setScale(0, RoundingMode.FLOOR)
+            ?.let { runCatching { it.longValueExact() }.getOrNull() }
+            ?.takeIf { it >= 0 } ?: return null
         return if (tripACero == true && kmUltimoLleno != null) LecturaFoto.kmDesdeTrip(kmUltimoLleno, trip) else null
     }
 
@@ -178,12 +191,12 @@ fun FormRegistro(p: Pantalla.EditarRegistro, vista: Vista, acciones: Acciones) {
                 else -> "Escribe solo el número del trip."
             }
         }
-        if (odometro != null && odometro > 10_000_000) e["km"] = "Demasiados km."
+        if (odometro != null && odometro !in 0..10_000_000) e["km"] = "Demasiados km."
         if (tipo == TiposRegistro.LECTURA && odometro == null && e["km"] == null) e["km"] = "Escribe los km."
         val importeC = importe.takeIf { it.isNotBlank() }?.let { Numeros.centimos(it) }
-        if (importe.isNotBlank() && importeC == null) e["importe"] = "Importe no válido."
+        if (importe.isNotBlank() && (importeC == null || importeC !in 0..10_000_000_000)) e["importe"] = "Importe no válido."
         val cantidadM = cantidad.takeIf { it.isNotBlank() }?.let { Numeros.milesimas(it) }
-        if (cantidad.isNotBlank() && (cantidadM == null || cantidadM <= 0)) e["cantidad"] = "Cantidad no válida."
+        if (cantidad.isNotBlank() && (cantidadM == null || cantidadM !in 1..10_000_000)) e["cantidad"] = "Cantidad no válida."
         if (tipo == TiposRegistro.REPOSTAJE && lleno == null) e["lleno"] = "Dinos si has llenado el depósito."
         if (titulo.length > 200) e["titulo"] = "Hasta 200 caracteres."
         if (proveedor.length > 200) e["proveedor"] = "Hasta 200 caracteres."

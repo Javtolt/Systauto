@@ -260,3 +260,53 @@ async fn valida_los_datos_del_registro(pool: PgPool) {
     assert_eq!(r["cantidad_milesimas"], 12345);
     assert_eq!(r["deposito_lleno"], true);
 }
+
+#[sqlx::test]
+async fn un_alta_repetida_no_resucita_lo_borrado(pool: PgPool) {
+    // El móvil manda un alta, se pierde la respuesta, otro dispositivo la borra y llega el reintento.
+    let api = Api::nueva(pool, true);
+    let a = api.cuenta_con_sesion("a@ejemplo.test").await;
+    let vehiculo = api.vehiculo(&a, json!({ "nombre": "Coche de A" })).await;
+    let id_registro = uuid::Uuid::new_v4();
+    let id_aviso = uuid::Uuid::new_v4();
+    let registro = json!({ "id": id_registro, "tipo": "gasto", "fecha": "2026-12-01", "titulo": "Lavado" });
+    let aviso = json!({ "id": id_aviso, "tipo": "itv", "titulo": "ITV", "proxima_fecha": "2027-03-01" });
+    let altas = [
+        (
+            format!("/api/vehiculos/{vehiculo}/registros"),
+            registro,
+            format!("/api/registros/{id_registro}"),
+        ),
+        (
+            format!("/api/vehiculos/{vehiculo}/avisos"),
+            aviso,
+            format!("/api/avisos/{id_aviso}"),
+        ),
+    ];
+    for (ruta, cuerpo, propia) in &altas {
+        let (c, _) = api.pedir(Method::POST, ruta, Some(&a), Some(cuerpo.clone())).await;
+        assert_eq!(c, StatusCode::CREATED);
+        let (c, _) = api.pedir(Method::DELETE, propia, Some(&a), None).await;
+        assert_eq!(c, StatusCode::NO_CONTENT);
+        let (c, _) = api.pedir(Method::POST, ruta, Some(&a), Some(cuerpo.clone())).await;
+        assert_eq!(c, StatusCode::CONFLICT, "{ruta}");
+        let (c, _) = api.pedir(Method::GET, propia, Some(&a), None).await;
+        assert_eq!(c, StatusCode::NOT_FOUND, "sigue borrado: {propia}");
+    }
+
+    // Lo mismo con un vehículo.
+    let id = uuid::Uuid::new_v4();
+    let cuerpo = json!({ "id": id, "nombre": "Moto" });
+    let (c, _) = api
+        .pedir(Method::POST, "/api/vehiculos", Some(&a), Some(cuerpo.clone()))
+        .await;
+    assert_eq!(c, StatusCode::CREATED);
+    let (c, _) = api
+        .pedir(Method::DELETE, &format!("/api/vehiculos/{id}"), Some(&a), None)
+        .await;
+    assert_eq!(c, StatusCode::NO_CONTENT);
+    let (c, _) = api.pedir(Method::POST, "/api/vehiculos", Some(&a), Some(cuerpo)).await;
+    assert_eq!(c, StatusCode::CONFLICT);
+    let (_, lista) = api.pedir(Method::GET, "/api/vehiculos", Some(&a), None).await;
+    assert_eq!(lista.as_array().unwrap().len(), 1);
+}

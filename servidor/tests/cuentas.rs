@@ -328,27 +328,42 @@ async fn exportar_da_lo_propio_y_nada_ajeno(pool: PgPool) {
     let api = Api::nueva(pool, true);
     let a = api.cuenta_con_sesion("a@ejemplo.test").await;
     let b = api.cuenta_con_sesion("b@ejemplo.test").await;
-    api.pedir(
-        Method::POST,
-        "/api/vehiculos",
-        Some(&a),
-        Some(json!({ "nombre": "Coche de A", "matricula": "0000XXX" })),
-    )
-    .await;
-    api.pedir(
-        Method::POST,
-        "/api/vehiculos",
-        Some(&b),
-        Some(json!({ "nombre": "Coche de B" })),
-    )
-    .await;
+    let va = api
+        .vehiculo(&a, json!({ "nombre": "Coche de A", "matricula": "0000XXX" }))
+        .await;
+    let vb = api.vehiculo(&b, json!({ "nombre": "Coche de B" })).await;
+    for (token, v, titulo) in [(&a, &va, "Aceite de A"), (&b, &vb, "Aceite de B")] {
+        let (c, _) = api
+            .pedir(
+                Method::POST,
+                &format!("/api/vehiculos/{v}/registros"),
+                Some(token),
+                Some(json!({ "tipo": "mantenimiento", "fecha": "2026-12-01", "titulo": titulo, "importe_centimos": 4500 })),
+            )
+            .await;
+        assert_eq!(c, StatusCode::CREATED);
+        let (c, _) = api
+            .pedir(
+                Method::POST,
+                &format!("/api/vehiculos/{v}/avisos"),
+                Some(token),
+                Some(json!({ "tipo": "itv", "titulo": format!("ITV {titulo}"), "proxima_fecha": "2027-03-01" })),
+            )
+            .await;
+        assert_eq!(c, StatusCode::CREATED);
+    }
     let (codigo, datos) = api.pedir(Method::GET, "/api/yo/exportar", Some(&a), None).await;
     assert_eq!(codigo, StatusCode::OK);
     assert_eq!(datos["cuenta"]["email"], "a@ejemplo.test");
     assert_eq!(datos["vehiculos"].as_array().unwrap().len(), 1);
     assert_eq!(datos["vehiculos"][0]["matricula"], "0000XXX");
+    assert_eq!(datos["registros"].as_array().unwrap().len(), 1);
+    assert_eq!(datos["registros"][0]["titulo"], "Aceite de A");
+    assert_eq!(datos["registros"][0]["importe_centimos"], 4500);
+    assert_eq!(datos["avisos"].as_array().unwrap().len(), 1);
+    assert!(datos["vehiculos"][0].get("foto").is_none());
     let texto = datos.to_string();
-    assert!(!texto.contains("Coche de B") && !texto.contains("b@ejemplo.test"));
+    assert!(!texto.contains("Coche de B") && !texto.contains("b@ejemplo.test") && !texto.contains("de B"));
     assert!(!texto.contains("argon2"));
 }
 

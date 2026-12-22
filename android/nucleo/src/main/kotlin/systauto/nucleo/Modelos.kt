@@ -176,8 +176,16 @@ data class DatosAviso(
     @SerialName("antelacion_distancia") val antelacionDistancia: Long? = null,
 )
 
+/**
+ * «Hecho» de un aviso. `unidadDistancia` es la unidad en que se escribió `odometro`: si alguien cambia la del aviso
+ * antes de sincronizar, el servidor la pasa a la nueva en vez de leer km como millas.
+ */
 @Serializable
-data class Hecho(val fecha: Fecha, val odometro: Long? = null)
+data class Hecho(
+    val fecha: Fecha,
+    val odometro: Long? = null,
+    @SerialName("unidad_distancia") val unidadDistancia: String? = null,
+)
 
 /** Consumo de lleno a lleno, calculado en el servidor (`servidor/src/consumo.rs`). Son medidas, no dinero. */
 @Serializable

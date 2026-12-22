@@ -139,7 +139,15 @@ impl Archivos {
             opciones.write(true).create_new(true);
             #[cfg(unix)]
             std::os::unix::fs::OpenOptionsExt::mode(&mut opciones, 0o600);
-            let mut f = opciones.open(&ruta_hilo)?;
+            // La limpieza de borrados quita la carpeta del usuario si se queda vacía; si lo hace justo entre crearla
+            // y abrir el archivo, se vuelve a crear una vez (dentro, el archivo ya impide que se borre).
+            let mut f = match opciones.open(&ruta_hilo) {
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    crear_carpeta_privada(&del_usuario)?;
+                    opciones.open(&ruta_hilo)?
+                }
+                otro => otro?,
+            };
             f.write_all(&contenido)?;
             f.sync_all()?;
             // La entrada del archivo en su carpeta, y la de la carpeta del usuario por si se acaba de crear.
@@ -167,16 +175,23 @@ impl Archivos {
     }
 
     /// Borra del disco los archivos apuntados en `archivos_por_borrar` (los que han dejado de usarse) y quita de la
-    /// lista los que ya no están. Lo que falle se queda en la lista y se reintenta la próxima vez (al arrancar y en
-    /// cada cambio de foto). Nunca falla: es limpieza.
+    /// lista los que ya no están. Lo que falle se queda en la lista y se reintenta la próxima vez (al arrancar, cada
+    /// hora y en cada cambio de foto). Va por tandas y sigue después de lo que falla, para que unos pocos archivos
+    /// que no se pueden borrar no atasquen a los demás. Nunca falla: es limpieza.
     pub async fn borrar_pendientes(&self, pool: &PgPool) {
         let Ok(carpeta) = self.carpeta() else {
             return;
         };
-        let claves: Vec<String> =
-            match sqlx::query_scalar("SELECT clave FROM archivos_por_borrar ORDER BY desde LIMIT 100")
-                .fetch_all(pool)
-                .await
+        const TANDA: i64 = 100;
+        let mut despues_de = String::new();
+        loop {
+            let claves: Vec<String> = match sqlx::query_scalar(
+                "SELECT clave FROM archivos_por_borrar WHERE clave > $1 ORDER BY clave LIMIT $2",
+            )
+            .bind(&despues_de)
+            .bind(TANDA)
+            .fetch_all(pool)
+            .await
             {
                 Ok(c) => c,
                 Err(e) => {
@@ -184,23 +199,35 @@ impl Archivos {
                     return;
                 }
             };
-        for clave in claves {
-            if clave_valida(&clave) {
-                match tokio::fs::remove_file(carpeta.join(&clave)).await {
-                    Ok(()) => {}
-                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-                    Err(e) => {
-                        tracing::warn!(error = %e, "no se pudo borrar un archivo del almacén; se reintentará");
-                        continue;
+            let ultima_tanda = (claves.len() as i64) < TANDA;
+            for clave in claves {
+                despues_de.clone_from(&clave);
+                if clave_valida(&clave) {
+                    let ruta = carpeta.join(&clave);
+                    match tokio::fs::remove_file(&ruta).await {
+                        Ok(()) => {
+                            // La carpeta del usuario, si se ha quedado vacía (si no, no se borra).
+                            if let Some(del_usuario) = ruta.parent() {
+                                let _ = tokio::fs::remove_dir(del_usuario).await;
+                            }
+                        }
+                        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                        Err(e) => {
+                            tracing::warn!(error = %e, "no se pudo borrar un archivo del almacén; se reintentará");
+                            continue;
+                        }
                     }
                 }
+                if let Err(e) = sqlx::query("DELETE FROM archivos_por_borrar WHERE clave = $1")
+                    .bind(&clave)
+                    .execute(pool)
+                    .await
+                {
+                    tracing::warn!(error = %e, "no se pudo quitar un archivo de la lista de borrados");
+                }
             }
-            if let Err(e) = sqlx::query("DELETE FROM archivos_por_borrar WHERE clave = $1")
-                .bind(&clave)
-                .execute(pool)
-                .await
-            {
-                tracing::warn!(error = %e, "no se pudo quitar un archivo de la lista de borrados");
+            if ultima_tanda {
+                return;
             }
         }
     }
@@ -249,7 +276,21 @@ impl Archivos {
 
 /// Lee el cuerpo de una subida con un máximo de bytes: 413 si se pasa, 400 si se corta.
 pub async fn leer_subida(cuerpo: Body, max: usize) -> Result<Bytes, ErrorApi> {
-    match axum::body::to_bytes(cuerpo, max).await {
+    con_plazo(axum::body::to_bytes(cuerpo, max), PLAZO_SUBIDA).await
+}
+
+/// Lo más que puede tardar en llegar el cuerpo de una subida. Se lee con el turno de fotos cogido, así que una
+/// conexión lenta o colgada no puede quedárselo más que esto.
+pub const PLAZO_SUBIDA: std::time::Duration = std::time::Duration::from_secs(60);
+
+async fn con_plazo(
+    lectura: impl std::future::Future<Output = Result<Bytes, axum::Error>>,
+    plazo: std::time::Duration,
+) -> Result<Bytes, ErrorApi> {
+    let Ok(leido) = tokio::time::timeout(plazo, lectura).await else {
+        return Err(ErrorApi::NoValida("la subida tardó demasiado"));
+    };
+    match leido {
         Ok(b) => Ok(b),
         Err(e) => {
             let demasiado = std::error::Error::source(&e).is_some_and(|f| f.is::<http_body_util::LengthLimitError>());
@@ -461,6 +502,13 @@ pub async fn descargar(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn una_subida_colgada_suelta_el_turno() {
+        // Un cuerpo que no llega nunca (una conexión colgada).
+        let r = con_plazo(std::future::pending(), std::time::Duration::from_millis(50)).await;
+        assert!(matches!(r, Err(ErrorApi::NoValida(_))));
+    }
 
     #[test]
     fn claves() {

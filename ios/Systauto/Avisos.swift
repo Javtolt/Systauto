@@ -120,7 +120,8 @@ struct MarcarHecho: View {
     /// Si se repite por distancia, hacen falta los km para saber cuándo toca el siguiente.
     private var kmValido: Bool {
         if Formato.limpio(km) == nil { return aviso.cadaDistancia == nil }
-        return Numeros.kilometros(km) != nil
+        // El servidor deja sitio para sumar la repetición (servidor/src/avisos.rs, `hecho`).
+        return Numeros.kilometros(km).map { $0 <= Numeros.kmMax - 1_000_000 } ?? false
     }
 }
 
@@ -209,7 +210,11 @@ struct FormAviso: View {
     /// Las mismas reglas que el servidor, para no guardar algo que luego rechazará.
     private var problema: String? {
         if Formato.limpio(titulo) == nil { return "Falta el título." }
+        if !Formato.cabe(titulo, en: 200) { return "El título admite hasta 200 caracteres." }
+        if !Formato.cabe(notas, en: 5000) { return "Las notas admiten hasta 5000 caracteres." }
         let objetivo = Numeros.kilometros(km)
+        // Unos km mal escritos no se pueden perder sin decirlo, aunque haya fecha.
+        if Formato.limpio(km) != nil && objetivo == nil { return "Los km no son válidos." }
         if !conFecha && objetivo == nil { return "Falta cuándo toca: una fecha, unos km o los dos." }
         if Formato.limpio(cadaDistancia) != nil {
             guard let c = Numeros.kilometros(cadaDistancia), (1...1_000_000).contains(c) else {

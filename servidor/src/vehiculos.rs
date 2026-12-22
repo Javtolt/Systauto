@@ -174,10 +174,17 @@ impl DatosVehiculo {
             anio: self.anio,
             combustible,
             unidad_distancia,
-            matricula: texto_opcional(self.matricula, 20, "la matrícula admite hasta 20 caracteres")?
-                .map(|m| m.to_uppercase()),
-            bastidor: texto_opcional(self.bastidor, 32, "el bastidor admite hasta 32 caracteres")?
-                .map(|b| b.to_uppercase()),
+            // En mayúsculas antes de medir: alguna letra crece al pasarla (ß → SS).
+            matricula: texto_opcional(
+                self.matricula.map(|m| m.to_uppercase()),
+                20,
+                "la matrícula admite hasta 20 caracteres",
+            )?,
+            bastidor: texto_opcional(
+                self.bastidor.map(|b| b.to_uppercase()),
+                32,
+                "el bastidor admite hasta 32 caracteres",
+            )?,
         })
     }
 }
@@ -265,7 +272,8 @@ pub async fn crear(
     let creado = sqlx::query(
         "INSERT INTO vehiculos (id, propietario_id, nombre, marca, modelo, anio, combustible, unidad_distancia,
                                 matricula, bastidor)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
+         WHERE NOT EXISTS (SELECT 1 FROM borrados b WHERE b.id = $1)
          ON CONFLICT (id) DO NOTHING",
     )
     .bind(id)
@@ -294,8 +302,23 @@ pub async fn crear(
             let vehiculo = leer(&estado, sesion.usuario_id, id).await?.ok_or(ErrorApi::Interno)?;
             Ok((StatusCode::OK, Json(vehiculo)))
         }
+        None if fue_borrado(&estado, id).await? => Err(YA_BORRADO),
         _ => Err(ErrorApi::Conflicto("ese identificador ya está en uso")),
     }
+}
+
+/// El reintento de un alta que ya se borró (en otro dispositivo, antes de que llegara el reintento): no se vuelve a
+/// crear. 409, como un id en uso, para que las apps lo den por definitivo.
+pub(crate) const YA_BORRADO: ErrorApi = ErrorApi::Conflicto("se borró en otro dispositivo; no se vuelve a crear");
+
+/// Si ese id fue de un vehículo, registro o aviso que se borró (tabla `borrados`, migración 0005).
+pub(crate) async fn fue_borrado(estado: &Estado, id: Uuid) -> Result<bool, ErrorApi> {
+    Ok(
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM borrados WHERE id = $1)")
+            .bind(id)
+            .fetch_one(&estado.pool)
+            .await?,
+    )
 }
 
 pub async fn cambiar(

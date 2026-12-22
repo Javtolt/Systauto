@@ -29,10 +29,12 @@ use crate::error::ErrorApi;
 use crate::registros::{
     ODOMETRO_MAX, de_la_lista, notas, puede_editar, validar_fecha, validar_odometro, validar_unidad_distancia,
 };
-use crate::vehiculos::{sin_permiso, sql_permiso, texto_opcional};
+use crate::vehiculos::{YA_BORRADO, fue_borrado, sin_permiso, sql_permiso, texto_opcional};
 
 const TIPOS: &[&str] = &["mantenimiento", "itv", "seguro", "impuesto", "otro"];
 const CADA_DISTANCIA_MAX: i64 = 1_000_000;
+// El tope de `km_del_aviso!` en `hecho` va escrito en el SQL.
+const _: () = assert!(ODOMETRO_MAX - CADA_DISTANCIA_MAX == 9_000_000);
 
 /// Columnas de `FilaAviso` (tabla con alias `a`). La lectura actual sale de los registros del vehículo (pasando
 /// millas a km o al revés, en decimal exacto) y de la última vez que se marcó como hecho.
@@ -386,6 +388,7 @@ pub async fn crear(
          WHERE v.id = $3 AND (",
         sql_permiso!(),
         ") IN ('propietario', 'edicion')
+           AND NOT EXISTS (SELECT 1 FROM borrados b WHERE b.id = $2)
          ON CONFLICT (id) DO NOTHING"
     ))
     .bind(sesion.usuario_id)
@@ -421,6 +424,9 @@ pub async fn crear(
         }
         Some(_) if puede_editar(&estado, sesion.usuario_id, vehiculo_id).await? => {
             Err(ErrorApi::Conflicto("ese identificador ya está en uso"))
+        }
+        None if puede_editar(&estado, sesion.usuario_id, vehiculo_id).await? && fue_borrado(&estado, id).await? => {
+            Err(YA_BORRADO)
         }
         _ => Err(sin_permiso(&estado, sesion.usuario_id, vehiculo_id, "solo puedes ver este vehículo").await),
     }
@@ -485,6 +491,10 @@ pub struct Hecho {
     pub fecha: NaiveDate,
     #[serde(default)]
     pub odometro: Option<i64>,
+    /// Unidad en que va `odometro`. Si es otra que la del aviso (alguien la cambió antes de que el móvil
+    /// sincronizara), se pasa a la del aviso. Sin ella, se entiende la del aviso.
+    #[serde(default)]
+    pub unidad_distancia: Option<String>,
 }
 
 pub async fn hecho(
@@ -497,13 +507,31 @@ pub async fn hecho(
     let fecha = validar_fecha(datos.fecha)?;
     // Con margen para sumar `cada_distancia` sin pasarse del máximo.
     let odometro = validar_odometro(datos.odometro, ODOMETRO_MAX - CADA_DISTANCIA_MAX)?;
+    let unidad = validar_unidad_distancia(datos.unidad_distancia)?;
+    // El cuentakilómetros en la unidad del aviso (con el mismo tope), redondeando hacia abajo como la lectura actual
+    // y como las apps, para que lo que calcula el móvil sin conexión sea lo mismo que guarda el servidor.
+    macro_rules! km_del_aviso {
+        () => {
+            concat!(
+                "(CASE WHEN $4::bigint IS NULL OR $5::text IS NULL OR $5 = a.unidad_distancia THEN $4::bigint
+                       WHEN a.unidad_distancia = 'km' THEN LEAST(floor($4 * 1.609344), ",
+                "9000000",
+                ")::bigint
+                       ELSE floor($4 / 1.609344)::bigint END)"
+            )
+        };
+    }
     // Todo en una sola sentencia: permiso, que se repita y el cálculo del siguiente.
     let cambiado = sqlx::query(concat!(
-        "UPDATE avisos a SET ultima_fecha = $3, ultimo_odometro = $4,
+        "UPDATE avisos a SET ultima_fecha = $3, ultimo_odometro = ",
+        km_del_aviso!(),
+        ",
                 proxima_fecha = CASE WHEN a.cada_meses IS NULL THEN NULL
                                      ELSE ($3::date + make_interval(months => a.cada_meses))::date END,
                 proximo_odometro = CASE WHEN a.cada_distancia IS NULL THEN NULL
-                                        ELSE $4::bigint + a.cada_distancia END,
+                                        ELSE ",
+        km_del_aviso!(),
+        " + a.cada_distancia END,
                 actualizado_en = now()
          FROM vehiculos v
          WHERE a.id = $2 AND v.id = a.vehiculo_id AND (",
@@ -516,6 +544,7 @@ pub async fn hecho(
     .bind(id)
     .bind(fecha)
     .bind(odometro)
+    .bind(unidad)
     .execute(&estado.pool)
     .await?
     .rows_affected()

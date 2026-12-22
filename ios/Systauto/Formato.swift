@@ -70,7 +70,7 @@ enum Formato {
         case .reparacion: "hammer"
         case .repostaje: "fuelpump"
         case .gasto: "eurosign"
-        case .lectura: "gauge.with.dots.needle.33percent"
+        case .lectura: "speedometer"
         }
     }
 
@@ -140,5 +140,11 @@ enum Formato {
     static func limpio(_ t: String) -> String? {
         let t = t.trimmingCharacters(in: .whitespacesAndNewlines)
         return t.isEmpty ? nil : t
+    }
+
+    /// Si el texto (ya limpio) cabe en `max` caracteres, contados como el servidor (`chars()` de Rust).
+    static func cabe(_ t: String, en max: Int, mayusculas: Bool = false) -> Bool {
+        guard let t = limpio(t) else { return true }
+        return (mayusculas ? t.uppercased() : t).unicodeScalars.count <= max
     }
 }

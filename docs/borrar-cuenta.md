@@ -1,6 +1,6 @@
 # Cómo borrar tu cuenta de Systauto
 
-Última actualización: 18 de diciembre de 2026.
+Última actualización: 22 de diciembre de 2026.
 
 Esta página explica cómo borrar tu cuenta de **Systauto** (apps de iPhone y Android, desarrollador: Javtolt) y qué
 pasa con tus datos. Es la página que enlazan las fichas de Google Play y de la App Store.
@@ -22,37 +22,49 @@ fallidos hay que esperar un rato.
 
 ## 2. Sin la app
 
-Si ya no tienes la app instalada, puedes borrarla desde un ordenador con estas dos órdenes (cambia la dirección del
-servidor, tu correo y tu contraseña):
+Si ya no tienes la app instalada, puedes borrarla desde un ordenador con Linux o macOS. Las órdenes piden la
+contraseña sin mostrarla y no la dejan en el historial (cambia la dirección del servidor y tu correo):
 
 ```sh
-# 1. Entrar y obtener una sesión
-curl -s -X POST https://tu-servidor/api/sesiones \
-  -H 'Content-Type: application/json' \
-  -d '{"email":"tu@correo","contrasena":"tu contraseña"}'
-# Responde con {"token":"…"}: copia ese valor.
+SERVIDOR=https://tu-servidor
+read -r -p 'Correo: ' CORREO
+read -r -s -p 'Contraseña: ' CLAVE; echo
 
-# 2. Borrar la cuenta (vuelve a pedir la contraseña)
-curl -s -X DELETE https://tu-servidor/api/yo \
-  -H 'Authorization: Bearer EL_TOKEN' \
-  -H 'Content-Type: application/json' \
-  -d '{"contrasena":"tu contraseña"}'
+# 1. Entrar y obtener una sesión
+TOKEN=$(printf '{"email":"%s","contrasena":"%s"}' "$CORREO" "$CLAVE" |
+  curl -sS --fail-with-body -X POST "$SERVIDOR/api/sesiones" -H 'Content-Type: application/json' --data @- |
+  sed -n 's/.*"token":"\([0-9a-f]*\)".*/\1/p')
+[ -n "$TOKEN" ] && echo 'Sesión abierta.' || echo 'No se pudo entrar: revisa el correo, la contraseña y la dirección.'
+
+# 2. (Opcional) Guardar una copia de tus datos
+curl -sS --fail-with-body "$SERVIDOR/api/yo/exportar" -H "Authorization: Bearer $TOKEN" -o systauto-datos.json
+
+# 3. Borrar la cuenta (vuelve a pedir la contraseña). Tiene que decir 204.
+printf '{"contrasena":"%s"}' "$CLAVE" |
+  curl -sS -o /dev/null -w 'Respuesta: %{http_code}\n' -X DELETE "$SERVIDOR/api/yo" \
+    -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' --data @-
+unset CLAVE TOKEN
 ```
+
+Si la respuesta es **204**, la cuenta está borrada. Con otro número (o un error de conexión), no lo está: vuelve a
+intentarlo. Si la contraseña lleva comillas dobles o barras invertidas, hazlo desde la app.
 
 Si no te ves con esto, **pídeselo a quien administre tu servidor**, que puede borrarla por ti. Si el servidor
 es tuyo, borrarlo entero (por ejemplo, el contenedor de Docker y su volumen de datos) también borra todo.
 
-¿Quieres guardar una copia antes? Con la sesión del paso 1, `GET https://tu-servidor/api/yo/exportar` devuelve todos
-tus datos en un archivo JSON.
+¿Quieres guardar una copia antes? El paso 2 descarga en `systauto-datos.json` tu cuenta, tus vehículos, sus
+registros, gastos, repostajes y avisos, y los accesos compartidos. Si un vehículo tiene foto, el archivo lleva un
+enlace para descargarla que caduca a los 15 minutos.
 
 ## Qué se borra
 
 Al borrar la cuenta se borran **de verdad y al momento** (no se marcan como borrados ni se guardan aparte):
 
-- Tu cuenta: correo, contraseña (guardada cifrada) y preferencias.
+- Tu cuenta: correo, la huella de tu contraseña (la contraseña en sí no se guarda nunca) y preferencias.
 - Todas tus sesiones abiertas, en cualquier móvil u ordenador.
-- **Tus vehículos** con todo lo suyo: registros, gastos, repostajes, avisos y consumo. Si compartías alguno con otra
-  persona, **también desaparece para ella**.
+- **Tus vehículos** con todo lo suyo: registros, gastos, repostajes, avisos, consumo y fotos. Si compartías alguno
+  con otra persona, **también desaparece para ella**. Si el disco del servidor falla justo entonces, las fotos se
+  borran en cuanto se pueda (se reintenta cada hora) y ya no se pueden descargar.
 - Tus accesos a vehículos que otras personas compartían contigo (esos vehículos siguen siendo de su dueño).
 - En el móvil desde el que lo borras: la copia de los datos, los cambios aún sin subir, la sesión y la dirección del
   servidor.
@@ -61,8 +73,13 @@ Al borrar la cuenta se borran **de verdad y al momento** (no se marcan como borr
 
 - **Copias de seguridad del servidor**: si quien administra tu servidor hace copias de seguridad, tus datos pueden
   seguir en ellas hasta que esas copias se borren o se sustituyan. Depende de cómo las haga; pregúntale.
+- Una lista de los identificadores (números aleatorios) de lo que se ha borrado, para que un móvil con cambios
+  pendientes no lo vuelva a crear. No lleva ningún dato tuyo ni se puede relacionar contigo.
+- **Si se corta la conexión al borrar**: puede que el servidor la haya borrado y el móvil no se haya enterado. Para
+  saberlo, intenta entrar: si dice que el correo o la contraseña no son correctos, está borrada. Entonces pulsa
+  **Salir de esta cuenta** para borrar también la copia del móvil.
 - **Otros móviles** en los que tuvieras la sesión abierta: su sesión deja de valer al momento, pero la copia local
-  se queda en ese móvil hasta que cierres sesión en él o desinstales la app.
+  se queda en ese móvil hasta que pulses **Salir de esta cuenta** en él o desinstales la app.
 - El desarrollador de Systauto **no tiene ninguna copia** de tus datos: la app no se conecta a ningún servidor suyo.
 
 ## Dudas

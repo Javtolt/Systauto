@@ -64,13 +64,22 @@ async fn arrancar(config: Config) -> Result<(), String> {
         .map_err(|e| format!("no se pudo escuchar en {}: {e}", config.direccion))?;
     tracing::info!(direccion = %config.direccion, "escuchando");
 
-    axum::serve(
-        escucha,
-        app(Estado::nuevo(pool.clone(), config.registro_abierto).con_archivos(archivos)),
-    )
-    .with_graceful_shutdown(senal_de_parada())
-    .await
-    .map_err(|e| format!("error del servidor: {e}"))?;
+    let estado = Estado::nuevo(pool.clone(), config.registro_abierto).con_archivos(archivos);
+    // Cada hora, lo que no se pudo borrar del disco (por ejemplo, con el volumen caído un rato).
+    let limpieza = estado.clone();
+    tokio::spawn(async move {
+        let mut cada_hora = tokio::time::interval(std::time::Duration::from_secs(60 * 60));
+        cada_hora.tick().await;
+        loop {
+            cada_hora.tick().await;
+            limpieza.archivos.borrar_pendientes(&limpieza.pool).await;
+        }
+    });
+
+    axum::serve(escucha, app(estado))
+        .with_graceful_shutdown(senal_de_parada())
+        .await
+        .map_err(|e| format!("error del servidor: {e}"))?;
 
     pool.close().await;
     tracing::info!("parado");

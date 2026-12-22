@@ -23,7 +23,6 @@ use crate::auth::Sesion;
 use crate::error::ErrorApi;
 use crate::vehiculos::sql_permiso;
 
-const KM_POR_MILLA: f64 = 1.609_344;
 const LITROS_POR_GALON_US: f64 = 3.785_411_784;
 const LITROS_POR_GALON_UK: f64 = 4.546_09;
 
@@ -48,13 +47,20 @@ pub enum Energia {
     Kwh,
 }
 
+/// Milímetros en un kilómetro y en una milla (exacta: 1.609,344 m). Las distancias se ordenan, comparan y restan en
+/// milímetros enteros, para que dos lecturas iguales en km y en millas den exactamente lo mismo; solo el cociente
+/// final va en coma flotante.
+const MM_POR_KM: i64 = 1_000_000;
+const MM_POR_MILLA: i64 = 1_609_344_000;
+
 impl Repostaje {
-    fn km(&self) -> Option<f64> {
-        let o = self.odometro? as f64;
+    /// Cuentakilómetros en milímetros.
+    fn km(&self) -> Option<i64> {
+        let o = self.odometro?;
         Some(if self.unidad_distancia == "mi" {
-            o * KM_POR_MILLA
+            o * MM_POR_MILLA / 1000
         } else {
-            o
+            o * MM_POR_KM
         })
     }
 
@@ -118,20 +124,18 @@ pub fn calcular(repostajes: &[Repostaje]) -> Consumo {
     struct Ancla {
         id: Uuid,
         fecha: NaiveDate,
-        km: f64,
+        km: i64,
         /// Los últimos km vistos en el tramo (la ancla o un parcial posterior). Si alguno retrocede, se corta.
-        ultimo_km: f64,
+        ultimo_km: i64,
         energia: Energia,
     }
 
     let mut orden: Vec<&Repostaje> = repostajes.iter().collect();
     // `sort_by` es estable: con la misma fecha y km se respeta el orden de alta.
     orden.sort_by(|a, b| {
-        a.fecha.cmp(&b.fecha).then(
-            a.km()
-                .unwrap_or(f64::INFINITY)
-                .total_cmp(&b.km().unwrap_or(f64::INFINITY)),
-        )
+        a.fecha
+            .cmp(&b.fecha)
+            .then(a.km().unwrap_or(i64::MAX).cmp(&b.km().unwrap_or(i64::MAX)))
     });
 
     // Días en los que el orden no se puede saber: dos repostajes del día sin un orden claro entre ellos (a alguno le
@@ -177,10 +181,10 @@ pub fn calcular(repostajes: &[Repostaje]) -> Consumo {
             Some(true) => {
                 let km = r.km();
                 if let (Some(a), Some(km)) = (&ancla, km) {
-                    let distancia = km - a.km;
+                    let distancia = (km - a.km) as f64 / MM_POR_KM as f64;
                     let total = acumulado + cantidad;
-                    // Un cuentakilómetros que retrocede es un error de lectura: no hay tramo.
-                    if distancia > 0.0 && km >= a.ultimo_km {
+                    // Un cuentakilómetros que retrocede (o no avanza) es un error de lectura: no hay tramo.
+                    if km > a.km && km >= a.ultimo_km {
                         tramos.push(Tramo {
                             desde: a.id,
                             hasta: r.id,
@@ -514,5 +518,38 @@ mod pruebas {
             r(8, Some(10_600), Some(30.0), Some(true)),
         ]);
         assert!(c.tramos.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn lleno(dia: u32, odometro: i64, unidad: &str, litros: i64) -> Repostaje {
+        Repostaje {
+            id: Uuid::new_v4(),
+            fecha: NaiveDate::from_ymd_opt(2026, 12, dia).unwrap(),
+            odometro: Some(odometro),
+            unidad_distancia: unidad.into(),
+            cantidad_milesimas: Some(litros * 1000),
+            unidad_cantidad: Some("l".into()),
+            deposito_lleno: Some(true),
+        }
+    }
+
+    #[test]
+    fn la_misma_distancia_en_km_y_en_millas_no_da_tramo() {
+        // 78.125 mi son exactamente 125.730 km: no se ha movido, no hay consumo que dar.
+        let c = calcular(&[lleno(1, 125_730, "km", 40), lleno(2, 78_125, "mi", 40)]);
+        assert!(c.tramos.is_empty(), "{:?}", c.tramos);
+    }
+
+    #[test]
+    fn mezcla_de_unidades_calcula_bien() {
+        // 62.500 mi = 100.584 km; 500 km después, 50 l: 10 l/100 km.
+        let c = calcular(&[lleno(1, 62_500, "mi", 40), lleno(2, 101_084, "km", 50)]);
+        assert_eq!(c.tramos.len(), 1);
+        assert_eq!(c.tramos[0].distancia_km, 500.0);
+        assert_eq!(c.tramos[0].por_100km, 10.0);
     }
 }

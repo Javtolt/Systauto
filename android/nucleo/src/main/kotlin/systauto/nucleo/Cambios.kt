@@ -34,6 +34,11 @@ data class Copia(
         val v = vehiculo(vehiculoId) ?: return null
         return EstadoAvisos.odometroActual(registrosDe(vehiculoId), v.unidadDistancia)
     }
+
+    /** Los km con que se cuenta un aviso, en su unidad: la lectura más alta de los registros o la de la última vez. */
+    fun kmDelAviso(aviso: Aviso): Long? =
+        listOfNotNull(EstadoAvisos.odometroActual(registrosDe(aviso.vehiculoId), aviso.unidadDistancia), aviso.ultimoOdometro)
+            .maxOrNull()
 }
 
 /** Método, ruta (relativa a la dirección del servidor) y cuerpo JSON de una petición. */
@@ -171,11 +176,13 @@ sealed class Cambio {
                 if (a.id != avisoId || !a.seRepite || (a.cadaDistancia != null && hecho.odometro == null)) {
                     a
                 } else {
+                    // En la unidad del aviso, como hace el servidor.
+                    val km = hecho.odometro?.let { EstadoAvisos.convertir(it, hecho.unidadDistancia ?: a.unidadDistancia, a.unidadDistancia) }
                     a.copy(
                         ultimaFecha = hecho.fecha,
-                        ultimoOdometro = hecho.odometro,
+                        ultimoOdometro = km,
                         proximaFecha = a.cadaMeses?.let { hecho.fecha.plusMonths(it.toLong()) },
-                        proximoOdometro = a.cadaDistancia?.let { hecho.odometro!! + it },
+                        proximoOdometro = a.cadaDistancia?.let { km!! + it },
                     )
                 }
             },
