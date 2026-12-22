@@ -32,7 +32,8 @@ mueve o renombra algo importante.
   - `src/consumo.rs`: consumo de lleno a lleno a partir de los repostajes (`calcular`).
   - `src/archivos.rs`: almacén de archivos (carpeta `SYSTAUTO_ALMACEN`), URL firmadas de descarga, y comprobar,
     girar, reducir y quitar el EXIF de las fotos (`preparar_foto`). La foto del vehículo está en `src/vehiculos.rs`.
-  - `migrations/`: migraciones SQL, en orden; nunca se edita una ya publicada.
+  - `migrations/`: migraciones SQL, en orden; nunca se edita una ya publicada. `0009`: un disparador
+    rechaza el alta cuyo id se borró mientras entraba.
   - `tests/`: pruebas contra Postgres (`#[sqlx::test]` crea una base por prueba). `tests/vehiculos.rs`,
     `tests/compartir.rs`, `tests/registros.rs`, `tests/avisos.rs` y `tests/fotos.rs` tienen las de «el usuario B no
     ve lo de A»; `tests/comun/` las ayudas para pedir a la API.
@@ -93,6 +94,7 @@ mueve o renombra algo importante.
 - `.github/workflows/android.yml`: pruebas del núcleo, compilación, lint y APK de depuración, una vez por PR que toque
   `android/` (etiqueta «compilar» para repetir, también en borrador).
 - `.github/workflows/app-ha.yml`: imagen de la app de Home Assistant: prueba en las PR y publicación a mano desde `main`.
+  `.github/scripts/etiqueta-libre.sh` para la publicación si esa versión ya existe.
 - `.github/workflows/web.yml`: tipos, pruebas y compilación de la web, una vez por PR que toque `web/`.
 - `.github/workflows/neon.yml`: arranca `main` contra la base de Neon (al fusionar o a mano).
 - `.github/workflows/revision-ia.yml` + `.github/scripts/revision-ia.py`: revisión de IA de cada PR de una rama
