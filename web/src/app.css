@@ -3,6 +3,7 @@
   color-scheme: light dark;
   --fondo: #f2f2f7;
   --tarjeta: rgb(255 255 255 / 0.85);
+  --solida: #fff;
   --encima: rgb(0 0 0 / 0.05);
   --texto: #111;
   --texto-boton: #fff;
@@ -30,6 +31,7 @@
   :root {
     --fondo: #000;
     --tarjeta: rgb(38 40 46 / 0.75);
+    --solida: #26282e;
     --encima: rgb(255 255 255 / 0.06);
     --texto: #f2f2f3;
     --texto-boton: #111;
@@ -70,3 +72,4 @@ p { margin: 0; }
 .principal:disabled { opacity: 0.5; cursor: default; }
 .enlace { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .enlace:hover { text-decoration: underline; }
+input { padding: 0.7rem 0.8rem; border: 1px solid var(--linea); border-radius: 0.6rem; background: var(--tarjeta); color: inherit; font: inherit; }

@@ -54,23 +54,49 @@ final class Libreta: ObservableObject {
 
     /// Comprueba el servidor, inicia sesión y descarga todo. Si es otro servidor u otra cuenta, empieza de cero.
     func entrar(direccion: String, email: String, contrasena: String) async throws {
-        let url: URL
+        let correo = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let url = try direccionValida(direccion)
+        try await abrirSesion(en: url) { try await $0.iniciarSesion(email: correo, contrasena: contrasena) }
+    }
+
+    /// Entra con el QR de «Conectar un móvil» de la web. Con `soloMismaCuenta` (volver a entrar tras caducar la sesión)
+    /// no vale otro servidor ni otra cuenta: lo que aún no se ha subido se perdería.
+    func entrar(qr: CodigoQr, soloMismaCuenta: Bool) async throws {
+        let url = try direccionValida(qr.servidor)
+        // Antes de gastar el código: con otro servidor no puede ser la misma cuenta.
+        if soloMismaCuenta, url != servidor { throw Self.otraCuenta }
+        try await abrirSesion(en: url, soloMismaCuenta: soloMismaCuenta) { try await $0.canjear(codigo: qr.codigo) }
+    }
+
+    private static let otraCuenta = MensajeError(
+        "Ese QR no es de la cuenta de este iPhone. Para entrar con otra, pulsa «Salir de esta cuenta».")
+
+    private func direccionValida(_ direccion: String) throws -> URL {
         do {
-            url = try DireccionServidor.normalizar(direccion)
+            return try DireccionServidor.normalizar(direccion)
         } catch DireccionServidor.Problema.sinHTTPS {
             throw MensajeError("El iPhone solo se conecta por HTTPS. Con Tailscale, activa HTTPS en tu red privada.")
         } catch {
             throw MensajeError("Esa dirección no es válida.")
         }
-        let correo = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    private func abrirSesion(en url: URL, soloMismaCuenta: Bool = false,
+                             _ pedirSesion: (ClienteAPI) async throws -> NuevaSesion) async throws {
         let anonimo = ClienteAPI(servidor: url)
         do {
             try await anonimo.salud()
         } catch {
             throw MensajeError("No hay un servidor de Systauto en esa dirección, o no se llega a él.")
         }
-        let sesion = try await anonimo.iniciarSesion(email: correo, contrasena: contrasena)
-        let cuenta = try await ClienteAPI(servidor: url, token: sesion.token).yo()
+        let sesion = try await pedirSesion(anonimo)
+        let conSesion = ClienteAPI(servidor: url, token: sesion.token)
+        let cuenta = try await conSesion.yo()
+        let correo = cuenta.email
+        if soloMismaCuenta, copia.cuenta?.id != cuenta.id {
+            try? await conSesion.cerrarSesion()
+            throw Self.otraCuenta
+        }
 
         generacion += 1
         let dueno = Copia.dueno(servidor: url, email: correo)

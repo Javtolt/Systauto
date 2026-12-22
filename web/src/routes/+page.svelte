@@ -1,9 +1,12 @@
 <script lang="ts">
   import Aguja from '#lib/Aguja.svelte';
   import * as c from '#lib/calculos.ts';
+  import ConectarMovil from '#lib/ConectarMovil.svelte';
   import IconoVehiculo from '#lib/IconoVehiculo.svelte';
   import Pieza from '#lib/Pieza.svelte';
   import { sesion } from '#lib/sesion.svelte.ts';
+
+  let conectando = $state(false);
 
   const datos = $derived(sesion.datos!);
   const urgentes = $derived(c.porUrgencia(datos.avisos, sesion.hoy));
@@ -28,8 +31,12 @@
 {#if elegido}<div class="resplandor" style:--color={c.colorVehiculo(elegido.id)}></div>{/if}
 <header class="cabecera">
   <h1>Garaje</h1>
-  <button class="enlace" onclick={() => sesion.salir()}>Cerrar sesión</button>
+  <div class="acciones">
+    <button class="enlace" onclick={() => (conectando = true)}>Conectar un móvil</button>
+    <button class="enlace" onclick={() => sesion.salir()}>Cerrar sesión</button>
+  </div>
 </header>
+{#if conectando}<ConectarMovil alCerrar={() => (conectando = false)} />{/if}
 
 {#if elegido}
   <div class="columnas">
@@ -151,6 +158,7 @@
 {/if}
 
 <style>
+  .acciones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.3rem 1.25rem; }
   .lado { display: grid; align-content: start; gap: 1rem; }
   .cuadro { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 1.1rem; }
   .linea { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }

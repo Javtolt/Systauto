@@ -5,7 +5,7 @@ Documento para retomar el proyecto sin contexto previo. Actualizado el **22-dic-
 ## Lo que falta — empezar por aquí
 
 Lista numerada. Al terminar algo, se quita en la misma PR. Los números no se reutilizan: lo nuevo lleva el
-siguiente (último usado: 31).
+siguiente (último usado: 33).
 
 1. **CLA: activar la firma** (Javier). El texto ya está en [`CLA.md`](CLA.md), pendiente de que lo mire un abogado
    (junto con el permiso adicional para ML Kit, [`LICENSE-EXCEPCION-MLKIT.md`](../LICENSE-EXCEPCION-MLKIT.md))
@@ -57,14 +57,23 @@ siguiente (último usado: 31).
 15. **Sesiones de la web y de las apps**: cookie `HttpOnly` + `SameSite` con protección CSRF para la web; tokens
     cortos que se renuevan en las apps; llaves de acceso (passkeys) y OIDC opcional. Hoy hay un solo tipo de
     sesión: token `Bearer` de 30 días.
-19. **App de Home Assistant** ([`home-assistant/`](../home-assistant/systauto/DOCS.md)). La 0.1.0 está publicada y probada
-    en un Home Assistant de verdad (22-dic), con un móvil Android conectado por Tailscale. Falta: publicar la 0.2.0 (trae
-    la web; workflow «App de Home Assistant» en `main` nada más fusionar), conectar un móvil por HTTPS, y medir la
+19. **App de Home Assistant** ([`home-assistant/`](../home-assistant/systauto/DOCS.md)). La 0.2.0 está publicada e instalada
+    en un Home Assistant de verdad (22-dic), con un móvil Android conectado por Tailscale. Falta: publicar la 0.3.0 (trae
+    el QR; workflow «App de Home Assistant» en `main` nada más fusionar), conectar un móvil por HTTPS, y medir la
     memoria en una Raspberry Pi 4 (en un PC, unos 85-110 MB en reposo).
 31. **Cambiar y recuperar la contraseña**: no hay ninguna de las dos. Hoy, quien olvida la contraseña de la única
     cuenta tiene que borrar los datos del servidor y empezar de cero. Falta: cambiarla con la sesión abierta
     (pidiendo la actual y cerrando las demás sesiones) y una vía de recuperación para el administrador que exija
     acceso a la máquina (en Home Assistant, desde el ingress), nunca por el puerto de la API.
+32. **Entrar con un QR**: hecho en el servidor, la web y las dos apps (`servidor/src/vincular.rs`). Falta probarlo con un
+    móvil de verdad (la foto de Android a distintas distancias y pantallas; el escáner del iPhone solo está compilado) y
+    ver y cerrar desde la web las sesiones abiertas en otros móviles, que hoy no se puede.
+33. **Entrar con Google y con Apple** (pedido por Javier el 22-dic). No evita escribir la dirección del servidor: eso lo hace
+    el QR. En la web no vale para una instalación en casa: Google exige para sus clientes web HTTPS y un dominio público,
+    no una IP. En las apps hace falta: que Javier cree los clientes en Google Cloud y active la capacidad en Apple; firmar
+    el APK siempre con la misma clave (hoy la de depuración cambia en cada CI, y Google la comprueba); que el servidor
+    valide el token de Google o Apple con sus claves públicas; y enlazarlo solo desde una sesión ya abierta, nunca por
+    tener el mismo correo.
 20. **Servidor de demostración para la revisión de las tiendas**: Apple y Google piden un servidor y una cuenta de
     prueba para revisar una app que necesita servidor. Pequeño, público, con datos inventados y en un plan gratis.
     Antes de subir la primera app.

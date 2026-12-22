@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.3.0
+
+- **Conectar un móvil** con un QR: se acabó escribir la dirección y la contraseña en la app.
+- El servidor guarda el tipo de cada vehículo (coche, moto, furgoneta…).
+
 ## 0.2.0
 
 - Tus vehículos, gastos, avisos y consumo se ven desde Home Assistant, entrando con tu cuenta de Systauto. Para añadir o

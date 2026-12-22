@@ -13,4 +13,5 @@ npm run build
 
 - Todas las rutas son relativas: dentro de Home Assistant la web vive bajo una ruta que cambia. Por eso la página va
   detrás de `#`.
+- El QR de «Conectar un móvil» lo dibuja [uqr](https://github.com/unjs/uqr) (MIT, sin dependencias).
 - Hay que entrar con la cuenta de Systauto. La sesión dura lo que la pestaña (`src/lib/sesion.svelte.ts`).

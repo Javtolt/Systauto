@@ -23,6 +23,7 @@ mueve o renombra algo importante.
   - `src/cuentas.rs`: alta, inicio y cierre de sesión, `GET /api/yo`, borrar la cuenta y exportar sus datos.
   - `src/compartir.rs`: invitaciones de un solo uso y accesos de otros a un vehículo.
   - `src/ingress.rs`: lo que se abre dentro de Home Assistant: la web, su API y el alta de la primera cuenta.
+  - `src/vincular.rs`: código de un solo uso del QR para entrar en un móvil.
   - `src/limites.rs`: límite de intentos fallidos de contraseña.
   - `src/vehiculos.rs`: vehículos y la regla de permisos (`sql_permiso!`), que reutilizará todo lo que cuelgue de
     un vehículo. `src/error.rs`: errores de la API.
@@ -38,30 +39,31 @@ mueve o renombra algo importante.
   - `Dockerfile`: imagen en dos fases, distroless y sin root.
 - `web/`: web en SvelteKit, de momento solo para ver y solo dentro de Home Assistant ([README](../web/README.md)).
   `src/lib/api.ts` (llamadas y fallos), `calculos.ts` (fechas, gasto por mes, unidades; con pruebas),
-  `sesion.svelte.ts` (sesión y datos), `Acceso.svelte` (entrar y primera cuenta) y `src/routes/` (pantallas).
+  `sesion.svelte.ts` (sesión y datos), `Acceso.svelte` (entrar y primera cuenta), `ConectarMovil.svelte` y
+  `vincular.ts` (QR para el móvil) y `src/routes/` (pantallas).
 - `ios/`: app de iPhone ([README](../ios/README.md)).
   - `SystautoKit/`: paquete de Swift sin interfaz (se prueba en Linux). `Modelos.swift` (lo que da y recibe la
     API), `ClienteAPI.swift` (rutas y errores; `DireccionServidor` exige HTTPS), `Copia.swift` (copia local, cola de
     cambios y estado de los avisos sin conexión), `Sincronizacion.swift` (subir, descargar e integrar),
     `Lectura.swift` (números de tickets, surtidor y cuadro), `Numeros.swift` (céntimos y milésimas),
-    `FechaDia.swift` (fechas sin hora), `AlmacenCopia.swift` (archivo cifrado por el sistema),
+    `CodigoQr.swift` (QR para entrar), `FechaDia.swift` (fechas sin hora), `AlmacenCopia.swift` (archivo cifrado por el sistema),
     `ColorVehiculo.swift` (color de cada vehículo a partir de su id, igual que en Android),
     `Piezas.swift` (qué pieza lleva cada aviso, cuánto le queda, resumen del consumo y gasto del mes) e
     `IconoVehiculo.swift` (dibujo de cada tipo de vehículo).
     `Tests/`: pruebas, con un servidor falso y una contra el servidor de verdad (`ServidorRealTests`).
   - `Systauto/`: pantallas en SwiftUI. `Estilo.swift` (colores y piezas del diseño), `Libreta.swift` (estado de la app y sesión), `Llavero.swift` (token),
-    `OCR.swift` (Vision), `FotoVehiculo.swift` (foto del vehículo: subirla, caché y menú), `Repostaje.swift`, `Garaje.swift` (pantalla principal), `Dibujos.swift` (aguja, piezas y vehículos), `Vehiculos.swift` (el vehículo por dentro y su formulario), `Registros.swift`, `Avisos.swift`, `Ajustes.swift`, `BorrarCuenta.swift` (borrar la cuenta desde Ajustes).
+    `OCR.swift` (Vision), `EscanerQr.swift` (cámara para el QR de entrar), `FotoVehiculo.swift` (foto del vehículo: subirla, caché y menú), `Repostaje.swift`, `Garaje.swift` (pantalla principal), `Dibujos.swift` (aguja, piezas y vehículos), `Vehiculos.swift` (el vehículo por dentro y su formulario), `Registros.swift`, `Avisos.swift`, `Ajustes.swift`, `BorrarCuenta.swift` (borrar la cuenta desde Ajustes).
   - `Systauto.xcodeproj`: proyecto de Xcode con la carpeta `Systauto/` enlazada (los archivos nuevos entran solos).
 - `docs/sincronizacion-apps.md`: reglas de la copia sin conexión, comunes a iPhone y Android.
 - `docs/diseno-apps.md`: guía de diseño de las apps (colores, letra, icono y pantallas clave), común a iPhone y Android.
 - `android/`: app de Android ([README](../android/README.md)).
   - `nucleo/`: Kotlin puro, sin el SDK de Android (`./gradlew -p nucleo test`). `Modelos.kt` (lo que da y recibe la
     API), `ApiCliente.kt` (llamadas y fallos; solo HTTPS), `Cambios.kt` (copia y cambios pendientes),
-    `Repositorio.kt` (archivo local, cola y sincronización), `Avisos.kt` (estado sin conexión), `Numeros.kt`
+    `Repositorio.kt` (archivo local, cola y sincronización), `Avisos.kt` (estado sin conexión), `CodigoQr.kt` (leer el QR para entrar), `Numeros.kt`
     (céntimos y milésimas), `LecturaFoto.kt` (números de tickets, surtidor y cuadro), `ColorVehiculo.kt` (color de
     cada vehículo, igual que en iPhone), `Piezas.kt` e `IconoVehiculo.kt` (como en iPhone). Pruebas en `src/test/`, con un
     servidor falso.
-  - `app/`: `SystautoApp.kt` (sesión y cuándo sincronizar), `GuardaSesion.kt` (token cifrado), `Ocr.kt` (ML Kit),
+  - `app/`: `SystautoApp.kt` (sesión y cuándo sincronizar), `GuardaSesion.kt` (token cifrado), `Ocr.kt` (ML Kit y la foto del QR),
     `FotosVehiculo.kt` (preparar la foto del vehículo y su caché) y `ui/` (pantallas en Compose; `Tema.kt` lleva los
     colores y la letra de `docs/diseno-apps.md`; `Dibujos.kt`, la aguja, las piezas y los vehículos; `Garaje.kt`, lo común al garaje y a la ficha; `FotoVehiculo.kt`, la foto y el menú «Más»).
   - `gradle/libs.versions.toml`: versiones de todas las dependencias.
