@@ -2,7 +2,7 @@
 //! al log, nunca a quien llama.
 
 use axum::Json;
-use axum::http::StatusCode;
+use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde_json::json;
 
@@ -22,6 +22,8 @@ pub enum ErrorApi {
     DemasiadoGrande(&'static str),
     /// 503: este servidor no tiene configurado lo que hace falta (por ejemplo, el almacén de archivos).
     NoDisponible(&'static str),
+    /// 429: demasiados intentos fallidos; lleva los segundos que hay que esperar (cabecera `Retry-After`).
+    DemasiadosIntentos(u64),
     /// 500: fallo interno. El detalle ya se ha apuntado en el log.
     Interno,
 }
@@ -36,6 +38,14 @@ impl IntoResponse for ErrorApi {
             ErrorApi::Conflicto(t) => (StatusCode::CONFLICT, t),
             ErrorApi::DemasiadoGrande(t) => (StatusCode::PAYLOAD_TOO_LARGE, t),
             ErrorApi::NoDisponible(t) => (StatusCode::SERVICE_UNAVAILABLE, t),
+            ErrorApi::DemasiadosIntentos(segundos) => {
+                return (
+                    StatusCode::TOO_MANY_REQUESTS,
+                    [(header::RETRY_AFTER, segundos.to_string())],
+                    Json(json!({ "error": "demasiados intentos fallidos; prueba más tarde" })),
+                )
+                    .into_response();
+            }
             ErrorApi::Interno => (StatusCode::INTERNAL_SERVER_ERROR, "error interno"),
         };
         (codigo, Json(json!({ "error": texto }))).into_response()

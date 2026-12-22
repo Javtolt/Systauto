@@ -1,0 +1,40 @@
+name: iPhone
+
+# Pruebas del núcleo (SystautoKit) y que la app compile para el simulador, sin firmar. Una vez por PR que toque
+# `ios/`, en un Mac de GitHub (gratis en repositorios públicos). Para repetirlo: etiqueta «compilar», que también
+# vale en borrador (la app no se puede compilar en el entorno de Claude, que es Linux). No usa secretos.
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, labeled]
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+
+concurrency:
+  group: ios-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  compilar:
+    if: >-
+      (github.event.action == 'labeled' && github.event.label.name == 'compilar') ||
+      (github.event.action != 'labeled' && github.event.pull_request.draft == false)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Versión de Xcode
+        run: xcodebuild -version
+      - name: Pruebas del núcleo
+        working-directory: ios/SystautoKit
+        run: swift test
+      - name: Compilar la app (simulador, sin firmar)
+        working-directory: ios
+        run: >-
+          xcodebuild build -project Systauto.xcodeproj -scheme Systauto
+          -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO

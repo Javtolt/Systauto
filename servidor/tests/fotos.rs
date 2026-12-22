@@ -437,20 +437,26 @@ async fn sin_almacen_responde_503(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn borrar_la_cuenta_apunta_sus_fotos_para_borrar(pool: PgPool) {
+async fn borrar_la_cuenta_borra_sus_fotos(pool: PgPool) {
     let p = preparar(pool).await;
     p.poner(&p.a, codificar(RgbImage::new(8, 8).into(), ImageFormat::Png))
         .await;
-    // Como hará `DELETE /api/yo`: borrar el usuario se lleva sus vehículos en cascada.
-    sqlx::query("DELETE FROM usuarios WHERE email = 'a@ejemplo.test'")
-        .execute(p.api.pool())
-        .await
-        .unwrap();
+    assert_eq!(archivos_en(&p.carpeta).len(), 1);
+    // `DELETE /api/yo` se lleva sus vehículos en cascada; el disparador apunta la foto y se borra del disco.
+    let (codigo, _) = p
+        .api
+        .pedir(
+            Method::DELETE,
+            "/api/yo",
+            Some(&p.a),
+            Some(json!({ "contrasena": comun::CONTRASENA })),
+        )
+        .await;
+    assert_eq!(codigo, StatusCode::NO_CONTENT);
     let pendientes: i64 = sqlx::query_scalar("SELECT count(*) FROM archivos_por_borrar")
         .fetch_one(p.api.pool())
         .await
         .unwrap();
-    assert_eq!(pendientes, 1);
-    p.api.estado.archivos.borrar_pendientes(p.api.pool()).await;
+    assert_eq!(pendientes, 0);
     assert!(archivos_en(&p.carpeta).is_empty());
 }

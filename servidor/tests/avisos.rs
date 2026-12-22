@@ -330,3 +330,42 @@ async fn valida_los_datos_del_aviso(pool: PgPool) {
         assert_eq!(codigo, StatusCode::BAD_REQUEST, "{malo}");
     }
 }
+
+#[sqlx::test(migrator = "systauto::db::MIGRACIONES")]
+async fn cambiar_la_unidad_pasa_la_ultima_lectura(pool: PgPool) {
+    let (api, a, _, _, id) = preparar(pool).await;
+    let (codigo, _) = api
+        .pedir(
+            Method::POST,
+            &format!("/api/avisos/{id}/hecho"),
+            Some(&a),
+            Some(json!({ "fecha": "2027-01-31", "odometro": 100000 })),
+        )
+        .await;
+    assert_eq!(codigo, StatusCode::OK);
+    // Pasa a millas con el siguiente objetivo ya convertido (115.000 km = 71.458 mi): aún no toca.
+    let mut datos = aceite();
+    datos["unidad_distancia"] = json!("mi");
+    datos["proximo_odometro"] = json!(71458);
+    datos["cada_distancia"] = json!(9321);
+    let (codigo, aviso) = api
+        .pedir(
+            Method::PUT,
+            &format!("/api/avisos/{id}?hoy=2027-02-01"),
+            Some(&a),
+            Some(datos),
+        )
+        .await;
+    assert_eq!(codigo, StatusCode::OK, "{aviso}");
+    // 100.000 km = 62.137 mi.
+    assert_eq!(aviso["ultimo_odometro"], 62137);
+    assert_eq!(aviso["odometro_actual"], 62137);
+    assert_eq!(aviso["estado"], "al_dia");
+    // Y de vuelta a km.
+    let mut datos = aceite();
+    datos["unidad_distancia"] = json!("km");
+    let (_, aviso) = api
+        .pedir(Method::PUT, &format!("/api/avisos/{id}"), Some(&a), Some(datos))
+        .await;
+    assert_eq!(aviso["ultimo_odometro"], 100000);
+}

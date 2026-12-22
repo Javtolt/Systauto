@@ -38,4 +38,4 @@ pantalla lo pasa a mpg si hace falta.
 - **El surtidor también engaña**: muestra importe, litros y precio por litro juntos, y a veces el del surtidor de al
   lado. El ticket es más fiable y además sirve de justificante.
 - **El OCR va en el móvil** (Apple Vision y ML Kit, gratis y sin enviar fotos fuera; [decisión del
-  11-dic](decisiones.md)). Las apps aún no existen, y antes hay que probarlo con fotos reales (punto 7).
+  11-dic](decisiones.md)). En iPhone ya está (`ios/Systauto/Repostaje.swift`, reglas probadas en `Lectura.swift`); falta Android y probarlo con fotos reales (punto 7).
