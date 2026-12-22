@@ -66,6 +66,7 @@ mueve o renombra algo importante.
   publicar; `docs/tiendas/` sus imágenes y el script que enmarca las capturas. `docs/privacidad.md`: política de privacidad de las apps (se enlaza desde las tiendas).
 - `docs/repostaje-con-fotos.md`: repostaje con fotos (surtidor, ticket, cuadro) y cálculo del consumo.
 - `docs/neon.md`: base de pruebas alojada y cómo se configura su secreto.
+- `docs/borrar-cuenta.md`: página pública de cómo borrar la cuenta (la enlazan Google Play y la App Store).
 
 ## Workflows y scripts
 
