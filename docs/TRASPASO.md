@@ -1,11 +1,11 @@
 # Traspaso
 
-Documento para retomar el proyecto sin contexto previo. Actualizado el **16-dic-2026**.
+Documento para retomar el proyecto sin contexto previo. Actualizado el **18-dic-2026**.
 
 ## Lo que falta — empezar por aquí
 
 Lista numerada. Al terminar algo, se quita en la misma PR. Los números no se reutilizan: lo nuevo lleva el
-siguiente (último usado: 22).
+siguiente (último usado: 29).
 
 1. **CLA: activar la firma** (Javier). El texto ya está en [`CLA.md`](CLA.md), pendiente de que lo mire un abogado
    antes de aceptar la primera PR externa. Falta: crear un gist (puede ser secreto) con ese `CLA.md`, entrar en
@@ -30,11 +30,6 @@ siguiente (último usado: 22).
 8. **Precios de los planes de pago** y diseño del acceso remoto con túnel. No antes de tener la primera versión.
 11. **API en OpenAPI y web estática**: describir la API en un archivo OpenAPI (fuente de los clientes de la web y
     las apps) y que el servidor sirva la web de SvelteKit. Llega con las primeras rutas de producto.
-12. **Compartir vehículos desde la API.** La tabla `vehiculo_accesos` y los permisos ya funcionan (con pruebas),
-    pero aún no hay ruta para invitar. Decidir cómo se invita sin revelar qué correos tienen cuenta (por ejemplo,
-    un enlace de invitación en vez de buscar por correo).
-13. **Límite de intentos al iniciar sesión** (fuerza bruta) y al crear cuentas. Imprescindible antes de abrir una
-    instalación a internet o de la versión alojada.
 17. **Documentos (facturas, tickets, papeles del coche)**: tabla `documentos`, almacén (disco en autoalojado,
     compatible con S3 en alojado), subida y descarga con URL firmadas que caducan, tipo comprobado por el contenido
     (JPEG, PNG, HEIC, WebP y PDF), tamaño máximo configurable, EXIF fuera y ligado a un registro o suelto. Permisos
@@ -45,8 +40,6 @@ siguiente (último usado: 22).
 15. **Sesiones de la web y de las apps**: cookie `HttpOnly` + `SameSite` con protección CSRF para la web; tokens
     cortos que se renuevan en las apps; llaves de acceso (passkeys) y OIDC opcional. Hoy hay un solo tipo de
     sesión: token `Bearer` de 30 días.
-16. **Borrar la cuenta y exportar todo desde la API** (RGPD). La base ya borra en cascada sesiones, vehículos y
-    accesos al borrar un usuario.
 19. **Acceso desde el móvil a un servidor de casa** (Tailscale o similar): la app de Home Assistant necesita un
     puerto propio para la API, visible solo desde la red privada (el ingress sirve para la web, no para las apps, que
     no tienen la sesión de Home Assistant), y HTTPS (certificados de Tailscale), porque iPhone y Android bloquean HTTP.
@@ -60,6 +53,12 @@ siguiente (último usado: 22).
 22. **Repostaje con fotos en las apps** (surtidor o ticket + cuadro, y «¿has llenado?»): diseño y puntos débiles
     en [`repostaje-con-fotos.md`](repostaje-con-fotos.md). El cálculo del consumo ya está en el servidor. Falta: la
     pantalla en las dos apps, y la lectura con el OCR del móvil (después del punto 7). El trip va como alternativa (decidido el 18-dic).
+28. **Límites que faltan antes del alojado**: tope de altas cuando el registro está abierto, y llevar el límite de
+    intentos (hoy en memoria, por proceso) a la base si el alojado corre con varios procesos. Si la única cuenta
+    de administración se borra, la instalación se queda sin ella: decidir qué hacer cuando la administración sirva
+    para algo.
+29. **Exportar la cuenta con todo** (RGPD): `GET /api/yo/exportar` aún da solo la cuenta, los vehículos y los
+    accesos; faltan sus registros y avisos (y los documentos cuando existan). Al borrar la cuenta sí se van en cascada.
 
 ## Qué es
 
@@ -78,6 +77,8 @@ de Home Assistant), de pago alojada. Sin facturación: solo guarda facturas y ti
 - Cuentas, sesiones y permisos (16-dic): tablas `usuarios`, `sesiones`, `vehiculos` y `vehiculo_accesos`; alta
   (la primera cuenta es la de administración, el resto solo con registro abierto), inicio y cierre de sesión, y
   vehículos con permisos de propietario, edición y lectura. Pruebas de «el usuario B no ve lo de A».
+- 18-dic, en la misma PR: compartir con invitaciones de un solo uso, límite de 5 intentos fallidos de contraseña
+  cada 15 minutos por cuenta, y borrar la cuenta o exportar sus datos desde la API.
 - Registros y avisos (16-dic): tablas `registros` (mantenimiento, reparación, repostaje, gasto y lectura de km;
   importe en céntimos con moneda, distancia y cantidad con su unidad) y `avisos` (por fecha, por distancia o lo
   que llegue antes, con repetición; cubre ITV, seguro e impuesto). El estado de cada aviso (vencido, pronto, al

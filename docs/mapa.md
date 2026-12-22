@@ -20,7 +20,9 @@ mueve o renombra algo importante.
   - `src/lib.rs`: rutas (`app()`) y estado compartido. `src/config.rs`: variables `SYSTAUTO_*`.
   - `src/db.rs`: conexión a Postgres y migraciones. `src/salud.rs`: `GET /health`.
   - `src/auth.rs`: contraseñas (Argon2id), tokens de sesión y el extractor `Sesion` que hace privada una ruta.
-  - `src/cuentas.rs`: alta, inicio y cierre de sesión, `GET /api/yo`.
+  - `src/cuentas.rs`: alta, inicio y cierre de sesión, `GET /api/yo`, borrar la cuenta y exportar sus datos.
+  - `src/compartir.rs`: invitaciones de un solo uso y accesos de otros a un vehículo.
+  - `src/limites.rs`: límite de intentos fallidos de contraseña.
   - `src/vehiculos.rs`: vehículos y la regla de permisos (`sql_permiso!`), que reutilizará todo lo que cuelgue de
     un vehículo. `src/error.rs`: errores de la API.
   - `src/registros.rs`: registros de un vehículo (gastos, mantenimiento, repostajes, lecturas de km).
@@ -28,7 +30,8 @@ mueve o renombra algo importante.
   - `src/consumo.rs`: consumo de lleno a lleno a partir de los repostajes (`calcular`).
   - `migrations/`: migraciones SQL, en orden; nunca se edita una ya publicada.
   - `tests/`: pruebas contra Postgres (`#[sqlx::test]` crea una base por prueba). `tests/vehiculos.rs`,
-    `tests/registros.rs` y `tests/avisos.rs` tienen las de «el usuario B no ve lo de A»; `tests/comun/` las ayudas para pedir a la API.
+    `tests/compartir.rs`, `tests/registros.rs` y `tests/avisos.rs` tienen las de «el usuario B no ve lo de A»;
+    `tests/comun/` las ayudas para pedir a la API.
   - `Dockerfile`: imagen en dos fases, distroless y sin root.
 - `compose.yaml` + `.env.example`: autoalojado con Docker (servidor + Postgres).
 - `docs/CLA.md`: acuerdo de licencia de colaborador. `docs/consejo-alcance-v1.md`: consejo sobre el alcance de la

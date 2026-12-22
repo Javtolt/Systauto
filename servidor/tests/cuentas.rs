@@ -222,3 +222,155 @@ async fn borrar_una_cuenta_borra_sus_sesiones_y_vehiculos(pool: PgPool) {
         assert_eq!(n, 0, "{tabla}");
     }
 }
+
+#[sqlx::test(migrator = "systauto::db::MIGRACIONES")]
+async fn demasiados_fallos_bloquean_la_cuenta(pool: PgPool) {
+    let api = Api::nueva(pool, false);
+    api.registrar("ana@ejemplo.test").await;
+    for _ in 0..systauto::limites::MAX_FALLOS {
+        assert_eq!(
+            api.entrar("ana@ejemplo.test", "contraseña equivocada").await.0,
+            StatusCode::UNAUTHORIZED
+        );
+    }
+    // Bloqueada aunque ahora acierte, y con la espera en la respuesta.
+    let (codigo, cuerpo) = api.entrar("ANA@ejemplo.test", CONTRASENA).await;
+    assert_eq!(codigo, StatusCode::TOO_MANY_REQUESTS);
+    assert!(cuerpo["error"].is_string());
+    // Un correo que no existe se bloquea igual: el 429 no delata quién tiene cuenta.
+    for _ in 0..systauto::limites::MAX_FALLOS {
+        api.entrar("nadie@ejemplo.test", CONTRASENA).await;
+    }
+    assert_eq!(
+        api.entrar("nadie@ejemplo.test", CONTRASENA).await.0,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+}
+
+#[sqlx::test(migrator = "systauto::db::MIGRACIONES")]
+async fn borrar_la_cuenta_pide_la_contrasena_y_no_toca_a_otros(pool: PgPool) {
+    let api = Api::nueva(pool, true);
+    let a = api.cuenta_con_sesion("a@ejemplo.test").await;
+    let b = api.cuenta_con_sesion("b@ejemplo.test").await;
+    api.pedir(
+        Method::POST,
+        "/api/vehiculos",
+        Some(&a),
+        Some(json!({ "nombre": "Coche de A" })),
+    )
+    .await;
+    let (_, vb) = api
+        .pedir(
+            Method::POST,
+            "/api/vehiculos",
+            Some(&b),
+            Some(json!({ "nombre": "Coche de B" })),
+        )
+        .await;
+    // A tiene acceso al coche de B: al borrarse A, el coche de B sigue.
+    let (_, inv) = api
+        .pedir(
+            Method::POST,
+            &format!("/api/vehiculos/{}/invitaciones", vb["id"].as_str().unwrap()),
+            Some(&b),
+            Some(json!({ "permiso": "lectura" })),
+        )
+        .await;
+    api.pedir(
+        Method::POST,
+        "/api/invitaciones/aceptar",
+        Some(&a),
+        Some(json!({ "token": inv["token"] })),
+    )
+    .await;
+
+    let (codigo, _) = api
+        .pedir(
+            Method::DELETE,
+            "/api/yo",
+            Some(&a),
+            Some(json!({ "contrasena": "no es la buena, no" })),
+        )
+        .await;
+    assert_eq!(codigo, StatusCode::FORBIDDEN);
+    let (codigo, _) = api
+        .pedir(
+            Method::DELETE,
+            "/api/yo",
+            Some(&a),
+            Some(json!({ "contrasena": CONTRASENA })),
+        )
+        .await;
+    assert_eq!(codigo, StatusCode::NO_CONTENT);
+
+    assert_eq!(
+        api.pedir(Method::GET, "/api/yo", Some(&a), None).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    let quedan: Vec<String> = sqlx::query_scalar("SELECT nombre FROM vehiculos")
+        .fetch_all(api.pool())
+        .await
+        .unwrap();
+    assert_eq!(quedan, ["Coche de B"]);
+    let accesos: i64 = sqlx::query_scalar("SELECT count(*) FROM vehiculo_accesos")
+        .fetch_one(api.pool())
+        .await
+        .unwrap();
+    assert_eq!(accesos, 0);
+    assert_eq!(
+        api.pedir(Method::GET, "/api/yo", Some(&b), None).await.0,
+        StatusCode::OK
+    );
+}
+
+#[sqlx::test(migrator = "systauto::db::MIGRACIONES")]
+async fn exportar_da_lo_propio_y_nada_ajeno(pool: PgPool) {
+    let api = Api::nueva(pool, true);
+    let a = api.cuenta_con_sesion("a@ejemplo.test").await;
+    let b = api.cuenta_con_sesion("b@ejemplo.test").await;
+    api.pedir(
+        Method::POST,
+        "/api/vehiculos",
+        Some(&a),
+        Some(json!({ "nombre": "Coche de A", "matricula": "0000XXX" })),
+    )
+    .await;
+    api.pedir(
+        Method::POST,
+        "/api/vehiculos",
+        Some(&b),
+        Some(json!({ "nombre": "Coche de B" })),
+    )
+    .await;
+    let (codigo, datos) = api.pedir(Method::GET, "/api/yo/exportar", Some(&a), None).await;
+    assert_eq!(codigo, StatusCode::OK);
+    assert_eq!(datos["cuenta"]["email"], "a@ejemplo.test");
+    assert_eq!(datos["vehiculos"].as_array().unwrap().len(), 1);
+    assert_eq!(datos["vehiculos"][0]["matricula"], "0000XXX");
+    let texto = datos.to_string();
+    assert!(!texto.contains("Coche de B") && !texto.contains("b@ejemplo.test"));
+    assert!(!texto.contains("argon2"));
+}
+
+#[sqlx::test(migrator = "systauto::db::MIGRACIONES")]
+async fn muchos_intentos_a_la_vez_no_se_saltan_el_limite(pool: PgPool) {
+    let api = std::sync::Arc::new(Api::nueva(pool, false));
+    api.registrar("ana@ejemplo.test").await;
+    let tareas: Vec<_> = (0..20)
+        .map(|_| {
+            let api = api.clone();
+            tokio::spawn(async move { api.entrar("ana@ejemplo.test", "contraseña equivocada").await.0 })
+        })
+        .collect();
+    let mut codigos = Vec::new();
+    for t in tareas {
+        codigos.push(t.await.unwrap());
+    }
+    let probados = codigos.iter().filter(|c| **c == StatusCode::UNAUTHORIZED).count();
+    assert_eq!(probados, systauto::limites::MAX_FALLOS as usize);
+    assert!(
+        codigos
+            .iter()
+            .all(|c| *c == StatusCode::UNAUTHORIZED || *c == StatusCode::TOO_MANY_REQUESTS)
+    );
+}
