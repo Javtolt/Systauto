@@ -1,0 +1,10 @@
+configuration:
+  registro_abierto:
+    name: Open sign-up
+    description: >-
+      Lets anyone who can reach the server create an account. Turn it on only while your family creates theirs.
+  nivel_log:
+    name: Log level
+    description: How much is written to the log. "info" is the usual choice.
+network:
+  8080/tcp: Port for the mobile apps

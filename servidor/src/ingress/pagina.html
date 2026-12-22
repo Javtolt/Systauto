@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Systauto</title>
+<style>
+  :root { color-scheme: light dark; --fondo: #fff; --texto: #111; --suave: #6b6b70; --borde: #d2d2d7; --boton: #111; --letra-boton: #fff; --error: #c4261d; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fondo: #111; --texto: #f5f5f7; --suave: #a1a1a6; --borde: #3a3a3c; --boton: #f5f5f7; --letra-boton: #111; --error: #ff6b61; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fondo); color: var(--texto); font: 17px/1.45 system-ui, sans-serif; }
+  main { max-width: 25rem; margin: 0 auto; padding: 3rem 1.25rem; }
+  h1 { margin: 0 0 .5rem; font-size: 1.75rem; }
+  p { margin: 0 0 1.5rem; color: var(--suave); }
+  label { display: block; margin-bottom: 1rem; font-size: .9rem; }
+  input { display: block; width: 100%; margin-top: .3rem; padding: .7rem .8rem; border: 1px solid var(--borde); border-radius: .6rem; background: transparent; color: inherit; font: inherit; }
+  button { width: 100%; padding: .8rem; border: 0; border-radius: .6rem; background: var(--boton); color: var(--letra-boton); font: inherit; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  #error { color: var(--error); margin: 1rem 0 0; }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Systauto</h1>
+  <form id="alta" hidden>
+    <p>Crea tu cuenta. Es la primera de este servidor, así que será la de administración.</p>
+    <label>Correo
+      <input id="email" type="email" autocomplete="username" required>
+    </label>
+    <label>Contraseña (12 caracteres o más)
+      <input id="contrasena" type="password" autocomplete="new-password" minlength="12" required>
+    </label>
+    <label>Repite la contraseña
+      <input id="repetida" type="password" autocomplete="new-password" required>
+    </label>
+    <button id="crear">Crear cuenta</button>
+  </form>
+  <div id="lista" hidden>
+    <p>El servidor está en marcha y ya tiene su cuenta de administración. Entra desde la app del móvil con tu correo y
+      tu contraseña; la dirección del servidor se explica en la pestaña «Documentación» de esta app.</p>
+  </div>
+  <p id="error" role="alert" hidden></p>
+</main>
+<script src="pagina.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+configuration:
+  registro_abierto:
+    name: Registro abierto
+    description: >-
+      Deja que cualquiera que llegue al servidor se cree una cuenta. Actívalo solo mientras tu familia crea las suyas.
+  nivel_log:
+    name: Detalle del registro
+    description: Cuánto se escribe en la pestaña «Registro». Lo normal es «info».
+network:
+  8080/tcp: Puerto para las apps del móvil

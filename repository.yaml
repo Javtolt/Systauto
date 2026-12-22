@@ -1,0 +1,4 @@
+# Convierte este repositorio en una tienda de apps de Home Assistant (tiene que estar en la raíz).
+name: Systauto
+url: https://github.com/Javtolt/systauto
+maintainer: Javtolt <javtolt@gmail.com>

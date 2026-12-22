@@ -72,6 +72,7 @@ SYSTAUTO_DATABASE_URL=postgres://usuario:contraseña@localhost:5432/systauto car
 | `SYSTAUTO_DATABASE_URL` | (obligatoria) | Cadena de conexión de Postgres. Nunca sale en los logs |
 | `SYSTAUTO_DATABASE_PASSWORD` | (ninguna) | Contraseña de Postgres aparte de la URL; si está, manda sobre la de la URL. Admite cualquier carácter |
 | `SYSTAUTO_ADDRESS` | `127.0.0.1:8080` (en Docker, `0.0.0.0:8080`) | Dónde escucha |
+| `SYSTAUTO_ADDRESS_INGRESS` | (ninguna) | Solo para la app de Home Assistant: dónde escucha la página que se abre dentro de él. Con ella, la primera cuenta solo se crea desde esa página, no por la API |
 | `SYSTAUTO_DB_MAX_CONNECTIONS` | `10` | Conexiones a la vez con la base (1-100) |
 | `SYSTAUTO_LOG` | `info` | Nivel de logs (`error`, `warn`, `info`, `debug` o por módulo: `systauto=debug`) |
 | `SYSTAUTO_LOG_FORMAT` | `texto` | `texto` o `json` |

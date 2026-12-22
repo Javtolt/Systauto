@@ -88,15 +88,32 @@ pub async fn crear_cuenta(
     State(estado): State<Estado>,
     Json(datos): Json<Credenciales>,
 ) -> Result<(StatusCode, Json<Cuenta>), ErrorApi> {
+    let puede_ser_primera = !estado.primera_cuenta_por_ingress;
+    alta(&estado, datos, puede_ser_primera).await
+}
+
+/// Alta de una cuenta. Con `puede_ser_primera` a `false`, si aún no hay ninguna se rechaza (la primera es la de
+/// administración y en Home Assistant solo se crea desde su página).
+pub(crate) async fn alta(
+    estado: &Estado,
+    datos: Credenciales,
+    puede_ser_primera: bool,
+) -> Result<(StatusCode, Json<Cuenta>), ErrorApi> {
     const CERRADO: ErrorApi = ErrorApi::Prohibido("el registro está cerrado en esta instalación");
+    const PRIMERA_EN_HA: ErrorApi =
+        ErrorApi::Prohibido("la primera cuenta se crea desde Home Assistant: abre allí la app Systauto");
     let email = normalizar_email(&datos.email)?;
     validar_contrasena(&datos.contrasena)?;
 
     // Si el registro está cerrado y ya hay cuentas, se corta aquí, antes del cálculo caro de la contraseña.
-    if !estado.registro_abierto && hay_cuentas(&estado).await? {
+    let hay = hay_cuentas(estado).await?;
+    if hay && !estado.registro_abierto {
         return Err(CERRADO);
     }
-    let hash = auth::hash_contrasena(&estado, datos.contrasena).await?;
+    if !hay && !puede_ser_primera {
+        return Err(PRIMERA_EN_HA);
+    }
+    let hash = auth::hash_contrasena(estado, datos.contrasena).await?;
 
     let mut tx = estado.pool.begin().await?;
     sqlx::query("SELECT pg_advisory_xact_lock($1)")
@@ -108,6 +125,10 @@ pub async fn crear_cuenta(
         .await?;
     if !primera && !estado.registro_abierto {
         return Err(CERRADO);
+    }
+    // Otra vez, ya con el bloqueo: la última cuenta pudo borrarse mientras tanto.
+    if primera && !puede_ser_primera {
+        return Err(PRIMERA_EN_HA);
     }
     let cuenta = sqlx::query_as::<_, Cuenta>(concat!(
         "INSERT INTO usuarios (email, hash_contrasena, es_admin) VALUES ($1, $2, $3) RETURNING ",
@@ -132,7 +153,7 @@ pub async fn crear_cuenta(
     Ok((StatusCode::CREATED, Json(cuenta)))
 }
 
-async fn hay_cuentas(estado: &Estado) -> Result<bool, ErrorApi> {
+pub(crate) async fn hay_cuentas(estado: &Estado) -> Result<bool, ErrorApi> {
     Ok(sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM usuarios)")
         .fetch_one(&estado.pool)
         .await?)

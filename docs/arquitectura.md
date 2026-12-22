@@ -98,8 +98,10 @@ El texto del ticket nunca da órdenes al sistema (instrucciones escondidas en un
   **ingress** (se abre dentro de Home Assistant sin abrir puertos).
 - Con ingress, la web vive bajo una ruta que cambia: todas las rutas de la web deben ser relativas.
 - **Postgres dentro del mismo contenedor de la app**, con sus datos en la carpeta persistente de la app, para que
-  la copia de seguridad de Home Assistant lo incluya. Hay que medir la memoria en una Raspberry Pi 4 y hacer la copia
-  con un volcado coherente (no copiar los archivos de Postgres en marcha).
+  la copia de seguridad de Home Assistant lo incluya. La copia es en frío: Home Assistant para la app, así que los
+  archivos de Postgres no se copian en marcha. Hay que medir la memoria en una Raspberry Pi 4.
+- **La primera cuenta se crea solo desde la página del ingress**; las apps usan un puerto propio (8480) con HTTPS puesto
+  por delante (Tailscale o un proxy).
 - El usuario de Home Assistant llega en cabeceras que solo se aceptan si la petición viene del proxy interno de
   Home Assistant; nunca desde fuera.
 - Más adelante: sensores por vehículo (próximo mantenimiento, km, gasto del mes) publicados por MQTT o con una
