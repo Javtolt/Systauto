@@ -38,6 +38,8 @@ tienen que cumplir esto mismo y tener pruebas equivalentes. En iPhone vive en
    entrar de nuevo. Las peticiones **no siguen redirecciones** (podrían llevar la sesión a otro sitio).
 1. **Subir** la cola en orden, una petición por cambio.
    - Aceptado: fuera de la cola.
+   - 422 en un vehículo que lleva `tipo`: puede ser un servidor anterior a ese campo. Se repite una vez sin él; si así
+     entra, se apunta un aviso para que se actualice el servidor.
    - Rechazado por su contenido (400, 403, 404, 409, 422): fuera de la cola y apuntado como problema; **manda el
      servidor**. Borrar algo que ya no existe (404) cuenta como hecho, sin problema.
    - Sin conexión, sesión caducada (401) o fallo del servidor (5xx): se para aquí; lo que queda se sube la próxima

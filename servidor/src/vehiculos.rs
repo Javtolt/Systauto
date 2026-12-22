@@ -64,7 +64,7 @@ pub(crate) use sql_permiso;
 macro_rules! columnas_vehiculo {
     () => {
         concat!(
-            "v.id, v.nombre, v.marca, v.modelo, v.anio, v.combustible, v.unidad_distancia, v.matricula, v.bastidor,
+            "v.id, v.nombre, v.tipo, v.marca, v.modelo, v.anio, v.combustible, v.unidad_distancia, v.matricula, v.bastidor,
              v.foto, v.foto_cambiada_en, v.creado_en, v.actualizado_en, ",
             sql_permiso!(),
             " AS permiso"
@@ -87,6 +87,7 @@ pub async fn permiso_sobre(
     Ok(texto.flatten().as_deref().and_then(Permiso::desde_texto))
 }
 
+const TIPOS: &[&str] = &["coche", "moto", "furgoneta", "camion", "bicicleta", "patinete"];
 const COMBUSTIBLES: &[&str] = &[
     "gasolina",
     "diesel",
@@ -107,6 +108,10 @@ pub struct DatosVehiculo {
     #[serde(default)]
     pub id: Option<Uuid>,
     pub nombre: String,
+    /// `coche`, `moto`… Al cambiar un vehículo, si no viene se queda el que tenía: así una app o una web anteriores a
+    /// este campo no lo borran.
+    #[serde(default)]
+    pub tipo: Option<String>,
     #[serde(default)]
     pub marca: Option<String>,
     #[serde(default)]
@@ -126,6 +131,7 @@ pub struct DatosVehiculo {
 /// Datos ya comprobados, listos para la base.
 struct VehiculoValido {
     nombre: String,
+    tipo: Option<String>,
     marca: Option<String>,
     modelo: Option<String>,
     anio: Option<i16>,
@@ -156,6 +162,12 @@ impl DatosVehiculo {
         {
             return Err(ErrorApi::NoValida("el año no es válido"));
         }
+        let tipo = texto_opcional(self.tipo, 20, "tipo de vehículo no válido")?;
+        if let Some(t) = &tipo
+            && !TIPOS.contains(&t.as_str())
+        {
+            return Err(ErrorApi::NoValida("tipo de vehículo no válido"));
+        }
         let combustible = texto_opcional(self.combustible, 30, "combustible no válido")?;
         if let Some(c) = &combustible
             && !COMBUSTIBLES.contains(&c.as_str())
@@ -169,6 +181,7 @@ impl DatosVehiculo {
         }
         Ok(VehiculoValido {
             nombre,
+            tipo,
             marca: texto_opcional(self.marca, 100, "la marca admite hasta 100 caracteres")?,
             modelo: texto_opcional(self.modelo, 100, "el modelo admite hasta 100 caracteres")?,
             anio: self.anio,
@@ -193,6 +206,8 @@ impl DatosVehiculo {
 pub struct Vehiculo {
     pub id: Uuid,
     pub nombre: String,
+    /// `coche`, `moto`, `furgoneta`, `camion`, `bicicleta`, `patinete` o `null` (sin indicar).
+    pub tipo: Option<String>,
     pub marca: Option<String>,
     pub modelo: Option<String>,
     pub anio: Option<i16>,
@@ -271,8 +286,8 @@ pub async fn crear(
     let v = datos.validar()?;
     let creado = sqlx::query(
         "INSERT INTO vehiculos (id, propietario_id, nombre, marca, modelo, anio, combustible, unidad_distancia,
-                                matricula, bastidor)
-         SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
+                                matricula, bastidor, tipo)
+         SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
          WHERE NOT EXISTS (SELECT 1 FROM borrados b WHERE b.id = $1)
          ON CONFLICT (id) DO NOTHING",
     )
@@ -286,6 +301,7 @@ pub async fn crear(
     .bind(&v.unidad_distancia)
     .bind(&v.matricula)
     .bind(&v.bastidor)
+    .bind(&v.tipo)
     .execute(&estado.pool)
     .await?
     .rows_affected()
@@ -334,7 +350,8 @@ pub async fn cambiar(
     // El permiso va dentro del UPDATE: no hay hueco entre comprobar y cambiar.
     let cambiado = sqlx::query(concat!(
         "UPDATE vehiculos v SET nombre = $3, marca = $4, modelo = $5, anio = $6, combustible = $7,
-                unidad_distancia = $8, matricula = $9, bastidor = $10, actualizado_en = now()
+                unidad_distancia = $8, matricula = $9, bastidor = $10,
+                tipo = coalesce($11, v.tipo), actualizado_en = now()
          WHERE v.id = $2 AND (",
         sql_permiso!(),
         ") IN ('propietario', 'edicion')"
@@ -349,6 +366,7 @@ pub async fn cambiar(
     .bind(&v.unidad_distancia)
     .bind(&v.matricula)
     .bind(&v.bastidor)
+    .bind(&v.tipo)
     .execute(&estado.pool)
     .await?
     .rows_affected()

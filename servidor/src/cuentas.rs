@@ -287,7 +287,7 @@ pub async fn exportar(State(estado): State<Estado>, sesion: Sesion) -> Result<im
         .await?
         .ok_or(ErrorApi::NoAutenticado("hace falta iniciar sesión"))?;
     let mut vehiculos = sqlx::query_as::<_, VehiculoExportado>(
-        "SELECT id, nombre, marca, modelo, anio, combustible, unidad_distancia, matricula, bastidor, foto,
+        "SELECT id, nombre, tipo, marca, modelo, anio, combustible, unidad_distancia, matricula, bastidor, foto,
                 foto_cambiada_en, creado_en, actualizado_en
          FROM vehiculos WHERE propietario_id = $1 ORDER BY creado_en, id",
     )
@@ -360,6 +360,7 @@ pub struct Exportacion {
 pub struct VehiculoExportado {
     pub id: Uuid,
     pub nombre: String,
+    pub tipo: Option<String>,
     pub marca: Option<String>,
     pub modelo: Option<String>,
     pub anio: Option<i16>,

@@ -80,8 +80,10 @@ sealed class Cambio {
         override fun aplicar(c: Copia) = c.copy(
             vehiculos = c.vehiculos.map {
                 // La foto no va en los datos del vehículo: cambiar el nombre no la quita.
+                // Sin tipo se queda el que tenía, como en el servidor.
                 if (it.id == vehiculoId) {
-                    vehiculoDe(vehiculoId, datos, it.permiso).copy(fotoUrl = it.fotoUrl, fotoCambiadaEn = it.fotoCambiadaEn)
+                    vehiculoDe(vehiculoId, datos.copy(tipo = datos.tipo ?: it.tipo), it.permiso)
+                        .copy(fotoUrl = it.fotoUrl, fotoCambiadaEn = it.fotoCambiadaEn)
                 } else {
                     it
                 }
@@ -196,6 +198,16 @@ sealed class Cambio {
         )
     }
 
+    /**
+     * El mismo cambio sin el tipo de vehículo, si lo lleva: un servidor anterior a ese campo rechaza el cambio entero
+     * (422) y sin esto se perdería también el nombre, la matrícula…
+     */
+    fun sinTipoDeVehiculo(): Cambio? = when {
+        this is CrearVehiculo && datos.tipo != null -> copy(datos = datos.copy(tipo = null))
+        this is CambiarVehiculo && datos.tipo != null -> copy(datos = datos.copy(tipo = null))
+        else -> null
+    }
+
     val esBorrado get() = this is BorrarVehiculo || this is BorrarRegistro || this is BorrarAviso
 }
 
@@ -204,6 +216,7 @@ sealed class Cambio {
 private fun vehiculoDe(id: String, d: DatosVehiculo, permiso: String) = Vehiculo(
     id = id,
     nombre = d.nombre.trim(),
+    tipo = d.tipo,
     marca = d.marca,
     modelo = d.modelo,
     anio = d.anio,

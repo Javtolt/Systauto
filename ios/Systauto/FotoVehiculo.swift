@@ -67,11 +67,10 @@ enum FotosVehiculo {
     }
 }
 
-/// Franja de arriba de la tarjeta con la foto del vehículo. Sin foto, no ocupa nada.
+/// La foto del vehículo a todo lo ancho, para la cabecera de su ficha. Sin foto, no ocupa nada.
 struct FotoVehiculo: View {
-    @EnvironmentObject private var libreta: Libreta
     let vehiculo: Vehiculo
-    var alto: CGFloat = 130
+    let alto: CGFloat
 
     @State private var imagen: UIImage?
 
@@ -90,8 +89,25 @@ struct FotoVehiculo: View {
                 .accessibilityLabel("Foto de \(vehiculo.nombre)")
             }
         }
+        .cargarFoto(de: vehiculo, en: $imagen)
+    }
+}
+
+extension View {
+    /// Trae la foto del vehículo, de la caché o del servidor.
+    func cargarFoto(de vehiculo: Vehiculo, en imagen: Binding<UIImage?>) -> some View {
+        modifier(CargarFoto(vehiculo: vehiculo, imagen: imagen))
+    }
+}
+
+private struct CargarFoto: ViewModifier {
+    @EnvironmentObject private var libreta: Libreta
+    let vehiculo: Vehiculo
+    @Binding var imagen: UIImage?
+
+    func body(content: Content) -> some View {
         // Se vuelve a pedir cuando cambia la foto (o llega una ruta nueva tras sincronizar sin tenerla aún).
-        .task(id: "\(vehiculo.fotoCambiadaEn ?? "")|\(vehiculo.fotoUrl ?? "")") {
+        content.task(id: "\(vehiculo.id)|\(vehiculo.fotoCambiadaEn ?? "")|\(vehiculo.fotoUrl ?? "")") {
             imagen = vehiculo.fotoUrl == nil ? nil : await libreta.foto(de: vehiculo)
         }
     }

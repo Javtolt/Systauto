@@ -1,12 +1,19 @@
 import SwiftUI
 import SystautoKit
 
-/// Colores y piezas del diseño «E · Limpia» (docs/diseno-apps.md). Casi blanco y negro; el color solo donde hay que mirar.
+/// Colores y piezas del diseño (docs/diseno-apps.md). Casi blanco y negro; el color solo donde hay que mirar.
 enum Estilo {
     /// Lo que se mide (barra del último tramo, consumo calculado): verde azulado en claro, ámbar en oscuro.
     static let acento = Color(claro: 0x0E7C6B, oscuro: 0xF5A524)
-    /// Avisos que vencen o están cerca.
-    static let aviso = Color(claro: 0xB45309, oscuro: 0xF5A524)
+    /// El color de un aviso sobre una tarjeta normal; sobre el cuadro oscuro, `Cuadro.color`.
+    static func color(_ e: EstadoAviso) -> Color {
+        switch e {
+        case .vencido: Color(claro: 0xC8372D, oscuro: 0xFF6961)
+        case .pronto: Color(claro: 0xA34A06, oscuro: 0xF5A524)
+        case .alDia: Color(claro: 0x5F6066, oscuro: 0xB4B5BB)
+        }
+    }
+
     /// Fondo de las tarjetas sobre el gris agrupado del sistema.
     static let tarjeta = Color(.secondarySystemGroupedBackground)
 
@@ -32,20 +39,30 @@ extension Color {
     }
 }
 
-/// Punto con el color del vehículo, junto a su nombre.
-struct PuntoVehiculo: View {
-    let id: UUID
-    var tamano: CGFloat = 12
+/// Colores del cuadro de instrumentos. Es oscuro siempre, así que no cambian con el modo del iPhone.
+enum Cuadro {
+    static let fondo = LinearGradient(colors: [Color(hex: 0x26292F).opacity(0.94), Color(hex: 0x0E0F12).opacity(0.96)],
+                                      startPoint: .top, endPoint: .bottom)
+    static let borde = Color.white.opacity(0.1)
+    static let boton = Color(hex: 0x3A3E47)
+    static let gris = Color(hex: 0xB4B5BB)
+    static let barra = Color(hex: 0x565A63)
+    static let ambar = Color(hex: 0xF5A524)
+    static let rojo = Color(hex: 0xFF6961)
 
-    var body: some View {
-        Circle().fill(Estilo.color(de: id)).frame(width: tamano, height: tamano)
-            .accessibilityHidden(true)
+    static func color(_ e: EstadoAviso) -> Color {
+        switch e {
+        case .vencido: rojo
+        case .pronto: ambar
+        case .alDia: gris
+        }
     }
 }
 
 /// Matrícula en una placa pequeña con borde.
 struct PlacaMatricula: View {
     let texto: String
+    var color: Color = .primary
 
     var body: some View {
         Text(texto)
@@ -53,7 +70,7 @@ struct PlacaMatricula: View {
             .tracking(0.8)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
-            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.primary, lineWidth: 1.5))
+            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(color, lineWidth: 1.5))
             .accessibilityLabel("Matrícula \(texto)")
     }
 }
@@ -69,19 +86,6 @@ struct BotonPrincipal: ButtonStyle {
             .foregroundStyle(Color(.systemBackground))
             .background(.primary, in: RoundedRectangle(cornerRadius: 18))
             .opacity(activo ? (configuration.isPressed ? 0.8 : 1) : 0.35)
-    }
-}
-
-/// Botón secundario: fondo de tarjeta con borde fino.
-struct BotonSecundario: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.headline)
-            .frame(maxWidth: .infinity, minHeight: 54)
-            .foregroundStyle(.primary)
-            .background(Estilo.tarjeta, in: RoundedRectangle(cornerRadius: 18))
-            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color(.separator)))
-            .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
 
@@ -111,20 +115,17 @@ struct OpcionGrande: View {
     }
 }
 
-/// Barras de los últimos tramos de consumo; la última, en el color de acento.
-struct BarrasConsumo: View {
-    let valores: [Double]
+/// Título de un formulario con el vehículo debajo: con varios, se ve en cuál se está apuntando.
+struct TituloConVehiculo: View {
+    let titulo: String
+    let vehiculo: Vehiculo
 
     var body: some View {
-        let maximo = valores.max() ?? 1
-        HStack(alignment: .bottom, spacing: 6) {
-            ForEach(Array(valores.enumerated()), id: \.offset) { i, v in
-                RoundedRectangle(cornerRadius: 3)
-                    .fill(i == valores.count - 1 ? Estilo.acento : Color(.systemFill))
-                    .frame(height: max(6, 40 * v / maximo))
-            }
+        VStack(spacing: 0) {
+            Text(titulo).font(.headline)
+            Text(vehiculo.nombre).font(.caption).foregroundStyle(.secondary)
         }
-        .frame(height: 40, alignment: .bottom)
-        .accessibilityHidden(true)
+        .lineLimit(1)
+        .accessibilityElement(children: .combine)
     }
 }

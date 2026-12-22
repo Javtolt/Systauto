@@ -54,8 +54,8 @@ fun FormAviso(p: Pantalla.EditarAviso, vista: Vista, acciones: Acciones) {
         return
     }
 
-    var tipo by rememberSaveable { mutableStateOf(antes?.tipo ?: "mantenimiento") }
-    var titulo by rememberSaveable { mutableStateOf(antes?.titulo.orEmpty()) }
+    var tipo by rememberSaveable { mutableStateOf(antes?.tipo ?: p.sugerencia?.tipo ?: "mantenimiento") }
+    var titulo by rememberSaveable { mutableStateOf(antes?.titulo ?: p.sugerencia?.titulo.orEmpty()) }
     var fecha by rememberSaveable { mutableStateOf(antes?.proximaFecha) }
     var km by rememberSaveable { mutableStateOf(antes?.proximoOdometro?.toString().orEmpty()) }
     var cadaMeses by rememberSaveable { mutableStateOf(antes?.cadaMeses?.toString().orEmpty()) }
@@ -104,7 +104,7 @@ fun FormAviso(p: Pantalla.EditarAviso, vista: Vista, acciones: Acciones) {
 
     Scaffold(
         topBar = {
-            Barra(if (antes == null) "Nuevo aviso" else "Aviso", atras = acciones.nav::atras) {
+            Barra(if (antes == null) "Nuevo aviso" else "Aviso", atras = acciones.nav::atras, subtitulo = v.nombre) {
                 if (antes != null) {
                     IconButton(onClick = { borrar = true }) { Icon(Icons.Default.Delete, contentDescription = "Borrar") }
                 }

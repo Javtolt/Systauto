@@ -42,6 +42,22 @@ public enum Sincronizacion {
             } catch let error as ErrorAPI where error.esDefinitivo {
                 resultado.procesados.append(cambio)
                 if error == .noEncontrado, cambio.esBorrar { continue }
+                if case .noValida = error, let sinTipo = cambio.sinTipoDeVehiculo {
+                    do {
+                        try await subir(sinTipo, cliente: cliente, hoy: hoy)
+                        resultado.problemas.append(Problema(
+                            descripcion: cambio.descripcion,
+                            motivo: "Tu servidor es antiguo y no guarda el tipo de vehículo: actualízalo y vuelve a elegirlo."))
+                        continue
+                    } catch let otro as ErrorAPI where otro.esDefinitivo {
+                        // Tampoco así: el motivo es el primero.
+                    } catch {
+                        // Se cortó a medias: el cambio sigue en la cola para la próxima vez.
+                        resultado.procesados.removeLast()
+                        resultado.error = (error as? ErrorAPI) ?? .respuestaRara
+                        return resultado
+                    }
+                }
                 resultado.problemas.append(Problema(descripcion: cambio.descripcion, motivo: error.mensaje))
             } catch {
                 resultado.error = (error as? ErrorAPI) ?? .respuestaRara
@@ -125,12 +141,9 @@ extension Copia {
             // Si se cambió algo nuevo justo mientras subía, ya existe en el servidor: hay que mandarlo como cambio,
             // porque crear con un id que ya existe no toca los datos.
             switch c {
-            case .crearVehiculo(let d) where vehiculo(c.objetivo) != nil:
-                c = .cambiarVehiculo(c.objetivo, DatosVehiculo(id: nil, nombre: d.nombre, marca: d.marca,
-                                                                modelo: d.modelo, anio: d.anio,
-                                                                combustible: d.combustible,
-                                                                unidadDistancia: d.unidadDistancia,
-                                                                matricula: d.matricula, bastidor: d.bastidor))
+            case .crearVehiculo(var d) where vehiculo(c.objetivo) != nil:
+                d.id = nil
+                c = .cambiarVehiculo(c.objetivo, d)
             case .crearRegistro(_, var d) where registros.contains(where: { $0.id == c.objetivo }):
                 d.id = nil
                 c = .cambiarRegistro(c.objetivo, d)

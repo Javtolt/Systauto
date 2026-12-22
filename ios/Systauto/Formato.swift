@@ -114,26 +114,43 @@ enum Formato {
         unidad == .kwh ? "kWh/100 km" : "l/100 km"
     }
 
-    /// Cuándo toca un aviso, en corto: «hoy», «en 12 días», «hace 3 días» o «en 1.700 km».
-    static func cuando(_ aviso: Aviso) -> String? {
-        if let f = aviso.proximaFecha {
-            let cal = Calendar.current
-            let dias = cal.dateComponents([.day], from: cal.startOfDay(for: Date()),
-                                          to: cal.startOfDay(for: f.instante())).day ?? 0
-            switch dias {
-            case 0: return "hoy"
-            case 1: return "mañana"
-            case 2...: return "en \(dias) días"
-            case -1: return "ayer"
-            default: return "hace \(-dias) días"
-            }
+    static func nombre(_ t: TipoVehiculo) -> String {
+        switch t {
+        case .coche: "Coche"
+        case .moto: "Moto"
+        case .furgoneta: "Furgoneta"
+        case .camion: "Camión"
+        case .bicicleta: "Bicicleta"
+        case .patinete: "Patinete"
         }
-        if let proximo = aviso.proximoOdometro, let actual = aviso.odometroActual {
-            let unidad = aviso.unidadDistancia == .km ? "km" : "mi"
-            let faltan = proximo - actual
-            return faltan >= 0 ? "en \(faltan.formatted()) \(unidad)" : "pasado \((-faltan).formatted()) \(unidad)"
+    }
+
+    /// Lo que hay que saber de un vehículo que no es propio.
+    static func permiso(_ p: Permiso) -> String? {
+        switch p {
+        case .propietario: nil
+        case .edicion: "compartido"
+        case .lectura: "solo lectura"
         }
-        return nil
+    }
+
+    /// Nombre corto para los huecos pequeños: el de la pieza o, si no tiene, el título del aviso.
+    static func nombreCorto(_ r: Resto) -> String {
+        switch r.pieza {
+        case .itv: "ITV"
+        case .seguro: "Seguro"
+        case .aceite: "Aceite"
+        case .frenos: "Frenos"
+        case .ruedas: "Ruedas"
+        case .bateria: "Batería"
+        case .aguja: r.aviso.tipo == .impuesto ? "Impuesto" : r.aviso.titulo
+        }
+    }
+
+    /// El plazo sin «en», para los huecos pequeños.
+    static func plazoCorto(_ p: Plazo) -> String {
+        let t = p.texto()
+        return t.hasPrefix("en ") ? String(t.dropFirst(3)) : t
     }
 
     /// Texto vacío o con solo espacios → `nil`, como lo trata el servidor.

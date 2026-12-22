@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -28,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
 import io.github.javtolt.systauto.Ocr
 import kotlinx.coroutines.launch
+import systauto.nucleo.TiposRegistro
 import systauto.nucleo.Vehiculo
 
 /**
@@ -55,11 +57,11 @@ fun rememberFotoVehiculo(v: Vehiculo, acciones: Acciones): ImageBitmap? {
 }
 
 /**
- * Botón «Más» de la ficha con lo de la foto: hacerla, elegirla de la galería o quitarla. Solo con conexión: mientras
- * se sube, `alSubir(true)`; si falla, se avisa con el texto del fallo.
+ * Botón «Más» del vehículo: apuntar los km, editarlo y lo de su foto (hacerla, elegirla de la galería o quitarla). Solo con conexión: mientras
+ * se sube la foto, `alSubir(true)`; si falla, se avisa con el texto del fallo.
  */
 @Composable
-fun MenuFotoVehiculo(v: Vehiculo, acciones: Acciones, alSubir: (Boolean) -> Unit) {
+fun MenuVehiculo(v: Vehiculo, acciones: Acciones, alSubir: (Boolean) -> Unit) {
     val context = LocalContext.current
     val ambito = rememberCoroutineScope()
     var abierto by remember { mutableStateOf(false) }
@@ -93,6 +95,21 @@ fun MenuFotoVehiculo(v: Vehiculo, acciones: Acciones, alSubir: (Boolean) -> Unit
             Icon(Icons.Default.MoreVert, contentDescription = "Más")
         }
         DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {
+            DropdownMenuItem(
+                text = { Text("Apuntar los km") },
+                onClick = {
+                    abierto = false
+                    acciones.nav.ir(Pantalla.EditarRegistro(v.id, null, TiposRegistro.LECTURA))
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("Editar vehículo") },
+                onClick = {
+                    abierto = false
+                    acciones.nav.ir(Pantalla.EditarVehiculo(v.id))
+                },
+            )
+            HorizontalDivider()
             DropdownMenuItem(
                 text = { Text(if (v.fotoCambiadaEn == null) "Hacer foto" else "Hacer otra foto") },
                 onClick = {

@@ -44,7 +44,7 @@ iPhone y Kotlin en Android) desde el principio. El alcance de la primera versió
 | Tabla | Qué guarda |
 | --- | --- |
 | `usuarios` | Cuenta, idioma, unidades y moneda por defecto |
-| `vehiculos` | Marca, modelo, año, combustible, unidades; matrícula y bastidor opcionales |
+| `vehiculos` | Tipo, marca, modelo, año, combustible, unidades; matrícula y bastidor opcionales |
 | `vehiculo_accesos` | Quién más puede ver o editar cada vehículo |
 | `registros` | Tipo (mantenimiento, reparación, repostaje, gasto, lectura de km), fecha, km, importe, notas |
 | `registro_lineas` | Conceptos de un registro (aceite, filtro, mano de obra…) con su importe |

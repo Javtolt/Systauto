@@ -10,13 +10,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import systauto.nucleo.ColorVehiculo
 
 /*
- * Diseño «E · Limpia» (docs/diseno-apps.md): casi blanco y negro, letra del sistema y color solo en lo que se mide.
+ * Diseño del garaje (docs/diseno-apps.md): base casi en blanco y negro, letra del sistema y un cuadro de instrumentos.
  * El modo oscuro sigue al del teléfono. Sin colores dinámicos del sistema: la app se ve igual en todos los móviles.
  */
 
@@ -82,9 +83,21 @@ private val Oscuro = darkColorScheme(
     onError = Color.Black,
 )
 
-/** Lo que Material no trae: el acento de lo medido, el ámbar de los avisos y la paleta de vehículos. */
+/** Lo que Material no trae: el acento de lo medido, el ámbar y el rojo de los avisos y la paleta de vehículos. */
 @Immutable
-data class Estilo(val acento: Color, val aviso: Color, val vehiculos: List<Color>)
+data class Estilo(val acento: Color, val aviso: Color, val vencido: Color, val vehiculos: List<Color>)
+
+/** El cuadro de instrumentos es oscuro siempre, también en modo claro: sus colores no cambian con el tema. */
+object Cuadro {
+    val fondo = Brush.verticalGradient(listOf(Color(0xF026292F), Color(0xF50E0F12)))
+    val borde = Color(0x1AFFFFFF)
+    val boton = Color(0xFF3A3E47)
+    val texto = Color.White
+    val gris = Color(0xFFB4B5BB)
+    val barra = Color(0xFF565A63)
+    val ambar = Color(0xFFF5A524)
+    val rojo = Color(0xFFFF6961)
+}
 
 /** Seis colores, en el mismo orden que en iPhone (ver `ColorVehiculo`); valen en claro y en oscuro. */
 private val PaletaVehiculos = listOf(
@@ -98,13 +111,15 @@ private val PaletaVehiculos = listOf(
 
 private val EstiloClaro = Estilo(
     acento = Color(0xFF0E7C6B),
-    aviso = Color(0xFFB45309),
+    aviso = Color(0xFFA34A06),
+    vencido = Color(0xFFC8372D),
     vehiculos = PaletaVehiculos,
 )
 
 private val EstiloOscuro = Estilo(
     acento = Color(0xFFF5A524),
     aviso = Color(0xFFF5A524),
+    vencido = Color(0xFFFF6961),
     vehiculos = PaletaVehiculos,
 )
 
@@ -131,7 +146,7 @@ private val Letra = base.copy(
 /** Estilo para una cifra suelta (km, importe…): negrita y números de ancho fijo. */
 fun TextStyle.cifra() = copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
 
-/** El punto de color de un vehículo. */
+/** El color de un vehículo. */
 @Composable
 @ReadOnlyComposable
 fun colorVehiculo(id: String): Color = Systauto.estilo.vehiculos[ColorVehiculo.indice(id)]

@@ -265,6 +265,7 @@ fun FormRegistro(p: Pantalla.EditarRegistro, vista: Vista, acciones: Acciones) {
             Barra(
                 if (asistente) "Repostaje" else nombreTipoRegistro(tipo),
                 atras = { if (asistente && paso > 0) paso-- else acciones.nav.atras() },
+                subtitulo = v.nombre,
             ) {
                 if (antes != null) {
                     IconButton(onClick = { borrar = true }) { Icon(Icons.Default.Delete, contentDescription = "Borrar") }

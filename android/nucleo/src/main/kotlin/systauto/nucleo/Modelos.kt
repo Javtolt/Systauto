@@ -59,6 +59,8 @@ data class Cuenta(
 data class Vehiculo(
     val id: String,
     val nombre: String,
+    /** Uno de `TiposVehiculo`, o `null` si no se ha indicado (o lo guarda un servidor anterior a este campo). */
+    val tipo: String? = null,
     val marca: String? = null,
     val modelo: String? = null,
     val anio: Int? = null,
@@ -82,6 +84,8 @@ data class Vehiculo(
 data class DatosVehiculo(
     val id: String? = null,
     val nombre: String,
+    /** Uno de `TiposVehiculo`, o `null` si no se ha indicado (o lo guarda un servidor anterior a este campo). */
+    val tipo: String? = null,
     val marca: String? = null,
     val modelo: String? = null,
     val anio: Int? = null,
@@ -90,6 +94,19 @@ data class DatosVehiculo(
     val matricula: String? = null,
     val bastidor: String? = null,
 )
+
+object TiposVehiculo {
+    const val COCHE = "coche"
+    const val MOTO = "moto"
+    const val FURGONETA = "furgoneta"
+    const val CAMION = "camion"
+    const val BICICLETA = "bicicleta"
+    const val PATINETE = "patinete"
+    val todos = listOf(COCHE, MOTO, FURGONETA, CAMION, BICICLETA, PATINETE)
+
+    /** Una bici o un patinete no repostan: ni consumo ni botón de repostaje. */
+    fun reposta(tipo: String?) = tipo != BICICLETA && tipo != PATINETE
+}
 
 object TiposRegistro {
     const val MANTENIMIENTO = "mantenimiento"

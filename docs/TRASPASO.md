@@ -81,12 +81,12 @@ siguiente (último usado: 31).
     - Probarla en un iPhone de verdad contra el servidor de casa (Javier): entrar, apuntar sin conexión, volver a
       casa y ver que sube; repostaje con fotos reales de tickets y del cuadro.
     - Guardar las fotos del repostaje como documentos cuando exista el punto 17 (hoy solo se leen y se descartan).
-    - Diseño «E · Limpia» aplicado ([`diseno-apps.md`](diseno-apps.md)), con la foto opcional del vehículo. Falta
-      pulir el icono (hoy es el boceto de la guía) y ver la foto en un iPhone de verdad (cámara y galería).
+    - Diseño del garaje aplicado ([`diseno-apps.md`](diseno-apps.md)), pero **nadie lo ha visto en un iPhone**: solo está
+      compilado. Falta mirarlo (también con la letra grande y en modo claro), ver la foto de verdad y pulir el icono.
     - Equipo de firma y ficha de la App Store (necesita el servidor de demostración, punto 20). El identificador ya
       es el definitivo, `io.github.javtolt.systauto` (decidido el 18-dic).
     - Avisar dentro de los formularios si no se pudo guardar en el iPhone (hoy el formulario no se cierra y el
-      aviso sale en la lista de vehículos; solo pasa con el disco lleno).
+      aviso sale en el garaje; solo pasa con el disco lleno).
     - Compartir vehículos y exportar los datos: ya están en la API, falta ponerlos en la app. Borrar la cuenta ya
       está en Ajustes (pide la contraseña y borra también la copia del iPhone).
     - Pasar la app a Swift 6 estricto (hoy el núcleo ya lo está; la app compila en modo Swift 5).
@@ -95,8 +95,8 @@ siguiente (último usado: 31).
     - Probarla en un móvil de verdad contra el servidor de casa (Javier): entrar, apuntar sin conexión, volver a
       casa y ver que sube; repostaje con fotos reales de tickets y del cuadro. El APK de depuración sale como
       artefacto de la CI de cada PR.
-    - Foto del vehículo hecha (botón «Más» de la ficha); falta verla en un móvil de verdad (cámara, galería y giro
-      de la foto).
+    - Diseño del garaje y foto del vehículo hechos; falta verlos en un móvil de verdad (cámara, galería, giro de la foto y
+      letra grande).
     - Icono definitivo, firma de la versión de publicación (clave fuera del repositorio) y ficha de Google Play (necesita
       el servidor de demostración, punto 20).
     - «Hecho» repetido tras perderse la respuesta: si entre medias otro dispositivo cambia la repetición del aviso, el

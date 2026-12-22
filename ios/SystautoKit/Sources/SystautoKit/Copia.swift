@@ -38,6 +38,21 @@ public enum Cambio: Codable, Equatable, Sendable {
         }
     }
 
+    /// El mismo cambio sin el tipo de vehículo, si lo lleva: un servidor anterior a ese campo rechaza el cambio entero
+    /// (422) y sin esto se perdería también el nombre, la matrícula…
+    public var sinTipoDeVehiculo: Cambio? {
+        switch self {
+        case .crearVehiculo(var d) where d.tipo != nil:
+            d.tipo = nil
+            return .crearVehiculo(d)
+        case .cambiarVehiculo(let id, var d) where d.tipo != nil:
+            d.tipo = nil
+            return .cambiarVehiculo(id, d)
+        default:
+            return nil
+        }
+    }
+
     /// Texto para el usuario cuando el servidor lo rechaza.
     public var descripcion: String {
         switch self {
@@ -183,7 +198,8 @@ public struct Copia: Codable, Equatable, Sendable {
             vehiculos.append(Vehiculo(id: id, nombre: d.nombre, marca: d.marca, modelo: d.modelo, anio: d.anio,
                                       combustible: d.combustible,
                                       unidadDistancia: d.unidadDistancia ?? cuenta?.unidadDistancia ?? .km,
-                                      matricula: d.matricula, bastidor: d.bastidor, permiso: .propietario))
+                                      matricula: d.matricula, bastidor: d.bastidor, permiso: .propietario,
+                                      tipo: d.tipo))
             vehiculos.sort { $0.nombre.localizedCaseInsensitiveCompare($1.nombre) == .orderedAscending }
 
         case .cambiarVehiculo(let id, let d):
@@ -196,6 +212,8 @@ public struct Copia: Codable, Equatable, Sendable {
             vehiculos[i].unidadDistancia = d.unidadDistancia ?? vehiculos[i].unidadDistancia
             vehiculos[i].matricula = d.matricula
             vehiculos[i].bastidor = d.bastidor
+            // Sin tipo se queda el que tenía, como en el servidor.
+            vehiculos[i].tipo = d.tipo ?? vehiculos[i].tipo
 
         case .borrarVehiculo(let id):
             vehiculos.removeAll { $0.id == id }
@@ -314,14 +332,18 @@ public struct Copia: Codable, Equatable, Sendable {
         switch (previo, nuevo) {
         case (.crearVehiculo(let p), .cambiarVehiculo(_, var d)) where !altaIntocable:
             d.id = p.id
+            d.tipo = d.tipo ?? p.tipo
             return .crearVehiculo(d)
+        case (.cambiarVehiculo(_, let p), .cambiarVehiculo(let id, var d)):
+            d.tipo = d.tipo ?? p.tipo
+            return .cambiarVehiculo(id, d)
         case (.crearRegistro(let v, let p), .cambiarRegistro(_, var d)) where !altaIntocable:
             d.id = p.id
             return .crearRegistro(vehiculo: v, d)
         case (.crearAviso(let v, let p), .cambiarAviso(_, var d)) where !altaIntocable:
             d.id = p.id
             return .crearAviso(vehiculo: v, d)
-        case (.cambiarVehiculo, .cambiarVehiculo), (.cambiarRegistro, .cambiarRegistro), (.cambiarAviso, .cambiarAviso):
+        case (.cambiarRegistro, .cambiarRegistro), (.cambiarAviso, .cambiarAviso):
             return nuevo
         default:
             return nil

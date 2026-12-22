@@ -31,6 +31,8 @@ private class ServidorFalso {
     val vehiculos = linkedMapOf<String, JsonObject>()
     val registros = linkedMapOf<String, JsonObject>()
     var sinRed = false
+    /** Servidor anterior al tipo de vehículo: rechaza los campos que no conoce, como el de verdad. */
+    var antiguo = false
     /** Guarda la siguiente petición pero la respuesta «se pierde» por el camino. */
     var perderRespuesta = false
     /** Tras la siguiente escritura aceptada, se corta la red (la descarga de después falla). */
@@ -73,6 +75,8 @@ private class ServidorFalso {
                     resp(chain, 403, """{"error":"la contraseña no es correcta"}""")
                 }
             ruta == "/api/yo" -> resp(chain, 200, """{"id":"u1","email":"a@ejemplo.com"}""")
+            antiguo && "vehiculos" in partes && json?.containsKey("tipo") == true && partes.size <= 3 ->
+                resp(chain, 422, """{"error":"campo desconocido"}""")
             ruta == "/api/vehiculos" && p.method == "GET" ->
                 resp(chain, 200, vehiculos.values.joinToString(",", "[", "]"))
             ruta == "/api/vehiculos" && p.method == "POST" -> {
@@ -206,6 +210,24 @@ class RepositorioTest {
         assertEquals(setOf(coche.id), servidor.vehiculos.keys)
         r.olvidarRechazados()
         assertTrue(r.vista.value.rechazados.isEmpty())
+    }
+
+    @Test
+    fun servidorAntiguo_guardaElVehiculoSinTipoYAvisa() = runTest {
+        servidor.antiguo = true
+        val r = repo()
+        r.apuntar(Cambio.CrearVehiculo(coche.copy(tipo = "moto")))
+        r.sincronizar()
+        assertEquals(0, r.vista.value.pendientes)
+        assertEquals(setOf(coche.id), servidor.vehiculos.keys)
+        assertEquals(null, r.vista.value.datos.vehiculos.single().tipo)
+        assertTrue(r.vista.value.rechazados.single().contains("actualízalo"))
+
+        // Con el servidor al día, el tipo se guarda.
+        servidor.antiguo = false
+        r.apuntar(Cambio.CambiarVehiculo(coche.id!!, coche.copy(id = null, tipo = "moto")))
+        r.sincronizar()
+        assertEquals("moto", r.vista.value.datos.vehiculos.single().tipo)
     }
 
     @Test

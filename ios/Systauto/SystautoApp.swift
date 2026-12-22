@@ -26,8 +26,8 @@ struct Raiz: View {
             Entrar()
         } else {
             TabView {
-                ListaVehiculos()
-                    .tabItem { Label("Vehículos", systemImage: "car") }
+                Garaje()
+                    .tabItem { Label("Garaje", systemImage: "car") }
                 ListaAvisos()
                     .tabItem { Label("Avisos", systemImage: "bell") }
                     .badge(libreta.copia.avisos.filter { $0.estado == .vencido }.count)

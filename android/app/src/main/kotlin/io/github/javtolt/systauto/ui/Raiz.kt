@@ -12,6 +12,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.javtolt.systauto.Contenedor
 import systauto.nucleo.Cambio
+import systauto.nucleo.Sugerencia
 import systauto.nucleo.Vista
 
 /** Pantallas de la app. Pocas y planas: inicio, un vehículo y los formularios. */
@@ -21,7 +22,9 @@ sealed interface Pantalla {
     data class Vehiculo(val id: String) : Pantalla
     data class EditarVehiculo(val id: String?) : Pantalla
     data class EditarRegistro(val vehiculoId: String, val registroId: String?, val tipo: String) : Pantalla
-    data class EditarAviso(val vehiculoId: String, val avisoId: String?) : Pantalla
+
+    /** `sugerencia` rellena el tipo y el título de un aviso nuevo. */
+    data class EditarAviso(val vehiculoId: String, val avisoId: String?, val sugerencia: Sugerencia? = null) : Pantalla
 }
 
 /** Pila de pantallas; sobrevive al girar el móvil. */

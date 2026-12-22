@@ -4,6 +4,8 @@ Lo que se decidió y por qué. Al revisar, no se propone deshacerlo sin hablarlo
 
 | Fecha | Decisión | Por qué |
 | --- | --- | --- |
+| 2026-12-22 | **Diseño de las apps: el garaje** (vehículo elegido en un cuadro con la aguja del consumo y cada mantenimiento con su pieza). Sustituye la lista y la ficha de «E · Limpia»; siguen la letra, los formularios y el modo oscuro automático | Decisión de Javier tras varias vueltas: la limpia se veía sosa. Riesgo: las piezas pueden parecer una medida del desgaste; por eso el plazo exacto va siempre al lado, el color sale del estado del aviso y se explica una vez ([`diseno-apps.md`](diseno-apps.md)) |
+| 2026-12-22 | **Tipo de vehículo** (`tipo`: coche, moto, furgoneta, camión, bicicleta o patinete), opcional. En un `PUT` sin `tipo`, se queda el que había | Pedido por Javier para los iconos. Así una app antigua no lo borra al editar; a cambio, no se puede volver a dejar vacío. Si el servidor es antiguo y rechaza el campo, la app repite el cambio sin él y avisa |
 | 2026-12-22 | **La web dentro de Home Assistant pide la cuenta de Systauto**, y la sesión dura lo que la pestaña | El usuario de Home Assistant suele compartirlo toda la casa, y la página comparte origen con Home Assistant: un token guardado para siempre quedaría al alcance de quien use después ese navegador |
 | 2026-12-22 | **App de Home Assistant: la primera cuenta solo se crea desde su página dentro de Home Assistant** (ingress), nunca por el puerto de las apps | Ese puerto lo ve toda la red de casa: quien llegara antes se quedaría la cuenta de administración. La página va en otro puerto que no se publica y solo atiende al proxy de Home Assistant |
 | 2026-12-22 | **Copia de seguridad en frío** (`backup: cold`): Home Assistant para la app, copia `/data` y la arranca. Cambia el volcado previsto en [arquitectura.md](arquitectura.md#home-assistant) | Con un volcado previo, si la app está parada al hacer la copia, la copia saldría sin datos o con unos viejos, sin avisar. Coste: unos segundos sin servidor (las apps siguen sin conexión), y los archivos van ligados a la versión mayor de Postgres: cambiarla exige preparar antes el paso |
@@ -53,7 +55,7 @@ Lo que se decidió y por qué. Al revisar, no se propone deshacerlo sin hablarlo
 | 2026-12-11 | Revisión automática de cada PR con Codex, Gemini y DeepSeek (Groq de reserva); quien escribe el código no lo revisa | Varias opiniones independientes |
 | 2026-12-11 | Revisión a mano con IA de chat: dos revisores si la PR toca datos, uno si es pequeña, ninguno si es documentación | Segunda opinión solo donde compensa |
 
-## Diseño de las apps: «E · Limpia» (18-dic-2026, Javier)
+## Diseño de las apps: «E · Limpia» (18-dic-2026, Javier; la lista y la ficha, sustituidas el 22-dic por el garaje)
 
 Entre cinco propuestas (nativa, salpicadero oscuro, color por vehículo, mezcla y limpia), Javier eligió la limpia: casi
 en blanco y negro, letra del sistema, modo oscuro automático con ámbar, color del vehículo solo en un punto,

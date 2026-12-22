@@ -10,6 +10,13 @@ public enum Combustible: String, Codable, CaseIterable, Sendable {
     case glp, gnc, otro
 }
 
+public enum TipoVehiculo: String, Codable, CaseIterable, Sendable {
+    case coche, moto, furgoneta, camion, bicicleta, patinete
+
+    /// Una bici o un patinete no repostan: ni consumo ni botón de repostaje.
+    public var reposta: Bool { self != .bicicleta && self != .patinete }
+}
+
 public enum UnidadDistancia: String, Codable, CaseIterable, Sendable {
     case km, mi
 }
@@ -84,6 +91,8 @@ public struct Vehiculo: Codable, Identifiable, Equatable, Sendable {
     /// sincronización trae una nueva. La foto se guarda en caché por `fotoCambiadaEn`, no por la ruta.
     public var fotoUrl: String? = nil
     public var fotoCambiadaEn: String? = nil
+    /// `nil` si no se ha indicado o si el servidor es anterior a este campo.
+    public var tipo: TipoVehiculo? = nil
 }
 
 public struct Registro: Codable, Identifiable, Equatable, Sendable {
@@ -183,10 +192,11 @@ public struct DatosVehiculo: Codable, Equatable, Sendable {
     public var unidadDistancia: UnidadDistancia?
     public var matricula: String?
     public var bastidor: String?
+    public var tipo: TipoVehiculo?
 
     public init(id: UUID? = nil, nombre: String, marca: String? = nil, modelo: String? = nil, anio: Int? = nil,
                 combustible: Combustible? = nil, unidadDistancia: UnidadDistancia? = nil,
-                matricula: String? = nil, bastidor: String? = nil) {
+                matricula: String? = nil, bastidor: String? = nil, tipo: TipoVehiculo? = nil) {
         self.id = id
         self.nombre = nombre
         self.marca = marca
@@ -196,11 +206,12 @@ public struct DatosVehiculo: Codable, Equatable, Sendable {
         self.unidadDistancia = unidadDistancia
         self.matricula = matricula
         self.bastidor = bastidor
+        self.tipo = tipo
     }
 
     public init(_ v: Vehiculo) {
         self.init(nombre: v.nombre, marca: v.marca, modelo: v.modelo, anio: v.anio, combustible: v.combustible,
-                  unidadDistancia: v.unidadDistancia, matricula: v.matricula, bastidor: v.bastidor)
+                  unidadDistancia: v.unidadDistancia, matricula: v.matricula, bastidor: v.bastidor, tipo: v.tipo)
     }
 }
 
