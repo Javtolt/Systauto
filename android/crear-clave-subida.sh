@@ -18,7 +18,7 @@ openssl req -x509 -newkey rsa:4096 -sha256 -days 10950 -nodes -subj "/CN=Systaut
   openssl pkcs12 -export -name subida -out subida.p12 -passout file:contrasena.txt
 base64 < subida.p12 | tr -d '\n' > subida.p12.base64.txt
 
-echo "Clave creada en $carpeta. Guarda estos dos secretos en"
-echo "https://github.com/Javtolt/Systauto/settings/secrets/actions"
+echo "Clave creada en $carpeta. Guarda estos dos secretos en el entorno «tiendas» de GitHub (no en los del"
+echo "repositorio): https://github.com/Javtolt/Systauto/settings/environments"
 echo "  ANDROID_CLAVE_SUBIDA             el contenido de subida.p12.base64.txt"
 echo "  ANDROID_CLAVE_SUBIDA_CONTRASENA  el contenido de contrasena.txt"

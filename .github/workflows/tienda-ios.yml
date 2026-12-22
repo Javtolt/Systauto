@@ -1,9 +1,10 @@
 name: Tienda iPhone
 
 # Compila la app, la firma en la nube de Apple y la sube a App Store Connect (TestFlight). Solo a mano y desde
-# `main` («Run workflow»). No la envía a revisión ni la publica. Secretos: APPLE_EQUIPO (Team ID) y una clave de la
-# API de App Store Connect con acceso «Administrador», que es lo que pide Apple para firmar en la nube:
-# APPLE_API_CLAVE (contenido del .p8), APPLE_API_CLAVE_ID y APPLE_API_EMISOR.
+# `main` («Run workflow»). No la envía a revisión ni la publica. Secretos, en el entorno `tiendas` de GitHub (limitado
+# a `main`, para que ningún otro workflow llegue a ellos): APPLE_EQUIPO (Team ID) y una clave de la API de App Store
+# Connect con acceso «Administrador», que es lo que pide Apple para firmar en la nube: APPLE_API_CLAVE (contenido del
+# .p8), APPLE_API_CLAVE_ID y APPLE_API_EMISOR.
 
 on:
   workflow_dispatch:
@@ -18,9 +19,10 @@ jobs:
   subir:
     if: github.ref == 'refs/heads/main'
     runs-on: macos-latest
+    environment: tiendas
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Xcode 26 o posterior (lo exige la App Store)
         run: |
           xcodebuild -version
@@ -44,7 +46,7 @@ jobs:
           EMISOR: ${{ secrets.APPLE_API_EMISOR }}
         run: |
           if [ -z "$EQUIPO" ] || [ -z "$CLAVE" ] || [ -z "$CLAVE_ID" ] || [ -z "$EMISOR" ]; then
-            echo "::error::Faltan los secretos de Apple (ver ios/README.md)"; exit 1
+            echo "::error::Faltan los secretos de Apple en el entorno «tiendas» (ver docs/tiendas.md)"; exit 1
           fi
           (umask 077 && printf '%s\n' "$CLAVE" > "$RUNNER_TEMP/clave.p8")
           cp ExportOptions.plist "$RUNNER_TEMP/opciones.plist"

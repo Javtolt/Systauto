@@ -109,10 +109,15 @@ Las dos subidas son a mano, desde `main`, en *Actions → Run workflow*. Ninguna
 El número de versión interno lo pone la CI; el que ve el usuario está en `android/app/build.gradle.kts`
 (`versionName`) y en el proyecto de Xcode (`MARKETING_VERSION`).
 
+**Solo la primera vez, el sitio de las claves**: en GitHub, *Settings → Environments → New environment*, llamarlo
+`tiendas` y, en *Deployment branches and tags*, elegir *Selected branches and tags* y añadir solo `main`. Todos los
+secretos de abajo van en *Environment secrets* de ese entorno, **nunca** en los del repositorio: así solo los reciben
+los dos trabajos que firman, y solo desde `main`.
+
 **Android** (`tienda-android.yml`):
 
 1. Solo la primera vez: ejecutar `android/crear-clave-subida.sh` en el ordenador del mantenedor y guardar los secretos
-   `ANDROID_CLAVE_SUBIDA` y `ANDROID_CLAVE_SUBIDA_CONTRASENA` en GitHub.
+   `ANDROID_CLAVE_SUBIDA` y `ANDROID_CLAVE_SUBIDA_CONTRASENA` en el entorno `tiendas`.
 2. Lanzar el workflow, descargar el artefacto `systauto-play-N` y descomprimirlo.
 3. Subir el `.aab` en Play Console → *Prueba interna* → *Crear versión*.
 
@@ -120,7 +125,7 @@ El número de versión interno lo pone la CI; el que ve el usuario está en `and
 
 1. Solo la primera vez: registrar el App ID `io.github.javtolt.systauto` en Apple Developer, crear la app en App
    Store Connect y crear en *Usuarios y acceso → Integraciones* una clave de la API con acceso «Administrador» (Apple
-   lo exige para firmar sin un Mac). Secretos: `APPLE_EQUIPO`, `APPLE_API_CLAVE`, `APPLE_API_CLAVE_ID` y
+   lo exige para firmar sin un Mac). Secretos del entorno `tiendas`: `APPLE_EQUIPO`, `APPLE_API_CLAVE`, `APPLE_API_CLAVE_ID` y
    `APPLE_API_EMISOR`.
 2. Lanzar el workflow: firma en la nube de Apple y sube la versión a TestFlight.
 
@@ -131,8 +136,11 @@ El número de versión interno lo pone la CI; el que ve el usuario está en `and
 | Prueba cerrada, TestFlight externo y publicación | más gente | sí | sí |
 
 La versión de las tiendas **solo se conecta por HTTPS**, también en estas pruebas. Con un servidor en
-`http://` hay que ponerle HTTPS antes (punto 19 del [traspaso](TRASPASO.md)). En Android, además, hay que desinstalar
-la versión de depuración, porque lleva otra firma.
+`http://` hay que ponerle HTTPS antes (punto 19 del [traspaso](TRASPASO.md)).
+
+**Antes de cambiar la versión de depuración por la de la tienda en Android**: llevan otra firma, así que hay que
+desinstalar la primera, y eso **borra lo que no se haya mandado al servidor**. Con la app vieja y conexión, abrir
+*Ajustes*, sincronizar y comprobar que ya no pone «cambio(s) sin mandar». Solo entonces, desinstalar.
 
 ## Lo que falta para publicar
 

@@ -1,7 +1,7 @@
 # App de Home Assistant (antes «add-on»): el servidor de Systauto con su Postgres dentro.
 # Al cambiar `version` hay que publicar la imagen de esa versión (.github/workflows/app-ha.yml).
 name: Systauto
-version: "0.3.0"
+version: "0.5.0"
 slug: systauto
 description: Mantenimiento, gastos y papeles de tus vehículos
 url: https://github.com/Javtolt/systauto

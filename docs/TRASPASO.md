@@ -33,10 +33,11 @@ siguiente (último usado: 33).
     [`tiendas.md`](tiendas.md); política de privacidad en [`privacidad.md`](privacidad.md). La app ya está creada en
     Play Console (18-dic, `io.github.javtolt.systauto`). Bloquean la publicación (borrar la cuenta ya está en las dos apps):
     servidor de demostración (punto 20), prueba cerrada de 14 días con 12 personas y capturas de iPhone. La subida a la
-    prueba interna de Play y a TestFlight está preparada (`tienda-android.yml` y `tienda-ios.yml`); faltan los secretos
-    y crear la app en App Store Connect ([pasos](tiendas.md#subir-una-versión)).
-11. **Web** ([`web/`](../web/README.md)): ya se ven vehículos, gasto, avisos, consumo y apuntes dentro de Home Assistant.
-    Lleva el diseño S (cuadro con aguja y piezas que se gastan). Falta: añadir, cambiar y borrar; servirla también sin Home
+    prueba interna de Play y a TestFlight está preparada (`tienda-android.yml` y `tienda-ios.yml`); faltan el
+    entorno `tiendas` de GitHub con sus secretos y crear la app en App Store Connect ([pasos](tiendas.md#subir-una-versión)).
+11. **Web** ([`web/`](../web/README.md)): se ven, añaden, cambian y borran vehículos (con foto), apuntes y avisos dentro de Home Assistant.
+    Lleva los dibujos y colores del diseño S con un reparto propio para ordenador ([`diseno-apps.md`](diseno-apps.md#la-web-en-el-ordenador)).
+    Falta: leer fotos de tickets y el trip (solo en las apps); compartir vehículos; servirla también sin Home
     Assistant (Docker: la imagen de `servidor/` no la lleva); y describir la API en OpenAPI, de donde saldrán los tipos
     (hoy `web/src/lib/modelos.ts` va a mano).
 17. **Documentos (facturas, tickets, papeles del coche)**: tabla `documentos`, subida, descarga, tipo comprobado
@@ -57,9 +58,9 @@ siguiente (último usado: 33).
 15. **Sesiones de la web y de las apps**: cookie `HttpOnly` + `SameSite` con protección CSRF para la web; tokens
     cortos que se renuevan en las apps; llaves de acceso (passkeys) y OIDC opcional. Hoy hay un solo tipo de
     sesión: token `Bearer` de 30 días.
-19. **App de Home Assistant** ([`home-assistant/`](../home-assistant/systauto/DOCS.md)). La 0.2.0 está publicada e instalada
-    en un Home Assistant de verdad (22-dic), con un móvil Android conectado por Tailscale. Falta: publicar la 0.3.0 (trae
-    el QR; workflow «App de Home Assistant» en `main` nada más fusionar), conectar un móvil por HTTPS, y medir la
+19. **App de Home Assistant** ([`home-assistant/`](../home-assistant/systauto/DOCS.md)). La 0.4.0 está publicada e instalada
+    en un Home Assistant de verdad (22-dic), con un móvil Android conectado por Tailscale. Falta:
+    conectar un móvil por HTTPS, y medir la
     memoria en una Raspberry Pi 4 (en un PC, unos 85-110 MB en reposo).
 31. **Cambiar y recuperar la contraseña**: no hay ninguna de las dos. Hoy, quien olvida la contraseña de la única
     cuenta tiene que borrar los datos del servidor y empezar de cero. Falta: cambiarla con la sesión abierta

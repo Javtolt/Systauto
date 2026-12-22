@@ -5,12 +5,12 @@
   import { encode } from 'uqr';
   import { ErrorApi } from './api.ts';
   import { sesion } from './sesion.svelte.ts';
+  import Ventana from './Ventana.svelte';
   import { cuentaAtras, direccionMovil, textoQr } from './vincular.ts';
 
   const { alCerrar }: { alCerrar: () => void } = $props();
 
   const CLAVE = 'systauto.direccion-movil';
-  let dialogo: HTMLDialogElement;
   let texto = $state(localStorage.getItem(CLAVE) ?? '');
   let servidor = $state('');
   let codigo = $state('');
@@ -25,7 +25,6 @@
   );
 
   onMount(() => {
-    dialogo.showModal();
     if (direccionMovil(texto)) void generar();
     const reloj = setInterval(contar, 1000);
     return () => {
@@ -67,11 +66,7 @@
   }
 </script>
 
-<dialog bind:this={dialogo} onclose={alCerrar} aria-labelledby="titulo-conectar">
-  <header class="cabecera">
-    <h2 id="titulo-conectar">Conectar un móvil</h2>
-    <button class="enlace" onclick={() => dialogo.close()}>Cerrar</button>
-  </header>
+<Ventana titulo="Conectar un móvil" {alCerrar}>
   {#if codigo}
     {#if qr}
       <svg viewBox="0 0 {qr.size} {qr.size}" role="img" aria-label="Código QR para entrar" shape-rendering="crispEdges">
@@ -105,13 +100,9 @@
     <p class="suave">Con esta dirección solo entra la app de pruebas de Android. El iPhone necesita https.</p>
   {/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
-</dialog>
+</Ventana>
 
 <style>
-  dialog { width: min(24rem, calc(100vw - 2rem)); padding: 1.25rem; border: 0; border-radius: 1.4rem; background: var(--solida); color: var(--texto); }
-  dialog::backdrop { background: rgb(0 0 0 / 0.5); }
-  .cabecera { margin-top: 0; }
-  h2 { margin: 0; font-size: 1.3rem; }
   p { margin: 0.6rem 0; }
   svg { display: block; width: 100%; border-radius: 0.8rem; background: #fff; fill: #000; }
   form { display: grid; gap: 0.6rem; }

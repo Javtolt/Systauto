@@ -35,7 +35,7 @@ Systauto es un programa libre ([AGPL-3.0](../LICENSE)) que cualquiera puede inst
 | Avisos: ITV, seguro, revisiones y otros vencimientos | Recordarte lo que toca | En el servidor y una copia en el móvil |
 | Foto del vehículo (opcional) | Reconocerlo de un vistazo | En el servidor, sin los datos ocultos de la foto (como el lugar donde se hizo), y una copia en el móvil |
 | Fotos de tickets, del surtidor y del cuadro | Leer litros, importe y kilómetros para rellenar el registro | **Solo en el móvil**, y se borran al terminar |
-| Código QR para entrar | Entrar sin escribir la dirección ni la contraseña | En ningún sitio: se lee en el móvil y vale una sola vez |
+| Código QR para entrar | Entrar sin escribir la dirección ni la contraseña | En el móvil no se guarda. El servidor guarda solo su huella (SHA-256) y cuándo caduca, y vale una vez: se borra al usarlo, al anularlo o al pedir otro, y a los 5 minutos deja de servir |
 
 La copia del móvil sirve para que la app funcione sin conexión. Es privada de la app y se borra al cerrar sesión.
 No va a la copia de seguridad de Google ni a la de iCloud: la app la excluye, y la clave de sesión no sale del

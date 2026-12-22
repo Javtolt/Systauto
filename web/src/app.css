@@ -15,6 +15,9 @@
   --trazo: #4a4e57;
   --goma: #6b6f79;
   --hueco: #d5d7dc;
+  --menu: #fff;
+  --elegido: rgb(0 0 0 / 0.09);
+  --apagado: #b9bcc4;
 }
 .cuadro {
   --texto: #f2f2f3;
@@ -43,33 +46,68 @@
     --trazo: #e9eaed;
     --goma: #d5d7dc;
     --hueco: #2b2e35;
+    --menu: #131417;
+    --elegido: rgb(255 255 255 / 0.14);
+    --apagado: #5b5f69;
   }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--fondo); color: var(--texto); font: 16px/1.45 system-ui, sans-serif; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-h1 { margin: 0; font-size: 2.1rem; font-weight: 800; line-height: 1.2; letter-spacing: -0.03em; }
-h2 { margin: 1.75rem 0 0.6rem; font-size: 1.15rem; }
+h1 { margin: 0; font-size: 1.9rem; font-weight: 800; line-height: 1.2; letter-spacing: -0.03em; }
+h2 { margin: 0; font-size: 1.15rem; }
 p { margin: 0; }
-.pagina { position: relative; isolation: isolate; max-width: 68rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
-.resplandor { position: fixed; inset: 0 0 auto; z-index: -1; height: 44rem; max-height: 100vh; background: radial-gradient(ellipse 60rem 24rem at 50% 34%, var(--color), transparent); opacity: 0.4; pointer-events: none; }
-@media (prefers-color-scheme: dark) { .resplandor { opacity: 0.8; } }
-.cabecera { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0.5rem 0 1rem; }
-.columnas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); align-items: start; gap: 1rem; }
+.resplandor { position: absolute; inset: 0 0 auto; z-index: -1; height: 26rem; background: radial-gradient(ellipse 70% 100% at 40% 0, var(--color), transparent); opacity: 0.22; pointer-events: none; }
+@media (prefers-color-scheme: dark) { .resplandor { opacity: 0.45; } }
+.cabecera { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0 0 1.5rem; }
 .tarjeta { border-radius: 1.4rem; background: var(--tarjeta); overflow: hidden; }
 .cuadro { padding: 1.15rem; border: 1px solid rgb(255 255 255 / 0.12); border-radius: 1.75rem; background: linear-gradient(#2b2e35, #0e0f12); color: var(--texto); text-decoration: none; }
-.fila { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; }
-.fila + .fila { border-top: 1px solid var(--linea); }
-.crece { flex: 1; min-width: 0; }
-.vacio { padding: 1rem; }
 .suave, .al_dia { color: var(--suave); font-size: 0.9rem; }
 .pronto { color: var(--pronto); font-size: 0.9rem; font-weight: 600; }
 .vencido { color: var(--vencido); font-size: 0.9rem; font-weight: 600; }
-.derecha { text-align: right; }
 .error { margin: 1rem 0; color: var(--vencido); }
 .cifra { font-size: 1.7rem; font-weight: 800; letter-spacing: -0.02em; }
 .placa { flex: none; padding: 0.15rem 0.5rem; border: 2px solid currentColor; border-radius: 0.4rem; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
 .principal { padding: 0.8rem; border: 0; border-radius: 2rem; background: var(--texto); color: var(--texto-boton); font: inherit; font-weight: 600; cursor: pointer; }
 .principal:disabled { opacity: 0.5; cursor: default; }
+select { background: var(--solida); }
+::file-selector-button { margin-right: 0.75rem; padding: 0.25rem 0.8rem; border: 0; border-radius: 2rem; background: var(--elegido); color: inherit; font: inherit; font-size: 0.9rem; cursor: pointer; }
+.boton { flex: none; padding: 0.35rem 0.95rem; border: 0; border-radius: 2rem; background: var(--elegido); color: inherit; font: inherit; font-size: 0.92rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.boton:hover { opacity: 0.8; }
+.boton:disabled { opacity: 0.5; cursor: default; }
+/* Elegir una entre pocas. */
+.segmentos { display: flex; flex-wrap: wrap; gap: 0.15rem; width: fit-content; max-width: 100%; padding: 0.2rem; border-radius: 0.8rem; background: var(--encima); }
+.segmentos span { display: block; padding: 0.35rem 0.65rem; border-radius: 0.65rem; font-size: 0.92rem; }
+.segmentos input:checked + span { background: var(--elegido); font-weight: 600; }
+.segmentos input:focus-visible + span { outline: 2px solid var(--acento); outline-offset: -2px; }
+.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .enlace { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .enlace:hover { text-decoration: underline; }
-input { padding: 0.7rem 0.8rem; border: 1px solid var(--linea); border-radius: 0.6rem; background: var(--tarjeta); color: inherit; font: inherit; }
+input, select, textarea { padding: 0.7rem 0.8rem; border: 1px solid var(--linea); border-radius: 0.6rem; background: var(--tarjeta); color: inherit; font: inherit; }
+.enlace:focus-visible, a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.titulo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; padding: 1.1rem 1.25rem 0.8rem; }
+.inicial::first-letter { text-transform: uppercase; }
+
+/* Tablas. En una tarjeta estrecha, cada fila pasa a dos líneas: lo principal arriba y el resto debajo. */
+.tabla { container-type: inline-size; }
+table { width: 100%; border-collapse: collapse; }
+th { padding: 0.35rem 0.75rem; color: var(--suave); font-size: 0.82rem; font-weight: 500; text-align: left; white-space: nowrap; }
+td { padding: 0.65rem 0.75rem; border-top: 1px solid var(--linea); vertical-align: middle; overflow-wrap: break-word; text-wrap: balance; }
+th:first-child, td:first-child { padding-left: 1.25rem; }
+th:last-child, td:last-child { padding-right: 1.25rem; }
+/* Una fila que se edita: se pulsa en cualquier sitio. El botón es el del título, para el teclado y los lectores de pantalla. */
+.pulsable { position: relative; }
+.pulsable:hover { background: var(--encima); }
+.abrir { text-align: left; }
+.abrir::after { position: absolute; inset: 0; content: ''; }
+.pulsable .boton { position: relative; z-index: 1; }
+.numero { text-align: right; white-space: nowrap; }
+.segundo { white-space: nowrap; }
+.dibujo { display: flex; align-items: center; gap: 0.85rem; }
+@container (max-width: 36rem) {
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem; padding: 0.7rem 1.1rem; border-top: 1px solid var(--linea); }
+  td, td:first-child, td:last-child { padding: 0; border: 0; color: var(--suave); font-size: 0.9rem; }
+  td:empty { display: none; }
+  td.primero { flex: 1 0 calc(100% - 9rem); max-width: calc(100% - 7rem); order: -2; color: var(--texto); font-size: 1rem; }
+  td.segundo { order: -1; margin-left: auto; color: var(--texto); font-size: 1rem; text-align: right; }
+}

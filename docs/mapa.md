@@ -37,9 +37,12 @@ mueve o renombra algo importante.
     `tests/compartir.rs`, `tests/registros.rs`, `tests/avisos.rs` y `tests/fotos.rs` tienen las de «el usuario B no
     ve lo de A»; `tests/comun/` las ayudas para pedir a la API.
   - `Dockerfile`: imagen en dos fases, distroless y sin root.
-- `web/`: web en SvelteKit, de momento solo para ver y solo dentro de Home Assistant ([README](../web/README.md)).
+- `web/`: web en SvelteKit, de momento solo dentro de Home Assistant ([README](../web/README.md)).
   `src/lib/api.ts` (llamadas y fallos), `calculos.ts` (fechas, gasto por mes, unidades; con pruebas),
-  `sesion.svelte.ts` (sesión y datos), `Acceso.svelte` (entrar y primera cuenta), `ConectarMovil.svelte` y
+  `sesion.svelte.ts` (sesión y datos), `Acceso.svelte` (entrar y primera cuenta), `Menu.svelte` (menú lateral),
+  `formularios.ts` (comprobar lo escrito y pasarlo a lo que espera la API; con pruebas), `Ventana.svelte` y `Formulario.svelte`
+  (ventana común: guardar, fallos y confirmar un borrado), `Campo.svelte`, `Opciones.svelte`, `FormVehiculo.svelte`,
+  `FormRegistro.svelte`, `FormAviso.svelte` y `FormHecho.svelte`, `Gasto.svelte` (gasto por meses), `Apuntes.svelte` (historial con filtro y buscador), `ConectarMovil.svelte` y
   `vincular.ts` (QR para el móvil) y `src/routes/` (pantallas).
 - `ios/`: app de iPhone ([README](../ios/README.md)).
   - `SystautoKit/`: paquete de Swift sin interfaz (se prueba en Linux). `Modelos.swift` (lo que da y recibe la

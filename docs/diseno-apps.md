@@ -1,7 +1,7 @@
 # Diseño de las apps (iPhone y Android)
 
 Elegido por Javier el 22-dic-2026, tras varias vueltas a partir de «E · Limpia» (18-dic). Vale para las dos apps y es la
-referencia de la web: si una pantalla nueva no encaja aquí, se apunta antes de hacerla.
+referencia de la web, que solo cambia el reparto ([abajo](#la-web-en-el-ordenador)): si una pantalla nueva no encaja aquí, se apunta antes de hacerla.
 
 ## La idea
 
@@ -61,6 +61,24 @@ aguja. Sin texto.
 **Vehículo recién creado**: sin consumo, la aguja sale apagada. Si además no tiene avisos, «¿Qué le toca?» con tres botones que
 abren el aviso ya relleno, a falta de la fecha o los km: coche, moto, furgoneta y camión, ITV, seguro y aceite; bicicleta, frenos, ruedas y
 cadena; patinete, seguro, frenos y ruedas.
+
+## La web en el ordenador
+
+Pedido por Javier el 22-dic-2026: la pantalla del móvil estirada no se entendía. Mismos colores, dibujos y formas, otro reparto:
+
+1. **Menú fijo a la izquierda**: los vehículos, cada uno con su aviso más urgente si está vencido o cerca. Abajo, la
+   cuenta. Por debajo de 56rem de ancho pasa arriba, con los vehículos en una tira.
+2. **Una sola pantalla, la del vehículo elegido** (Javier, 22-dic: «una mezcla» del resumen y la ficha, que eran dos páginas).
+   Arriba, kilómetros, consumo medio y gasto en 12 meses. Debajo, «Qué toca» en una tabla (qué, cuánto queda, cuándo y cada cuánto
+   se repite) y, en la misma tarjeta, lo vencido o cercano de los otros vehículos. Al lado, el consumo y el gasto de todos los
+   vehículos en los seis últimos meses (al pulsar un mes, su reparto). Al final, el historial, con filtro por tipo y buscador.
+3. **Al entrar** se abre el último vehículo que se miró; la primera vez, el que tenga el aviso más urgente.
+
+Los datos van en tablas con sus columnas tituladas, no en celdas sueltas. El resplandor del color del vehículo solo sale, suave, en
+la cabecera de su ficha. En una tarjeta estrecha las tablas pasan a filas de dos líneas. El botón «Añadir» de cada
+sección va a la derecha de su título, y «Añadir vehículo», al final de la lista de vehículos. Para cambiar un aviso o un apunte se pulsa
+su fila; «Borrar» está dentro, y pide confirmación. Todo se edita en una ventana encima de la página, con los mismos campos que en
+las apps. Quien solo puede ver un vehículo no ve ninguno de esos botones.
 
 ## Tipo de vehículo
 
