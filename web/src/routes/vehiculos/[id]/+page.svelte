@@ -3,18 +3,26 @@
   import Aguja from '#lib/Aguja.svelte';
   import Apuntes from '#lib/Apuntes.svelte';
   import * as c from '#lib/calculos.ts';
+  import Gasto from '#lib/Gasto.svelte';
   import IconoVehiculo from '#lib/IconoVehiculo.svelte';
   import Pieza from '#lib/Pieza.svelte';
-  import { sesion } from '#lib/sesion.svelte.ts';
+  import { CLAVE_ELEGIDO, sesion } from '#lib/sesion.svelte.ts';
 
   const datos = $derived(sesion.datos!);
   const v = $derived(datos.vehiculos.find((x) => x.id === page.params.id));
   const registros = $derived(v ? (datos.registros[v.id] ?? []) : []);
   const km = $derived(v ? c.odometroActual(registros, v.unidad_distancia) : null);
   const consumo = $derived(v ? datos.consumos[v.id] : undefined);
-  const avisos = $derived(c.porUrgencia(datos.avisos.filter((a) => a.vehiculo_id === v?.id), sesion.hoy));
+  const todos = $derived(c.porUrgencia(datos.avisos, sesion.hoy));
+  const avisos = $derived(todos.filter((a) => a.vehiculo_id === v?.id));
+  // De los demás, solo lo que ya corre prisa.
+  const ajenos = $derived(todos.filter((a) => a.vehiculo_id !== v?.id && a.estado !== 'al_dia'));
   const gastos = $derived(c.gastoDelAnio(registros, datos.cuenta.moneda, sesion.hoy).filter((g, i) => !i || g.total));
   const detalle = $derived(v ? c.detalleVehiculo(v) : null);
+
+  $effect(() => {
+    if (v) localStorage.setItem(CLAVE_ELEGIDO, v.id);
+  });
 </script>
 
 {#if v}
@@ -57,9 +65,9 @@
     </div>
   </div>
 
-  <div class={['medio', !c.conConsumo(v) && 'entero']}>
+  <div class="medio">
     <section class="tarjeta tabla">
-      <div class="titulo"><h2>Mantenimientos</h2></div>
+      <div class="titulo"><h2>Qué toca</h2></div>
       {#if avisos.length}
         <table>
           <thead><tr><th>Qué</th><th>Queda</th><th>Toca</th><th>Se repite</th></tr></thead>
@@ -76,14 +84,33 @@
             {/each}
           </tbody>
         </table>
-        <p class="suave nota">Cada dibujo enseña lo que falta para la próxima vez, no el estado real de la pieza.</p>
       {:else}
         <p class="suave nada">Sin avisos. Añádelos desde la app del móvil.</p>
       {/if}
+      {#if ajenos.length}
+        <h3>En los otros vehículos</h3>
+        <ul>
+          {#each ajenos as aviso (aviso.id)}
+            <li>
+              <a href="#/vehiculos/{aviso.vehiculo_id}">
+                <Pieza {aviso} hoy={sesion.hoy} lado={32} />
+                <span class="cual">
+                  <strong>{aviso.titulo}</strong>
+                  <span class="suave">{datos.vehiculos.find((x) => x.id === aviso.vehiculo_id)?.nombre ?? ''}</span>
+                </span>
+                <span class="inicial plazo {aviso.estado}">{c.resta(aviso, sesion.hoy).texto}</span>
+              </a>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      {#if avisos.length || ajenos.length}
+        <p class="suave nota">Cada dibujo enseña lo que falta para la próxima vez, no el estado real de la pieza.</p>
+      {/if}
     </section>
 
-    {#if c.conConsumo(v)}
-      <div class="consumos">
+    <div class="lado">
+      {#if c.conConsumo(v)}
         {#each consumo?.medias ?? [] as media (media.unidad)}
           {const tramos = $derived(consumo!.tramos.filter((t) => t.unidad === media.unidad).slice(-7))}
           {const ultimo = $derived(tramos.at(-1)!.por_100km)}
@@ -99,17 +126,15 @@
                 <p class="suave media"><i></i>Media {c.decimal(media.por_100km)}</p>
               </div>
             </div>
-            <div class="depositos">
-              <ol aria-label="Consumo de los últimos depósitos">
-                {#each tramos as t (t.hasta)}
-                  <li title={c.textoFecha(t.hasta_fecha)}>
-                    {c.decimal(t.por_100km)}
-                    <span style:height="{(t.por_100km / maximo) * 5}rem"></span>
-                  </li>
-                {/each}
-              </ol>
-              <p class="suave pie">{tramos.length === 1 ? 'Último depósito' : `Últimos ${tramos.length} depósitos`}</p>
-            </div>
+            <ol aria-label="Consumo de los últimos depósitos">
+              {#each tramos as t (t.hasta)}
+                <li title={c.textoFecha(t.hasta_fecha)}>
+                  {c.decimal(t.por_100km)}
+                  <span style:height="{(t.por_100km / maximo) * 5}rem"></span>
+                </li>
+              {/each}
+            </ol>
+            <p class="suave pie">{tramos.length === 1 ? 'Último depósito' : `Últimos ${tramos.length} depósitos`}</p>
           </section>
         {:else}
           <section class="cuadro">
@@ -120,8 +145,9 @@
             </div>
           </section>
         {/each}
-      </div>
-    {/if}
+      {/if}
+      <Gasto registros={Object.values(datos.registros).flat()} moneda={datos.cuenta.moneda} hoy={sesion.hoy} />
+    </div>
   </div>
 
   <!-- Con la clave, el filtro y lo buscado no pasan de un vehículo a otro. -->
@@ -141,26 +167,27 @@
   .odometro span { width: 1.55rem; border-radius: 0.35rem; background: linear-gradient(#0a0a0b, #34363b 48%, #2a2c30 52%, #08080a); color: #f2f2f3; text-align: center; }
   .odometro small { margin-left: 0.4rem; }
   .medio { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; align-items: start; gap: 1.25rem; margin: 1.25rem 0; }
-  .entero { grid-template-columns: minmax(0, 1fr); }
   .nota { padding: 0.8rem 1.25rem 1rem; border-top: 1px solid var(--linea); }
   .nada { padding: 0.25rem 1.25rem 1.25rem; }
-  .consumos { display: grid; gap: 1.25rem; }
+  .lado { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); align-items: start; gap: 1.25rem; }
+  h3 { margin: 0; padding: 1rem 1.25rem 0.5rem; border-top: 1px solid var(--linea); font-size: 0.95rem; }
+  ul { margin: 0; padding: 0; list-style: none; }
+  ul a { display: flex; align-items: center; gap: 0.85rem; padding: 0.55rem 1.25rem; color: inherit; text-decoration: none; }
+  ul a:hover { background: var(--encima); }
+  .cual { flex: 1; min-width: 0; }
+  .cual .suave { margin-left: 0.5rem; }
+  .plazo { display: inline-block; white-space: nowrap; }
   .aguja { display: grid; grid-template-columns: 1.2fr 1fr; align-items: center; gap: 1.25rem; margin-top: 0.75rem; }
   .aguja .cifra { font-size: 2.4rem; line-height: 1.1; }
   .media { margin-top: 0.4rem; }
   i { display: inline-block; width: 8px; height: 8px; margin-right: 0.4rem; border-radius: 50%; background: #fff; }
   .ambar { background: var(--acento); }
   ol { display: flex; align-items: end; gap: 0.35rem; margin: 1.25rem 0 0.4rem; padding: 0; color: var(--suave); font-size: 0.8rem; list-style: none; text-align: center; }
-  li { flex: 1; min-width: 0; max-width: 2.5rem; margin: 0 auto; white-space: nowrap; }
-  li span { display: block; margin-top: 0.25rem; border-radius: 4px 4px 0 0; background: #5b5f69; }
-  li:last-child { color: var(--texto); font-weight: 600; }
-  li:last-child span { background: var(--acento); }
+  ol li { flex: 1; min-width: 0; max-width: 2.5rem; margin: 0 auto; white-space: nowrap; }
+  ol li span { display: block; margin-top: 0.25rem; border-radius: 4px 4px 0 0; background: #5b5f69; }
+  ol li:last-child { color: var(--texto); font-weight: 600; }
+  ol li:last-child span { background: var(--acento); }
   .pie { text-align: center; }
   @media (max-width: 80rem) { .medio { grid-template-columns: minmax(0, 1fr); } }
-  /* A todo el ancho, la aguja y la gráfica van una al lado de la otra. */
-  @media (min-width: 44rem) and (max-width: 80rem) {
-    .cuadro { display: grid; grid-template-columns: 1fr 1fr; align-items: end; column-gap: 2rem; }
-    .cuadro h2 { grid-column: 1 / -1; }
-  }
   @media (max-width: 56rem) { .cabecera img { width: 5.5rem; height: 4rem; } }
 </style>

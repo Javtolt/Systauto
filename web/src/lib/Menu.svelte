@@ -15,11 +15,6 @@
 <aside>
   <p class="marca">Systauto</p>
   <nav aria-label="Vehículos">
-    <a class="resumen" href="#/" aria-current={page.route.id === '/' ? 'page' : undefined}>
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9.2 10 3l7 6.2V17h-4.6v-4.6H7.6V17H3z" /></svg>
-      Resumen
-    </a>
-    {#if sesion.datos?.vehiculos.length}<p class="grupo">Vehículos</p>{/if}
     {#each sesion.datos?.vehiculos ?? [] as v (v.id)}
       {const aviso = $derived(urgentes.find((a) => a.vehiculo_id === v.id))}
       <a href="#/vehiculos/{v.id}" aria-current={page.params.id === v.id ? 'page' : undefined}>
@@ -49,9 +44,6 @@
   nav a:hover { background: var(--encima); }
   nav a[aria-current] { background: var(--elegido); }
   nav a:focus-visible { outline-offset: -2px; }
-  .resumen { font-weight: 600; }
-  .resumen svg { width: 1.25rem; fill: currentColor; }
-  .grupo { padding: 1.1rem 0.6rem 0.35rem; color: var(--suave); font-size: 0.82rem; }
   .texto { min-width: 0; line-height: 1.3; }
   .texto > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .aviso { font-size: 0.82rem; }
@@ -62,7 +54,7 @@
     aside { position: static; display: grid; grid-template-columns: auto 1fr; align-items: center; height: auto; padding: 0.8rem 0 0; border-right: 0; border-bottom: 1px solid var(--linea); }
     .marca { padding: 0 1rem; }
     .cuenta { grid-row: 1; grid-column: 2; display: flex; justify-content: flex-end; gap: 1rem; padding: 0 1rem; border: 0; font-size: 0.88rem; }
-    .correo, .grupo { display: none; }
+    .correo { display: none; }
     nav { grid-column: 1 / -1; display: flex; gap: 0.25rem; padding: 0.6rem 0.75rem; overflow-x: auto; }
     nav a { flex: none; max-width: 15rem; }
   }
