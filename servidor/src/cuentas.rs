@@ -249,6 +249,8 @@ pub async fn borrar_cuenta(
         .bind(sesion.usuario_id)
         .execute(&estado.pool)
         .await?;
+    // El disparador de la migración 0004 ha apuntado las fotos de sus vehículos en `archivos_por_borrar`.
+    estado.archivos.borrar_pendientes(&estado.pool).await;
     tracing::info!("cuenta borrada a petición de su dueño");
     Ok(StatusCode::NO_CONTENT)
 }

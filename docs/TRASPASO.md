@@ -31,10 +31,18 @@ siguiente (último usado: 29).
 8. **Precios de los planes de pago** y diseño del acceso remoto con túnel. No antes de tener la primera versión.
 11. **API en OpenAPI y web estática**: describir la API en un archivo OpenAPI (fuente de los clientes de la web y
     las apps) y que el servidor sirva la web de SvelteKit. Llega con las primeras rutas de producto.
-17. **Documentos (facturas, tickets, papeles del coche)**: tabla `documentos`, almacén (disco en autoalojado,
-    compatible con S3 en alojado), subida y descarga con URL firmadas que caducan, tipo comprobado por el contenido
-    (JPEG, PNG, HEIC, WebP y PDF), tamaño máximo configurable, EXIF fuera y ligado a un registro o suelto. Permisos
-    del vehículo (`sql_permiso!`). Ver [arquitectura.md](arquitectura.md#documentos).
+17. **Documentos (facturas, tickets, papeles del coche)**: tabla `documentos`, subida, descarga, tipo comprobado
+    por el contenido (JPEG, PNG, HEIC, WebP y PDF) y ligado a un registro o suelto. Permisos del vehículo
+    (`sql_permiso!`). Ver [arquitectura.md](arquitectura.md#documentos). **Ya está la base** (con la foto del
+    vehículo, 18-dic): `servidor/src/archivos.rs` guarda en la carpeta `SYSTAUTO_ALMACEN` (`0700`, archivos `0600`)
+    con nombre aleatorio dentro de la carpeta del propietario, descarga con URL firmada de 15 minutos (relativa a la
+    base del servidor y solo si la clave sigue en uso), tamaño máximo `SYSTAUTO_MAX_SUBIDA_MB`, una subida a la vez
+    y fotos vueltas a codificar en JPEG sin EXIF. Lo que deja de usarse lo apunta un disparador en
+    `archivos_por_borrar` y se borra del disco después, con reintentos. Falta: la tabla, los PDF (se guardan tal
+    cual, comprobando que lo son), **HEIC** (hoy se rechaza: hace falta libheif, que es C, o que las apps manden
+    JPEG), el almacén S3 para el alojado, una clave de firma fija si hay varias copias del servidor (hoy se genera al
+    arrancar), y borrar los archivos escritos que nunca llegaron a la base (corte entre guardar y apuntar; no se
+    pueden descargar).
 18. **Conceptos de un registro** (`registro_lineas`: aceite, filtro, mano de obra… con su importe) e **historial de
     cambios** («gana el último cambio y se guarda el anterior», de [arquitectura.md](arquitectura.md)). Hoy un
     registro tiene un solo importe y un cambio pisa al anterior sin guardarlo.
@@ -126,6 +134,9 @@ de Home Assistant), de pago alojada. Sin facturación: solo guarda facturas y ti
 - App de Android (18-dic): Kotlin y Jetpack Compose en `android/`, con un núcleo en Kotlin puro (`android/nucleo`)
   probado sin el SDK de Android. Vehículos, registros, avisos, consumo y repostaje con fotos (OCR con ML Kit en el
   propio móvil); copia completa sin conexión y sincronización «manda el servidor».
+- Foto de cada vehículo (18-dic): opcional, para la tarjeta de la lista (diseño E). `PUT` y `DELETE
+  /api/vehiculos/{id}/foto`; cada vehículo trae `foto_url` (firmada, caduca) y `foto_cambiada_en`. Es la base del
+  almacén de documentos.
 - Lo siguiente: los documentos (punto 17).
 
 ## Dónde se trabaja
