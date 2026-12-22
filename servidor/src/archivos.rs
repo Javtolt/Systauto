@@ -139,7 +139,15 @@ impl Archivos {
             opciones.write(true).create_new(true);
             #[cfg(unix)]
             std::os::unix::fs::OpenOptionsExt::mode(&mut opciones, 0o600);
-            let mut f = opciones.open(&ruta_hilo)?;
+            // La limpieza de borrados quita la carpeta del usuario si se queda vacía; si lo hace justo entre crearla
+            // y abrir el archivo, se vuelve a crear una vez (dentro, el archivo ya impide que se borre).
+            let mut f = match opciones.open(&ruta_hilo) {
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    crear_carpeta_privada(&del_usuario)?;
+                    opciones.open(&ruta_hilo)?
+                }
+                otro => otro?,
+            };
             f.write_all(&contenido)?;
             f.sync_all()?;
             // La entrada del archivo en su carpeta, y la de la carpeta del usuario por si se acaba de crear.

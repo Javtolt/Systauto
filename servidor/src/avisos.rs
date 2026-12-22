@@ -508,15 +508,16 @@ pub async fn hecho(
     // Con margen para sumar `cada_distancia` sin pasarse del máximo.
     let odometro = validar_odometro(datos.odometro, ODOMETRO_MAX - CADA_DISTANCIA_MAX)?;
     let unidad = validar_unidad_distancia(datos.unidad_distancia)?;
-    // El cuentakilómetros en la unidad del aviso (con el mismo tope).
+    // El cuentakilómetros en la unidad del aviso (con el mismo tope), redondeando hacia abajo como la lectura actual
+    // y como las apps, para que lo que calcula el móvil sin conexión sea lo mismo que guarda el servidor.
     macro_rules! km_del_aviso {
         () => {
             concat!(
                 "(CASE WHEN $4::bigint IS NULL OR $5::text IS NULL OR $5 = a.unidad_distancia THEN $4::bigint
-                       WHEN a.unidad_distancia = 'km' THEN LEAST(round($4 * 1.609344), ",
+                       WHEN a.unidad_distancia = 'km' THEN LEAST(floor($4 * 1.609344), ",
                 "9000000",
                 ")::bigint
-                       ELSE round($4 / 1.609344)::bigint END)"
+                       ELSE floor($4 / 1.609344)::bigint END)"
             )
         };
     }

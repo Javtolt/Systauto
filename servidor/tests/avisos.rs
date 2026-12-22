@@ -388,6 +388,17 @@ async fn hecho_en_otra_unidad_se_pasa_a_la_del_aviso(pool: PgPool) {
     assert_eq!(aviso["ultimo_odometro"], 160934);
     assert_eq!(aviso["proximo_odometro"], 175934);
 
+    // Hacia abajo, como las apps sin conexión: 10.002 mi son 16.096,6 km → 16.096 (con `round` daba 16.097).
+    let (_, aviso) = api
+        .pedir(
+            Method::POST,
+            &hecho,
+            Some(&a),
+            Some(json!({ "fecha": "2027-01-31", "odometro": 10002, "unidad_distancia": "mi" })),
+        )
+        .await;
+    assert_eq!(aviso["ultimo_odometro"], 16096);
+
     // En la misma unidad, tal cual; una unidad que no existe, rechazada.
     let (_, aviso) = api
         .pedir(
