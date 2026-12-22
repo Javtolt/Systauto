@@ -64,12 +64,20 @@ object Numeros {
         return runCatching { d.movePointRight(decimales).setScale(0, RoundingMode.UNNECESSARY).longValueExact() }.getOrNull()
     }
 
-    /** Cuentakilómetros entero («123.456» → 123456). Los decimales no cuentan. */
+    /**
+     * Cuentakilómetros entero («123.456» → 123456). Los separadores solo valen como miles bien agrupados (de tres en
+     * tres y siempre el mismo); con decimales («12345,6») devuelve `null`, para no guardar un número diez veces mayor.
+     */
     fun entero(texto: String): Long? {
-        val limpio = texto.trim().replace(" ", "").replace(".", "").replace(",", "").replace("\u00A0", "")
-        if (limpio.isEmpty() || !limpio.all(Char::isDigit) || limpio.length > 12) return null
+        val t = texto.trim()
+        if (!SOLO_CIFRAS.matches(t) && !MILES.matches(t)) return null
+        val limpio = t.filter(Char::isDigit)
+        if (limpio.length > 12) return null
         return limpio.toLongOrNull()
     }
+
+    private val SOLO_CIFRAS = Regex("""\d+""")
+    private val MILES = Regex("""\d{1,3}([., \u00A0])\d{3}(\1\d{3})*""")
 
     /** Céntimos para mostrar en un campo de texto: 1234 → «12,34». */
     fun textoCentimos(c: Long): String = BigDecimal(c).movePointLeft(2).setScale(2).toPlainString().replace('.', ',')

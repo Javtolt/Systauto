@@ -56,6 +56,18 @@ class NumerosTest {
         assertEquals(123456L, Numeros.entero("123.456"))
         assertEquals(123456L, Numeros.entero("123 456"))
         assertEquals(98L, Numeros.entero("98"))
+        assertEquals(1234567L, Numeros.entero("1.234.567"))
+        assertEquals(123456L, Numeros.entero("123,456"))
+    }
+
+    @Test
+    fun kilometrosConDecimalesNoSeMultiplican() {
+        // Antes, «12345,6» daba 123456: diez veces más.
+        assertNull(Numeros.entero("12345,6"))
+        assertNull(Numeros.entero("12345.6"))
+        assertNull(Numeros.entero("12.34"))
+        assertNull(Numeros.entero("1.234,567"))
+        assertNull(Numeros.entero("1.23.456"))
     }
 
     @Test

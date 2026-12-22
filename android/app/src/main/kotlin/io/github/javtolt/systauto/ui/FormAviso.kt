@@ -19,6 +19,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,8 +42,17 @@ import java.time.LocalDate
 @Composable
 fun FormAviso(p: Pantalla.EditarAviso, vista: Vista, acciones: Acciones) {
     val datos = vista.datos
-    val v = datos.vehiculo(p.vehiculoId) ?: return
+    val v = datos.vehiculo(p.vehiculoId)
+    if (v == null) {
+        // Borrado (aquí o desde otro sitio): vuelve al inicio en vez de dejar la pantalla en blanco.
+        LaunchedEffect(p.vehiculoId) { acciones.nav.alInicio() }
+        return
+    }
     val antes = p.avisoId?.let { id -> datos.avisos.firstOrNull { it.id == id } }
+    if (p.avisoId != null && antes == null) {
+        NoDisponible("Aviso", "Este aviso ya no existe: se ha borrado, quizá en otro dispositivo.", acciones.nav::atras)
+        return
+    }
 
     var tipo by rememberSaveable { mutableStateOf(antes?.tipo ?: "mantenimiento") }
     var titulo by rememberSaveable { mutableStateOf(antes?.titulo.orEmpty()) }
@@ -70,6 +80,7 @@ fun FormAviso(p: Pantalla.EditarAviso, vista: Vista, acciones: Acciones) {
         val cada = cadaKm.takeIf { it.isNotBlank() }?.let(Numeros::entero)
         if (cadaKm.isNotBlank() && (cada == null || cada !in 1..1_000_000)) e["cadaKm"] = "De 1 a 1.000.000."
         if (cada != null && kmNum == null) e["cadaKm"] = "Para repetir por km hacen falta los próximos km."
+        if (notas.trim().length > 5000) e["notas"] = "Hasta 5.000 caracteres."
         errores = e
         if (e.isNotEmpty()) return
         val d = DatosAviso(
@@ -112,7 +123,7 @@ fun FormAviso(p: Pantalla.EditarAviso, vista: Vista, acciones: Acciones) {
             Text("Repetir (opcional)", style = MaterialTheme.typography.bodySmall)
             Campo(cadaMeses, { cadaMeses = it.filter(Char::isDigit).take(3) }, "Cada", teclado = KeyboardType.Number, sufijo = "meses", error = errores["meses"])
             Campo(cadaKm, { cadaKm = it }, "Cada", teclado = KeyboardType.Number, sufijo = unidad, error = errores["cadaKm"])
-            Campo(notas, { notas = it }, "Notas", unaLinea = false)
+            Campo(notas, { notas = it }, "Notas", unaLinea = false, error = errores["notas"])
             Button(onClick = ::guardar, modifier = Modifier.padding(top = 8.dp)) { Text("Guardar") }
             if (antes != null && antes.seRepite) {
                 OutlinedButton(onClick = { hecho = true }) { Text("Marcar como hecho") }
@@ -133,7 +144,8 @@ fun FormAviso(p: Pantalla.EditarAviso, vista: Vista, acciones: Acciones) {
 
     if (hecho && antes != null) {
         var fechaHecho by rememberSaveable { mutableStateOf(LocalDate.now()) }
-        var kmHecho by rememberSaveable { mutableStateOf(datos.kmActuales(v.id)?.toString().orEmpty()) }
+        // En la unidad del aviso (que puede no ser la del vehículo), como el servidor.
+        var kmHecho by rememberSaveable { mutableStateOf(datos.kmDelAviso(antes)?.toString().orEmpty()) }
         var error by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { hecho = false },
@@ -154,7 +166,7 @@ fun FormAviso(p: Pantalla.EditarAviso, vista: Vista, acciones: Acciones) {
                         antes.cadaDistancia != null && kmNum == null -> error = "Este aviso se repite por km: escribe los km."
                         else -> {
                             hecho = false
-                            acciones.cambiar(Cambio.MarcarHecho(antes.id, antes.titulo, Hecho(fechaHecho, kmNum))) {
+                            acciones.cambiar(Cambio.MarcarHecho(antes.id, antes.titulo, Hecho(fechaHecho, kmNum, antes.unidadDistancia))) {
                                 acciones.nav.atras()
                             }
                         }

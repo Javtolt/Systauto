@@ -33,6 +33,10 @@ import java.time.LocalDate
 @Composable
 fun FormVehiculo(id: String?, vista: Vista, acciones: Acciones) {
     val antes = id?.let { vista.datos.vehiculo(it) }
+    if (id != null && antes == null) {
+        NoDisponible("Vehículo", "Este vehículo ya no existe: se ha borrado, quizá en otro dispositivo.", acciones.nav::atras)
+        return
+    }
     var nombre by rememberSaveable { mutableStateOf(antes?.nombre.orEmpty()) }
     var marca by rememberSaveable { mutableStateOf(antes?.marca.orEmpty()) }
     var modelo by rememberSaveable { mutableStateOf(antes?.modelo.orEmpty()) }
@@ -50,8 +54,11 @@ fun FormVehiculo(id: String?, vista: Vista, acciones: Acciones) {
         if (nombre.trim().length > 100) e["nombre"] = "Hasta 100 caracteres."
         val anioNum = anio.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
         if (anio.isNotBlank() && (anioNum == null || anioNum !in 1886..LocalDate.now().year + 2)) e["anio"] = "Año no válido."
-        if (matricula.trim().length > 20) e["matricula"] = "Hasta 20 caracteres."
-        if (bastidor.trim().length > 32) e["bastidor"] = "Hasta 32 caracteres."
+        if (marca.trim().length > 100) e["marca"] = "Hasta 100 caracteres."
+        if (modelo.trim().length > 100) e["modelo"] = "Hasta 100 caracteres."
+        // En mayúsculas, como las guarda el servidor (alguna letra crece al pasarla).
+        if (matricula.trim().uppercase().length > 20) e["matricula"] = "Hasta 20 caracteres."
+        if (bastidor.trim().uppercase().length > 32) e["bastidor"] = "Hasta 32 caracteres."
         errores = e
         if (e.isNotEmpty()) return
         val datos = DatosVehiculo(
@@ -85,8 +92,8 @@ fun FormVehiculo(id: String?, vista: Vista, acciones: Acciones) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Campo(nombre, { nombre = it }, "Nombre", error = errores["nombre"])
-            Campo(marca, { marca = it }, "Marca")
-            Campo(modelo, { modelo = it }, "Modelo")
+            Campo(marca, { marca = it }, "Marca", error = errores["marca"])
+            Campo(modelo, { modelo = it }, "Modelo", error = errores["modelo"])
             Campo(anio, { anio = it.filter(Char::isDigit).take(4) }, "Año", teclado = KeyboardType.Number, error = errores["anio"])
             Text("Combustible")
             Opciones(combustibles, combustible) { combustible = if (combustible == it) null else it }

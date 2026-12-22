@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -19,6 +20,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -39,8 +41,12 @@ import systauto.nucleo.FalloApi
 @Composable
 fun PantallaConectar(contenedor: Contenedor, reentrar: Boolean) {
     var servidor by rememberSaveable { mutableStateOf(contenedor.servidorGuardado.orEmpty()) }
-    var email by rememberSaveable { mutableStateOf("") }
-    var contrasena by rememberSaveable { mutableStateOf("") }
+    // Al volver a entrar, la cuenta es la de los datos del móvil: otra borraría lo pendiente.
+    val emailFijo = if (reentrar) contenedor.emailGuardado else null
+    var email by rememberSaveable { mutableStateOf(emailFijo.orEmpty()) }
+    // La contraseña, solo en memoria: `rememberSaveable` la guardaría en el estado de la actividad.
+    var contrasena by remember { mutableStateOf("") }
+    var confirmarSalir by rememberSaveable { mutableStateOf(false) }
     var crearCuenta by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     var ocupado by rememberSaveable { mutableStateOf(false) }
@@ -51,7 +57,9 @@ fun PantallaConectar(contenedor: Contenedor, reentrar: Boolean) {
         error = null
         ambito.launch {
             try {
-                contenedor.entrar(servidor, email, contrasena, crearCuenta)
+                contenedor.entrar(servidor, email, contrasena, crearCuenta, soloMismaCuenta = reentrar)
+            } catch (e: Contenedor.OtraCuenta) {
+                error = "Esa no es la cuenta de los datos de este móvil. Para entrar con otra, pulsa «Salir de esta cuenta»."
             } catch (e: IllegalArgumentException) {
                 error = "Revisa la dirección del servidor. Tiene que ser https (por ejemplo, la de Tailscale)."
             } catch (e: FalloApi.NoAutenticado) {
@@ -104,6 +112,7 @@ fun PantallaConectar(contenedor: Contenedor, reentrar: Boolean) {
                 onValueChange = { email = it },
                 label = { Text("Correo") },
                 singleLine = true,
+                enabled = emailFijo == null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -127,7 +136,37 @@ fun PantallaConectar(contenedor: Contenedor, reentrar: Boolean) {
                 TextButton(onClick = { crearCuenta = !crearCuenta }, modifier = Modifier.fillMaxWidth()) {
                     Text(if (crearCuenta) "Ya tengo cuenta" else "Crear una cuenta")
                 }
+            } else {
+                // Por si la cuenta ya no existe (borrada desde otro dispositivo) o se quiere usar otra.
+                TextButton(onClick = { confirmarSalir = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Salir de esta cuenta")
+                }
             }
         }
+    }
+
+    if (confirmarSalir) {
+        val pendientes = contenedor.repo.value?.vista?.value?.pendientes ?: 0
+        AlertDialog(
+            onDismissRequest = { confirmarSalir = false },
+            title = { Text("Salir de esta cuenta") },
+            text = {
+                Text(
+                    "Se borran del móvil los datos de esta cuenta" +
+                        if (pendientes > 0) {
+                            " y $pendientes ${if (pendientes == 1) "cambio que aún no ha llegado" else "cambios que aún no han llegado"} al servidor: se perderán."
+                        } else {
+                            ". Lo que ya está en el servidor no se toca."
+                        },
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmarSalir = false
+                    contenedor.salir()
+                }) { Text("Salir", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirmarSalir = false }) { Text("Cancelar") } },
+        )
     }
 }

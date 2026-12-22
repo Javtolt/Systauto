@@ -42,9 +42,17 @@ class Contenedor(private val app: Application) {
     /** Servidor de la última sesión, para no tener que escribirlo otra vez. */
     val servidorGuardado: String? get() = guarda.servidor
 
+    /** Correo de la cuenta cuyos datos tiene el móvil (para volver a entrar con la misma tras caducar la sesión). */
+    val emailGuardado: String? get() = _repo.value?.vista?.value?.datos?.cuenta?.email
+
+    /** Al volver a entrar tras caducar la sesión se ha usado otra cuenta: no se toca nada de lo del móvil. */
+    class OtraCuenta : Exception("Esa no es la cuenta de los datos de este móvil.")
+
     private val archivo get() = File(app.filesDir, "copia.json")
 
     init {
+        // Fotos de la cámara que quedaran de una vez anterior (la app se cerró a mitad).
+        Ocr.borrarFotos(app)
         val servidor = guarda.servidor
         val token = guarda.token
         val cuentaId = guarda.cuentaId
@@ -74,9 +82,10 @@ class Contenedor(private val app: Application) {
 
     /**
      * Entra (o crea la cuenta y entra). Si ya había datos de esta misma cuenta (sesión caducada), se conservan con lo
-     * pendiente; si son de otra cuenta u otro servidor, se borran del móvil antes.
+     * pendiente; si son de otra cuenta u otro servidor, se borran del móvil antes. Con `soloMismaCuenta` (volver a
+     * entrar tras caducar la sesión), otra cuenta no vale: lanza `OtraCuenta` y no se borra nada.
      */
-    suspend fun entrar(servidor: String, email: String, contrasena: String, crearCuenta: Boolean) {
+    suspend fun entrar(servidor: String, email: String, contrasena: String, crearCuenta: Boolean, soloMismaCuenta: Boolean = false) {
         val api = api(servidor)
         val credenciales = Credenciales(email.trim(), contrasena)
         if (crearCuenta) api.crearCuenta(credenciales)
@@ -84,13 +93,18 @@ class Contenedor(private val app: Application) {
         val cuenta = api.yo(sesion.token)
         val actual = _repo.value
         val mismaCuenta = actual != null && guarda.servidor == api.base.toString() && guarda.cuentaId == cuenta.id
+        if (soloMismaCuenta && !mismaCuenta) {
+            runCatching { api.cerrarSesion(sesion.token) }
+            throw OtraCuenta()
+        }
+        // La sesión nueva se guarda antes de cambiar nada: si no se puede guardar, todo sigue como estaba.
+        guarda.guardar(api.base.toString(), sesion.token, cuenta.id)
         if (actual != null && mismaCuenta) {
             actual.renovarSesion(sesion.token)
         } else {
             actual?.cerrarSesion() // borra la copia vieja antes de abrir la nueva
             abrir(api, sesion.token, cuenta.id)
         }
-        guarda.guardar(api.base.toString(), sesion.token, cuenta.id)
         sincronizar()
     }
 
@@ -152,6 +166,7 @@ class Contenedor(private val app: Application) {
 
     /** Cierra la sesión y borra los datos del móvil (lo pendiente se pierde: la pantalla avisa antes). */
     fun salir() {
+        Ocr.borrarFotos(app)
         val r = _repo.value ?: return
         guarda.olvidarToken()
         // La copia se borra antes de volver a la pantalla de entrar, para que una sesión nueva no la vea.

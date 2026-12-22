@@ -36,9 +36,9 @@ class GuardaSesion(context: Context) {
         prefs.edit().putString(SERVIDOR, servidor).putString(TOKEN, cifrar(token)).putString(CUENTA, cuentaId).apply()
     }
 
-    /** Olvida el token; la dirección se queda para no tener que escribirla otra vez. */
+    /** Olvida el token y la cuenta; la dirección se queda para no tener que escribirla otra vez. */
     fun olvidarToken() {
-        prefs.edit().remove(TOKEN).apply()
+        prefs.edit().remove(TOKEN).remove(CUENTA).apply()
     }
 
     /** Olvida todo (dirección, token, cuenta y la clave que cifraba el token): tras borrar la cuenta. */
@@ -61,7 +61,18 @@ class GuardaSesion(context: Context) {
         return generador.generateKey()
     }
 
-    private fun cifrar(texto: String): String {
+    /**
+     * Cifra con la clave del almacén. Si la clave ya no sirve (el sistema la invalida, por ejemplo al restaurar el
+     * móvil), se borra y se crea otra: si no, no se podría volver a entrar nunca.
+     */
+    private fun cifrar(texto: String): String = try {
+        cifrarCon(texto)
+    } catch (e: java.security.GeneralSecurityException) {
+        runCatching { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(ALIAS) }
+        cifrarCon(texto)
+    }
+
+    private fun cifrarCon(texto: String): String {
         val cifrador = Cipher.getInstance("AES/GCM/NoPadding")
         cifrador.init(Cipher.ENCRYPT_MODE, clave())
         val datos = cifrador.doFinal(texto.toByteArray(Charsets.UTF_8))

@@ -27,6 +27,28 @@ class CambiosTest {
     }
 
     @Test
+    fun marcarHecho_enOtraUnidad_seGuardaEnLaDelAviso() {
+        // El aviso va en km; la lectura se escribió en millas (el aviso cambió de unidad antes de sincronizar).
+        val c = Cambio.MarcarHecho("a1", "Aceite", Hecho(LocalDate.of(2027, 1, 31), 10_000, "mi")).aplicar(copia)
+        assertEquals(16_093L, c.avisos.single().ultimoOdometro)
+        assertEquals(31_093L, c.avisos.single().proximoOdometro)
+        assertEquals(
+            """{"fecha":"2027-01-31","odometro":10000,"unidad_distancia":"mi"}""",
+            Cambio.MarcarHecho("a1", "Aceite", Hecho(LocalDate.of(2027, 1, 31), 10_000, "mi")).peticion().cuerpo,
+        )
+    }
+
+    @Test
+    fun kmDelAviso_enSuUnidadYConLaUltimaVez() {
+        // Vehículo en km con una lectura de 20.000 km; aviso en millas hecho a los 13.000 mi.
+        val r = Registro("r1", "v1", "lectura", LocalDate.of(2027, 1, 1), odometro = 20_000, unidadDistancia = "km")
+        val enMillas = aceite.copy(unidadDistancia = "mi", ultimoOdometro = 13_000)
+        val datos = Copia(vehiculos = listOf(coche), registros = listOf(r), avisos = listOf(enMillas))
+        assertEquals(13_000L, datos.kmDelAviso(enMillas))
+        assertEquals(12_427L, datos.kmDelAviso(enMillas.copy(ultimoOdometro = null)))
+    }
+
+    @Test
     fun marcarHecho_repetidoDaLoMismo() {
         val h = Cambio.MarcarHecho("a1", "Aceite", Hecho(LocalDate.of(2027, 3, 1), 14_800))
         assertEquals(h.aplicar(copia), h.aplicar(h.aplicar(copia)))
