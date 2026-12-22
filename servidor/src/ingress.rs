@@ -1,5 +1,6 @@
-//! Página que se abre dentro de Home Assistant (ingress). Hasta que exista la web, sirve para crear la primera
-//! cuenta, que es la de administración.
+//! Lo que se abre dentro de Home Assistant (ingress): la web, la API que usa y el alta de la primera cuenta, que es la
+//! de administración. Para ver los datos hay que entrar con la cuenta de Systauto: haber entrado en Home Assistant no
+//! basta, porque su usuario puede compartirlo toda la casa.
 //!
 //! El puerto de la API lo ve toda la red de casa: si la primera cuenta se pudiera crear por ahí, se la quedaría quien
 //! llegara antes. Por eso, en la app de Home Assistant solo se crea aquí. Esta página va en otro puerto, que no se
@@ -7,6 +8,7 @@
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
+use axum::body::Bytes;
 use axum::extract::{ConnectInfo, Request, State};
 use axum::http::{StatusCode, header};
 use axum::middleware::{self, Next};
@@ -24,12 +26,14 @@ pub const IP_DE_HOME_ASSISTANT: IpAddr = IpAddr::V4(Ipv4Addr::new(172, 30, 32, 2
 
 /// Rutas de la página. Hay que servirla con `into_make_service_with_connect_info::<SocketAddr>()`; sin la dirección
 /// de quien llama, no atiende a nadie.
-pub fn app(estado: Estado, permitida: IpAddr) -> Router {
+///
+/// `web` es el `index.html` de la carpeta `web/` ya compilada, que lleva dentro el código y los estilos.
+pub fn app(estado: Estado, permitida: IpAddr, web: Bytes) -> Router {
     Router::new()
-        .route("/", get(pagina))
-        .route("/pagina.js", get(guion))
+        .route("/", get(move || async move { pagina(web) }))
         .route("/estado", get(ver_estado))
         .route("/cuentas", post(crear_cuenta))
+        .nest("/api", crate::api())
         .layer(middleware::from_fn(move |peticion: Request, siguiente: Next| {
             solo_desde(permitida, peticion, siguiente)
         }))
@@ -47,28 +51,20 @@ async fn solo_desde(permitida: IpAddr, peticion: Request, siguiente: Next) -> Re
     siguiente.run(peticion).await
 }
 
-async fn pagina() -> impl IntoResponse {
+fn pagina(web: Bytes) -> impl IntoResponse {
     (
         [
             (header::CONTENT_TYPE, "text/html; charset=utf-8"),
             (header::CACHE_CONTROL, "no-store"),
             (
                 header::CONTENT_SECURITY_POLICY,
-                "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; \
-                 form-action 'none'; base-uri 'none'; frame-ancestors 'self'",
+                // La propia página solo deja correr su código, por su huella (`web/vite.config.ts`): por eso aquí se
+                // permite el código en línea. Se aplican las dos políticas.
+                "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; \
+                 connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'",
             ),
         ],
-        include_str!("ingress/pagina.html"),
-    )
-}
-
-async fn guion() -> impl IntoResponse {
-    (
-        [
-            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
-            (header::CACHE_CONTROL, "no-store"),
-        ],
-        include_str!("ingress/pagina.js"),
+        web,
     )
 }
 

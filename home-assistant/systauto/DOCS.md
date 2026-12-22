@@ -10,6 +10,12 @@
 La primera cuenta solo se puede crear desde esa página, dentro de Home Assistant. Por el puerto de las apps se rechaza,
 así que nadie de tu red puede adelantarse.
 
+## Ver tus datos desde Home Assistant
+
+*Abrir interfaz web* (o **Systauto** en el menú, si lo has activado) enseña tus vehículos, gastos, avisos y consumo. Pide tu
+cuenta de Systauto aunque ya hayas entrado en Home Assistant, porque su usuario puede compartirlo toda la casa. La sesión
+se olvida al cerrar la pestaña. Para añadir o cambiar algo, de momento, usa la app del móvil.
+
 ## Conectar el móvil
 
 Las apps hablan con el puerto **8480** de tu Home Assistant (se cambia en *Configuración → Red*) y piden **HTTPS**, que

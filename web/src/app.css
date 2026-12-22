@@ -1,0 +1,36 @@
+/* Colores de docs/diseno-apps.md. */
+:root {
+  color-scheme: light dark;
+  --fondo: light-dark(#f2f2f7, #000);
+  --tarjeta: light-dark(#fff, #1c1c1e);
+  --texto: light-dark(#111, #f2f2f3);
+  --texto-boton: light-dark(#fff, #111);
+  --suave: light-dark(#6b6b70, #a1a1a6);
+  --linea: light-dark(#d2d2d7, #3a3a3c);
+  --acento: light-dark(#0e7c6b, #f5a524);
+  --aviso: light-dark(#b45309, #f5a524);
+  --error: light-dark(#c4261d, #ff6b61);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fondo); color: var(--texto); font: 16px/1.45 system-ui, sans-serif; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+h1 { margin: 0; font-size: 1.9rem; line-height: 1.2; }
+h2 { margin: 1.75rem 0 0.6rem; font-size: 1.15rem; }
+p { margin: 0; }
+.pagina { max-width: 64rem; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
+.cabecera { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0.5rem 0 1rem; }
+.columnas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 0 1rem; }
+.tarjeta { border-radius: 1rem; background: var(--tarjeta); overflow: hidden; }
+.fila { display: flex; align-items: center; gap: 0.75rem; padding: 0.8rem 1rem; }
+.fila + .fila { border-top: 1px solid var(--linea); }
+.crece { flex: 1; min-width: 0; }
+.vacio { padding: 1rem; }
+.suave { color: var(--suave); font-size: 0.9rem; }
+.aviso { color: var(--aviso); font-weight: 600; font-size: 0.9rem; }
+.error { margin: 1rem 0; color: var(--error); }
+.cifra { font-size: 1.6rem; font-weight: 700; }
+.punto { flex: none; width: 12px; height: 12px; border-radius: 50%; }
+.placa { padding: 0.1rem 0.4rem; border: 1px solid var(--linea); border-radius: 0.25rem; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; }
+.principal { padding: 0.8rem; border: 0; border-radius: 0.6rem; background: var(--texto); color: var(--texto-boton); font: inherit; font-weight: 600; cursor: pointer; }
+.principal:disabled { opacity: 0.5; cursor: default; }
+.enlace { padding: 0; border: 0; background: none; color: var(--suave); font: inherit; text-decoration: none; cursor: pointer; }
+.enlace:hover { color: var(--texto); }

@@ -89,6 +89,7 @@ arrancar_servidor() {
         SYSTAUTO_DATABASE_URL="postgres://systauto@localhost/systauto?host=/var/run/postgresql" \
         SYSTAUTO_ADDRESS="$SYSTAUTO_ADDRESS" \
         SYSTAUTO_ADDRESS_INGRESS=0.0.0.0:8099 \
+        SYSTAUTO_WEB=/usr/local/share/systauto/index.html \
         SYSTAUTO_DB_MAX_CONNECTIONS=5 \
         SYSTAUTO_ALMACEN="$ARCHIVOS" \
         SYSTAUTO_LOG="${nivel:-info}" \

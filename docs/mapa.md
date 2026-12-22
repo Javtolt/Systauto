@@ -22,7 +22,7 @@ mueve o renombra algo importante.
   - `src/auth.rs`: contraseñas (Argon2id), tokens de sesión y el extractor `Sesion` que hace privada una ruta.
   - `src/cuentas.rs`: alta, inicio y cierre de sesión, `GET /api/yo`, borrar la cuenta y exportar sus datos.
   - `src/compartir.rs`: invitaciones de un solo uso y accesos de otros a un vehículo.
-  - `src/ingress.rs` y `src/ingress/`: página dentro de Home Assistant para crear la primera cuenta.
+  - `src/ingress.rs`: lo que se abre dentro de Home Assistant: la web, su API y el alta de la primera cuenta.
   - `src/limites.rs`: límite de intentos fallidos de contraseña.
   - `src/vehiculos.rs`: vehículos y la regla de permisos (`sql_permiso!`), que reutilizará todo lo que cuelgue de
     un vehículo. `src/error.rs`: errores de la API.
@@ -36,6 +36,9 @@ mueve o renombra algo importante.
     `tests/compartir.rs`, `tests/registros.rs`, `tests/avisos.rs` y `tests/fotos.rs` tienen las de «el usuario B no
     ve lo de A»; `tests/comun/` las ayudas para pedir a la API.
   - `Dockerfile`: imagen en dos fases, distroless y sin root.
+- `web/`: web en SvelteKit, de momento solo para ver y solo dentro de Home Assistant ([README](../web/README.md)).
+  `src/lib/api.ts` (llamadas y fallos), `calculos.ts` (fechas, gasto por mes, unidades; con pruebas),
+  `sesion.svelte.ts` (sesión y datos), `Acceso.svelte` (entrar y primera cuenta) y `src/routes/` (pantallas).
 - `ios/`: app de iPhone ([README](../ios/README.md)).
   - `SystautoKit/`: paquete de Swift sin interfaz (se prueba en Linux). `Modelos.swift` (lo que da y recibe la
     API), `ClienteAPI.swift` (rutas y errores; `DireccionServidor` exige HTTPS), `Copia.swift` (copia local, cola de
@@ -82,6 +85,7 @@ mueve o renombra algo importante.
 - `.github/workflows/android.yml`: pruebas del núcleo, compilación, lint y APK de depuración, una vez por PR que toque
   `android/` (etiqueta «compilar» para repetir, también en borrador).
 - `.github/workflows/app-ha.yml`: imagen de la app de Home Assistant: prueba en las PR y publicación a mano desde `main`.
+- `.github/workflows/web.yml`: tipos, pruebas y compilación de la web, una vez por PR que toque `web/`.
 - `.github/workflows/neon.yml`: arranca `main` contra la base de Neon (al fusionar o a mano).
 - `.github/workflows/revision-ia.yml` + `.github/scripts/revision-ia.py`: revisión de IA de cada PR de una rama
   del repositorio ([ci.md](ci.md)).

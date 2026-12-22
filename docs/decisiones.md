@@ -4,6 +4,7 @@ Lo que se decidió y por qué. Al revisar, no se propone deshacerlo sin hablarlo
 
 | Fecha | Decisión | Por qué |
 | --- | --- | --- |
+| 2026-12-22 | **La web dentro de Home Assistant pide la cuenta de Systauto**, y la sesión dura lo que la pestaña | El usuario de Home Assistant suele compartirlo toda la casa, y la página comparte origen con Home Assistant: un token guardado para siempre quedaría al alcance de quien use después ese navegador |
 | 2026-12-22 | **App de Home Assistant: la primera cuenta solo se crea desde su página dentro de Home Assistant** (ingress), nunca por el puerto de las apps | Ese puerto lo ve toda la red de casa: quien llegara antes se quedaría la cuenta de administración. La página va en otro puerto que no se publica y solo atiende al proxy de Home Assistant |
 | 2026-12-22 | **Copia de seguridad en frío** (`backup: cold`): Home Assistant para la app, copia `/data` y la arranca. Cambia el volcado previsto en [arquitectura.md](arquitectura.md#home-assistant) | Con un volcado previo, si la app está parada al hacer la copia, la copia saldría sin datos o con unos viejos, sin avisar. Coste: unos segundos sin servidor (las apps siguen sin conexión), y los archivos van ligados a la versión mayor de Postgres: cambiarla exige preparar antes el paso |
 | 2026-12-22 | **En la app de Home Assistant, Postgres sin contraseña**: solo escucha en un socket interno y reconoce a cada proceso por su usuario del sistema | No hay contraseña que generar, guardar en las copias ni filtrar |
