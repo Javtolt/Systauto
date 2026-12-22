@@ -8,6 +8,7 @@ Lista numerada. Al terminar algo, se quita en la misma PR. Los números no se re
 siguiente (último usado: 29).
 
 1. **CLA: activar la firma** (Javier). El texto ya está en [`CLA.md`](CLA.md), pendiente de que lo mire un abogado
+   (junto con el permiso adicional para ML Kit, [`LICENSE-EXCEPCION-MLKIT.md`](../LICENSE-EXCEPCION-MLKIT.md))
    antes de aceptar la primera PR externa. Falta: crear un gist (puede ser secreto) con ese `CLA.md`, entrar en
    [cla-assistant.io](https://cla-assistant.io) con GitHub, «Configure CLA», elegir `Javtolt/Systauto`, pegar la URL
    *raw* del gist y añadir `*[bot]` a las excepciones. No usa workflows ni `pull_request_target`.
@@ -52,10 +53,12 @@ siguiente (último usado: 29).
     documentos se guardan en el móvil. Ya no bloquea: la app de iPhone descarga todo en cada sincronización y así
     se entera de lo borrado ([`sincronizacion-apps.md`](sincronizacion-apps.md)); esto es para bajar solo lo nuevo
     cuando haya muchos datos.
-22. **Repostaje con fotos en Android** (surtidor o ticket + cuadro, y «¿has llenado?»): diseño y puntos débiles
-    en [`repostaje-con-fotos.md`](repostaje-con-fotos.md). En iPhone ya está la pantalla y la lectura con Vision
-    (`ios/Systauto/Repostaje.swift`, reglas en `ios/SystautoKit/Sources/SystautoKit/Lectura.swift`); falta Android y
-    afinar las reglas con fotos reales (punto 7). El trip va como alternativa (decidido el 18-dic).
+22. **Repostaje con fotos en las apps** (surtidor o ticket + cuadro, y «¿has llenado?»): diseño y puntos débiles
+    en [`repostaje-con-fotos.md`](repostaje-con-fotos.md). Ya están la pantalla y la lectura en las dos apps: iPhone
+    con Vision (`ios/Systauto/Repostaje.swift`, reglas en `ios/SystautoKit/Sources/SystautoKit/Lectura.swift`) y
+    Android con ML Kit (`android/app/.../ui/FormRegistro.kt`, reglas en `android/nucleo/.../LecturaFoto.kt`). Falta
+    afinar las reglas con fotos reales (punto 7) y guardar las fotos como documentos (punto 17). El trip va como
+    alternativa (decidido el 18-dic).
 23. **App de iPhone: lo que falta para probarla en serio y publicarla** ([`ios/README.md`](../ios/README.md)):
     - Probarla en un iPhone de verdad contra el servidor de casa (Javier): entrar, apuntar sin conexión, volver a
       casa y ver que sube; repostaje con fotos reales de tickets y del cuadro.
@@ -70,6 +73,19 @@ siguiente (último usado: 29).
       está en Ajustes (pide la contraseña y borra también la copia del iPhone).
     - Pasar la app a Swift 6 estricto (hoy el núcleo ya lo está; la app compila en modo Swift 5).
     - Crear la primera cuenta desde la app (hoy se crea desde la API o la web).
+24. **App de Android: lo que falta para probarla en serio y publicarla** ([`android/README.md`](../android/README.md)):
+    - Probarla en un móvil de verdad contra el servidor de casa (Javier): entrar, apuntar sin conexión, volver a
+      casa y ver que sube; repostaje con fotos reales de tickets y del cuadro. El APK de depuración sale como
+      artefacto de la CI de cada PR.
+    - Icono definitivo, firma de la versión de publicación (clave fuera del repositorio) y ficha de Google Play (necesita
+      el servidor de demostración, punto 20).
+    - «Hecho» repetido tras perderse la respuesta: si entre medias otro dispositivo cambia la repetición del aviso, el
+      servidor recalcula con la regla nueva. Arreglarlo necesita que el servidor reconozca la operación repetida (un id
+      de operación) o una versión del aviso; vale para las dos apps.
+    - Sincronizar en segundo plano (WorkManager) y avisos como notificaciones; hoy sincroniza al abrir la app, tras
+      cada cambio y al volver la red con la app abierta.
+    - Compartir vehículos y exportar los datos: ya están en la API, falta ponerlos en la app. Borrar la cuenta ya
+      está en Ajustes (pide la contraseña y borra también la copia del móvil).
 27. **«Hecho» de un aviso que no se pueda repetir encima de una edición posterior** (servidor, `avisos.rs`): si el
     móvil manda «hecho», la respuesta se pierde y antes del reintento alguien cambia el aviso en la web, el
     reintento recalcula y pisa ese cambio. Arreglo: un id de operación que el servidor recuerde (o una versión del
@@ -107,6 +123,9 @@ de Home Assistant), de pago alojada. Sin facturación: solo guarda facturas y ti
 - App de iPhone (18-dic): Swift y SwiftUI en `ios/`, con un núcleo sin interfaz (`SystautoKit`) probado en Linux y
   contra el servidor de verdad. Vehículos, registros, avisos, consumo y repostaje con fotos (OCR con Vision en el
   propio iPhone); copia completa sin conexión y sincronización «manda el servidor» ([`sincronizacion-apps.md`](sincronizacion-apps.md)).
+- App de Android (18-dic): Kotlin y Jetpack Compose en `android/`, con un núcleo en Kotlin puro (`android/nucleo`)
+  probado sin el SDK de Android. Vehículos, registros, avisos, consumo y repostaje con fotos (OCR con ML Kit en el
+  propio móvil); copia completa sin conexión y sincronización «manda el servidor».
 - Lo siguiente: los documentos (punto 17).
 
 ## Dónde se trabaja
