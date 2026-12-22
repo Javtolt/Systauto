@@ -8,8 +8,12 @@ export interface Cuenta {
   moneda: string;
 }
 
+export type TipoVehiculo = 'coche' | 'moto' | 'furgoneta' | 'camion' | 'bicicleta' | 'patinete';
+
 export interface Vehiculo {
   id: string;
+  /** Falta en los servidores que aún no lo tienen. */
+  tipo?: TipoVehiculo | null;
   nombre: string;
   marca: string | null;
   modelo: string | null;
@@ -44,6 +48,8 @@ export interface Aviso {
   titulo: string;
   proxima_fecha: string | null;
   proximo_odometro: number | null;
+  cada_meses: number | null;
+  cada_distancia: number | null;
   unidad_distancia: Unidad;
   odometro_actual: number | null;
   estado: 'vencido' | 'pronto' | 'al_dia';

@@ -1,36 +1,72 @@
-/* Colores de docs/diseno-apps.md. */
+/* Colores del diseño común con las apps. El cuadro de mandos es oscuro también en modo claro. */
 :root {
   color-scheme: light dark;
-  --fondo: light-dark(#f2f2f7, #000);
-  --tarjeta: light-dark(#fff, #1c1c1e);
-  --texto: light-dark(#111, #f2f2f3);
-  --texto-boton: light-dark(#fff, #111);
-  --suave: light-dark(#6b6b70, #a1a1a6);
-  --linea: light-dark(#d2d2d7, #3a3a3c);
-  --acento: light-dark(#0e7c6b, #f5a524);
-  --aviso: light-dark(#b45309, #f5a524);
-  --error: light-dark(#c4261d, #ff6b61);
+  --fondo: #f2f2f7;
+  --tarjeta: rgb(255 255 255 / 0.85);
+  --encima: rgb(0 0 0 / 0.05);
+  --texto: #111;
+  --texto-boton: #fff;
+  --suave: #5f6066;
+  --linea: rgb(0 0 0 / 0.12);
+  --acento: #0e7c6b;
+  --pronto: #a34a06;
+  --vencido: #c8372d;
+  --trazo: #4a4e57;
+  --goma: #6b6f79;
+  --hueco: #d5d7dc;
+}
+.cuadro {
+  --texto: #f2f2f3;
+  --suave: #b4b5bb;
+  --linea: rgb(255 255 255 / 0.14);
+  --acento: #f5a524;
+  --pronto: #f5a524;
+  --vencido: #ff6961;
+  --trazo: #e9eaed;
+  --goma: #d5d7dc;
+  --hueco: #2b2e35;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fondo: #000;
+    --tarjeta: rgb(38 40 46 / 0.75);
+    --encima: rgb(255 255 255 / 0.06);
+    --texto: #f2f2f3;
+    --texto-boton: #111;
+    --suave: #b4b5bb;
+    --linea: rgb(255 255 255 / 0.14);
+    --acento: #f5a524;
+    --pronto: #f5a524;
+    --vencido: #ff6961;
+    --trazo: #e9eaed;
+    --goma: #d5d7dc;
+    --hueco: #2b2e35;
+  }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--fondo); color: var(--texto); font: 16px/1.45 system-ui, sans-serif; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-h1 { margin: 0; font-size: 1.9rem; line-height: 1.2; }
+h1 { margin: 0; font-size: 2.1rem; font-weight: 800; line-height: 1.2; letter-spacing: -0.03em; }
 h2 { margin: 1.75rem 0 0.6rem; font-size: 1.15rem; }
 p { margin: 0; }
-.pagina { max-width: 64rem; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
+.pagina { position: relative; isolation: isolate; max-width: 68rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+.resplandor { position: fixed; inset: 0 0 auto; z-index: -1; height: 44rem; max-height: 100vh; background: radial-gradient(ellipse 60rem 24rem at 50% 34%, var(--color), transparent); opacity: 0.4; pointer-events: none; }
+@media (prefers-color-scheme: dark) { .resplandor { opacity: 0.8; } }
 .cabecera { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0.5rem 0 1rem; }
-.columnas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 0 1rem; }
-.tarjeta { border-radius: 1rem; background: var(--tarjeta); overflow: hidden; }
-.fila { display: flex; align-items: center; gap: 0.75rem; padding: 0.8rem 1rem; }
+.columnas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); align-items: start; gap: 1rem; }
+.tarjeta { border-radius: 1.4rem; background: var(--tarjeta); overflow: hidden; }
+.cuadro { padding: 1.15rem; border: 1px solid rgb(255 255 255 / 0.12); border-radius: 1.75rem; background: linear-gradient(#2b2e35, #0e0f12); color: var(--texto); text-decoration: none; }
+.fila { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; }
 .fila + .fila { border-top: 1px solid var(--linea); }
 .crece { flex: 1; min-width: 0; }
 .vacio { padding: 1rem; }
-.suave { color: var(--suave); font-size: 0.9rem; }
-.aviso { color: var(--aviso); font-weight: 600; font-size: 0.9rem; }
-.error { margin: 1rem 0; color: var(--error); }
-.cifra { font-size: 1.6rem; font-weight: 700; }
-.punto { flex: none; width: 12px; height: 12px; border-radius: 50%; }
-.placa { padding: 0.1rem 0.4rem; border: 1px solid var(--linea); border-radius: 0.25rem; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; }
-.principal { padding: 0.8rem; border: 0; border-radius: 0.6rem; background: var(--texto); color: var(--texto-boton); font: inherit; font-weight: 600; cursor: pointer; }
+.suave, .al_dia { color: var(--suave); font-size: 0.9rem; }
+.pronto { color: var(--pronto); font-size: 0.9rem; font-weight: 600; }
+.vencido { color: var(--vencido); font-size: 0.9rem; font-weight: 600; }
+.derecha { text-align: right; }
+.error { margin: 1rem 0; color: var(--vencido); }
+.cifra { font-size: 1.7rem; font-weight: 800; letter-spacing: -0.02em; }
+.placa { flex: none; padding: 0.15rem 0.5rem; border: 2px solid currentColor; border-radius: 0.4rem; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.principal { padding: 0.8rem; border: 0; border-radius: 2rem; background: var(--texto); color: var(--texto-boton); font: inherit; font-weight: 600; cursor: pointer; }
 .principal:disabled { opacity: 0.5; cursor: default; }
-.enlace { padding: 0; border: 0; background: none; color: var(--suave); font: inherit; text-decoration: none; cursor: pointer; }
-.enlace:hover { color: var(--texto); }
+.enlace { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.enlace:hover { text-decoration: underline; }

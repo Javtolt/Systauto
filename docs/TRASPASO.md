@@ -34,7 +34,7 @@ siguiente (último usado: 31).
     Play Console (18-dic, `io.github.javtolt.systauto`). Bloquean la publicación (borrar la cuenta ya está en las dos apps):
     servidor de demostración, prueba cerrada de 14 días con 12 personas, firma, icono de iPhone y capturas.
 11. **Web** ([`web/`](../web/README.md)): ya se ven vehículos, gasto, avisos, consumo y apuntes dentro de Home Assistant.
-    Falta: ponerle el diseño nuevo de las apps cuando esté elegido; añadir, cambiar y borrar; servirla también sin Home
+    Lleva el diseño S (cuadro con aguja y piezas que se gastan). Falta: añadir, cambiar y borrar; servirla también sin Home
     Assistant (Docker: la imagen de `servidor/` no la lleva); y describir la API en OpenAPI, de donde saldrán los tipos
     (hoy `web/src/lib/modelos.ts` va a mano).
 17. **Documentos (facturas, tickets, papeles del coche)**: tabla `documentos`, subida, descarga, tipo comprobado

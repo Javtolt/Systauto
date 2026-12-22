@@ -9,7 +9,7 @@ const registro = (r: Partial<Registro>): Registro => ({
   unidad_cantidad: null, ...r
 });
 const aviso = (a: Partial<Aviso>): Aviso => ({
-  id: 'a', vehiculo_id: 'v', tipo: 'itv', titulo: 'ITV', proxima_fecha: null, proximo_odometro: null,
+  id: 'a', vehiculo_id: 'v', tipo: 'itv', titulo: 'ITV', proxima_fecha: null, proximo_odometro: null, cada_meses: null, cada_distancia: null,
   unidad_distancia: 'km', odometro_actual: null, estado: 'al_dia', ...a
 });
 
@@ -38,33 +38,74 @@ test('el cuentakilómetros es la lectura más alta, no la última', () => {
   assert.equal(c.odometroActual([registro({})], 'km'), null);
 });
 
-test('el gasto suma por mes, cruza el año y no mezcla monedas', () => {
+test('el gasto es solo de este mes, por partes y sin mezclar monedas', () => {
   const lista = [
-    registro({ fecha: '2026-01-31', importe_centimos: 10, moneda: 'EUR' }),
-    registro({ fecha: '2026-01-01', importe_centimos: 20, moneda: 'EUR' }),
+    registro({ tipo: 'repostaje', fecha: '2026-01-31', importe_centimos: 10, moneda: 'EUR' }),
+    registro({ tipo: 'reparacion', fecha: '2026-01-01', importe_centimos: 20, moneda: 'EUR' }),
+    registro({ tipo: 'gasto', fecha: '2026-01-02', importe_centimos: 999, moneda: 'USD' }),
     registro({ fecha: '2025-12-31', importe_centimos: 5, moneda: 'EUR' }),
-    registro({ fecha: '2026-01-02', importe_centimos: 999, moneda: 'USD' }),
-    registro({ fecha: '2025-01-02', importe_centimos: 999, moneda: 'EUR' })
+    registro({ fecha: '2025-01-02', importe_centimos: 5, moneda: 'EUR' })
   ];
-  assert.deepEqual(c.gastoPorMes(lista, 'EUR', '2026-01-15', 3), [
-    { mes: '2025-11', centimos: 0 },
-    { mes: '2025-12', centimos: 5 },
-    { mes: '2026-01', centimos: 30 }
+  assert.deepEqual(c.gastoDelMes(lista, 'EUR', '2026-01-15'), [
+    { moneda: 'EUR', total: 30, mantenimiento: 20, combustible: 10, otros: 0 },
+    { moneda: 'USD', total: 999, mantenimiento: 0, combustible: 0, otros: 999 }
   ]);
-  assert.deepEqual(c.otrasMonedas(lista, 'EUR', '2026-01-15'), ['USD']);
+  assert.equal(c.gastoDelMes([], 'EUR', '2026-01-15')[0]!.total, 0);
 });
 
-test('cuándo toca un aviso', () => {
+test('cada aviso lleva su pieza', () => {
+  const de = (titulo: string, tipo = 'mantenimiento') => c.pieza(aviso({ titulo, tipo }));
+  assert.equal(de('lo que sea', 'itv'), 'itv');
+  assert.equal(de('Cambio de aceite'), 'aceite');
+  assert.equal(de('NEUMÁTICOS delanteros'), 'ruedas');
+  assert.equal(de('Pastillas y aceite'), 'frenos');
+  assert.equal(de('Batería', 'otro'), 'bateria');
+  assert.equal(de('Correa'), 'otra');
+  assert.equal(de('Afrenos'), 'otra');
+  assert.equal(de('Ruedas', 'impuesto'), 'otra');
+});
+
+test('cuánto queda de cada aviso', () => {
   const hoy = '2026-12-22';
-  assert.equal(c.cuando(aviso({ proxima_fecha: '2026-12-22' }), hoy), 'hoy');
-  assert.equal(c.cuando(aviso({ proxima_fecha: '2026-12-23' }), hoy), 'en 1 día');
-  assert.equal(c.cuando(aviso({ proxima_fecha: '2026-12-20' }), hoy), 'hace 2 días');
-  assert.equal(c.cuando(aviso({ proximo_odometro: 1000, odometro_actual: 1000 }), hoy), 'ya toca');
-  assert.equal(c.cuando(aviso({ proximo_odometro: 1000, odometro_actual: 1300 }), hoy), 'pasado por 300 km');
+  const de = (a: Partial<Aviso>) => c.resta(aviso(a), hoy);
+  assert.deepEqual(de({ proxima_fecha: '2026-12-22', cada_meses: 12 }), { parte: 0.04, texto: 'hoy' });
+  assert.equal(de({ proxima_fecha: '2026-12-23' }).texto, 'en 1 día');
+  assert.equal(de({ proxima_fecha: '2027-02-20' }).texto, 'en 60 días');
+  assert.equal(de({ proxima_fecha: '2027-07-22' }).texto, 'en 7 meses');
+  assert.equal(de({ proxima_fecha: '2028-12-22' }).texto, 'en 2 años');
+  assert.equal(de({ proxima_fecha: '2027-12-22' }).parte, 1);
+  // Del 31 de agosto, seis meses antes es el 28 de febrero: 184 días.
+  assert.equal(de({ proxima_fecha: '2027-08-31', cada_meses: 6 }).parte, 1);
+  assert.deepEqual(de({ proximo_odometro: 9000, odometro_actual: 7500 }), { parte: 0.1, texto: 'en 1.500 km' });
+  assert.equal(de({ proximo_odometro: 9000, odometro_actual: 4500, unidad_distancia: 'mi' }).parte, 0.5);
+  // Con las dos cosas manda lo que menos deje.
   assert.equal(
-    c.cuando(aviso({ proxima_fecha: '2027-01-01', proximo_odometro: 9000, odometro_actual: 7300 }), hoy),
-    'en 10 días o en 1.700 km'
+    de({ proxima_fecha: '2027-01-01', cada_meses: 12, proximo_odometro: 9000, odometro_actual: 1000, cada_distancia: 10000 }).texto,
+    'en 10 días'
   );
+  assert.deepEqual(de({ proximo_odometro: 77800 }), { parte: null, texto: 'a los 77.800 km' });
+  assert.deepEqual(de({ proxima_fecha: '2026-12-01', estado: 'vencido' }), { parte: 0, texto: 'vencido' });
+});
+
+test('primero lo más urgente y al final lo que no se sabe', () => {
+  const lista = [
+    aviso({ id: 'sin-km', proximo_odometro: 5000 }),
+    aviso({ id: 'lejos', proxima_fecha: '2027-11-01' }),
+    aviso({ id: 'medio', proxima_fecha: '2027-05-01' }),
+    aviso({ id: 'pronto', proxima_fecha: '2027-01-01', estado: 'pronto' }),
+    aviso({ id: 'vencido', proxima_fecha: '2026-01-01', estado: 'vencido' })
+  ];
+  assert.deepEqual(
+    c.porUrgencia(lista, '2026-12-22').map((a) => a.id),
+    ['vencido', 'pronto', 'medio', 'lejos', 'sin-km']
+  );
+});
+
+test('la aguja cambia de tope cuando algo no cabe', () => {
+  assert.equal(c.topeAguja([5.6, 12], 'l'), 12);
+  assert.equal(c.topeAguja([5.6, 12.1], 'l'), 20);
+  assert.equal(c.topeAguja([80], 'l'), 50);
+  assert.equal(c.topeAguja([18], 'kwh'), 30);
 });
 
 test('el detalle no repite el nombre', () => {

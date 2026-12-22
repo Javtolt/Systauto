@@ -50,56 +50,131 @@ export function importe(centimos: number, moneda: string): string {
 }
 
 export interface GastoMes {
-  mes: string;
-  centimos: number;
+  moneda: string;
+  total: number;
+  mantenimiento: number;
+  combustible: number;
+  otros: number;
 }
 
-/** Suma en céntimos enteros de los últimos `cuantos` meses (del más antiguo al actual), en una sola moneda. */
-export function gastoPorMes(registros: Registro[], moneda: string, hoy: string, cuantos = 6): GastoMes[] {
-  const [anio, mes] = hoy.split('-').map(Number) as [number, number];
-  return Array.from({ length: cuantos }, (_, i) => {
-    const clave = new Date(Date.UTC(anio, mes - cuantos + i, 1)).toISOString().slice(0, 7);
-    const centimos = registros
-      .filter((r) => r.moneda === moneda && r.fecha.startsWith(clave))
-      .reduce((suma, r) => suma + (r.importe_centimos ?? 0), 0);
-    return { mes: clave, centimos };
-  });
+/** Gasto del mes de `hoy` en céntimos enteros: uno por moneda (nunca se suman), con la de la cuenta delante. */
+export function gastoDelMes(registros: Registro[], principal: string, hoy: string): GastoMes[] {
+  const vacio = (moneda: string): GastoMes => ({ moneda, total: 0, mantenimiento: 0, combustible: 0, otros: 0 });
+  const porMoneda = new Map([[principal, vacio(principal)]]);
+  for (const r of registros) {
+    if (r.importe_centimos === null || !r.moneda || !r.fecha.startsWith(hoy.slice(0, 7))) continue;
+    const gasto = porMoneda.get(r.moneda) ?? vacio(r.moneda);
+    const parte =
+      r.tipo === 'repostaje' ? 'combustible' : r.tipo === 'mantenimiento' || r.tipo === 'reparacion' ? 'mantenimiento' : 'otros';
+    gasto[parte] += r.importe_centimos;
+    gasto.total += r.importe_centimos;
+    porMoneda.set(r.moneda, gasto);
+  }
+  return [...porMoneda.values()];
 }
 
-/** Monedas en las que hay gastos este mes, sin contar `principal`: se enseñan aparte, nunca sumadas. */
-export function otrasMonedas(registros: Registro[], principal: string, hoy: string): string[] {
-  const mes = hoy.slice(0, 7);
-  const usadas = registros.filter((r) => r.importe_centimos !== null && r.moneda && r.fecha.startsWith(mes));
-  return [...new Set(usadas.map((r) => r.moneda!))].filter((m) => m !== principal).sort();
+export function nombreMes(fecha: string): string {
+  const mes = enUtc(fecha).toLocaleDateString(ES, { month: 'long', timeZone: 'UTC' });
+  return mes.charAt(0).toUpperCase() + mes.slice(1);
 }
 
-export function nombreMes(mes: string, formato: 'long' | 'narrow'): string {
-  return enUtc(`${mes}-01`).toLocaleDateString(ES, { month: formato, timeZone: 'UTC' });
+export type Pieza = 'itv' | 'seguro' | 'aceite' | 'frenos' | 'ruedas' | 'bateria' | 'otra';
+
+export const NOMBRE_PIEZA: Record<Exclude<Pieza, 'otra'>, string> = {
+  itv: 'ITV',
+  seguro: 'Seguro',
+  aceite: 'Aceite',
+  frenos: 'Frenos',
+  ruedas: 'Ruedas',
+  bateria: 'Batería'
+};
+
+const PALABRAS: [string, Pieza][] = [
+  ['aceite', 'aceite'],
+  ['freno', 'frenos'],
+  ['pastilla', 'frenos'],
+  ['rueda', 'ruedas'],
+  ['neumatico', 'ruedas'],
+  ['cubierta', 'ruedas'],
+  ['bateria', 'bateria']
+];
+
+/** Qué dibujo lleva un aviso: por su tipo o, si es de mantenimiento, por la primera palabra conocida del título. */
+export function pieza(aviso: Aviso): Pieza {
+  if (aviso.tipo === 'itv' || aviso.tipo === 'seguro') return aviso.tipo;
+  if (aviso.tipo !== 'mantenimiento' && aviso.tipo !== 'otro') return 'otra';
+  const titulo = aviso.titulo.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  for (const palabra of titulo.split(/[^\p{L}\p{N}]+/u)) {
+    const encontrada = PALABRAS.find(([inicio]) => palabra.startsWith(inicio));
+    if (encontrada) return encontrada[1];
+  }
+  return 'otra';
 }
 
-/** Cuánto falta: lo que lleve el aviso (fecha, distancia o las dos). */
-export function cuando(aviso: Aviso, hoy: string): string {
-  const partes: string[] = [];
+/** La misma fecha `meses` antes, o el último día del mes si ese día no existe. */
+function restarMeses(fecha: string, meses: number): string {
+  const [anio, mes, dia] = fecha.split('-').map(Number) as [number, number, number];
+  const ultimo = new Date(Date.UTC(anio, mes - meses, 0)).getUTCDate();
+  return new Date(Date.UTC(anio, mes - 1 - meses, Math.min(dia, ultimo))).toISOString().slice(0, 10);
+}
+
+function textoDias(dias: number): string {
+  if (dias === 0) return 'hoy';
+  if (dias <= 60) return `en ${dias} ${dias === 1 ? 'día' : 'días'}`;
+  const meses = Math.round(dias / 30.44);
+  return meses < 24 ? `en ${meses} meses` : `en ${Math.round(dias / 365.25)} años`;
+}
+
+export interface Resta {
+  /** De 0 (vencido) a 1 (recién hecho); `null` si faltan los kilómetros del vehículo para saberlo. */
+  parte: number | null;
+  texto: string;
+}
+
+/** Cuánto queda hasta que toque. Es tiempo o distancia, no el desgaste real de la pieza. */
+export function resta(aviso: Aviso, hoy: string): Resta {
+  if (aviso.estado === 'vencido') return { parte: 0, texto: 'vencido' };
+  const opciones: { parte: number; texto: string }[] = [];
   if (aviso.proxima_fecha) {
     const dias = diasHasta(aviso.proxima_fecha, hoy);
-    if (dias === 0) partes.push('hoy');
-    else if (Math.abs(dias) > 60) partes.push(textoFecha(aviso.proxima_fecha));
-    else partes.push(`${dias > 0 ? 'en' : 'hace'} ${Math.abs(dias)} ${Math.abs(dias) === 1 ? 'día' : 'días'}`);
+    const total = aviso.cada_meses ? diasHasta(aviso.proxima_fecha, restarMeses(aviso.proxima_fecha, aviso.cada_meses)) : 365;
+    opciones.push({ parte: dias / total, texto: textoDias(dias) });
   }
-  if (aviso.proximo_odometro !== null) {
-    const faltan = aviso.odometro_actual === null ? null : aviso.proximo_odometro - aviso.odometro_actual;
-    if (faltan === null) partes.push(`a los ${distancia(aviso.proximo_odometro, aviso.unidad_distancia)}`);
-    else if (faltan > 0) partes.push(`en ${distancia(faltan, aviso.unidad_distancia)}`);
-    else if (faltan === 0) partes.push('ya toca');
-    else partes.push(`pasado por ${distancia(-faltan, aviso.unidad_distancia)}`);
+  if (aviso.proximo_odometro !== null && aviso.odometro_actual !== null) {
+    const faltan = aviso.proximo_odometro - aviso.odometro_actual;
+    const total = aviso.cada_distancia ?? (aviso.unidad_distancia === 'mi' ? 9_000 : 15_000);
+    opciones.push({ parte: faltan / total, texto: `en ${distancia(faltan, aviso.unidad_distancia)}` });
   }
-  return partes.join(' o ');
+  if (!opciones.length) {
+    const km = aviso.proximo_odometro;
+    return { parte: null, texto: km === null ? '' : `a los ${distancia(km, aviso.unidad_distancia)}` };
+  }
+  const menor = opciones.reduce((a, b) => (b.parte < a.parte ? b : a));
+  // Una pieza vacía solo puede querer decir que ha vencido.
+  return { parte: Math.min(1, Math.max(0.04, menor.parte)), texto: menor.texto };
 }
 
-export function consumo(por100km: number, unidad: 'l' | 'kwh'): string {
-  const cifra = por100km.toLocaleString(ES, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  return `${cifra} ${unidad === 'l' ? 'l' : 'kWh'}/100 km`;
+const URGENCIA = { vencido: 0, pronto: 1, al_dia: 2 } as const;
+
+/** Primero lo vencido y lo cercano; dentro de cada grupo, lo que menos deje, y al final lo que no se sabe. */
+export function porUrgencia(avisos: Aviso[], hoy: string): Aviso[] {
+  const parte = (a: Aviso) => resta(a, hoy).parte ?? 2;
+  return [...avisos].sort((a, b) => URGENCIA[a.estado] - URGENCIA[b.estado] || parte(a) - parte(b));
 }
+
+/** Tope de la aguja: el primero en el que quepan todos los valores. */
+export function topeAguja(valores: number[], unidad: 'l' | 'kwh'): number {
+  const topes = unidad === 'l' ? [12, 20, 30, 50] : [30, 50, 100];
+  return topes.find((t) => valores.every((v) => v <= t)) ?? topes.at(-1)!;
+}
+
+export const decimal = (n: number): string =>
+  n.toLocaleString(ES, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+export const unidadConsumo = (unidad: 'l' | 'kwh'): string => (unidad === 'l' ? 'l/100 km' : 'kWh/100 km');
+
+/** Las bicis y los patinetes no llevan consumo. */
+export const conConsumo = (v: { tipo?: string | null }): boolean => v.tipo !== 'bicicleta' && v.tipo !== 'patinete';
 
 const UNIDADES: Record<string, string> = { l: 'l', gal_us: 'gal (EE. UU.)', gal_uk: 'gal (R. U.)', kwh: 'kWh' };
 

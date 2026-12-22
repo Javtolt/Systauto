@@ -5,6 +5,7 @@ import { hoyLocal } from './calculos.ts';
 import type { Datos } from './modelos.ts';
 
 const CLAVE = 'systauto.token';
+const CLAVE_ELEGIDO = 'systauto.elegido';
 
 class Sesion {
   token = $state<string | null>(sessionStorage.getItem(CLAVE));
@@ -12,6 +13,13 @@ class Sesion {
   hoy = $state(hoyLocal());
   error = $state('');
   cargando = $state(false);
+  /** Id del vehículo que ocupa el cuadro grande. No es un secreto: se recuerda en el navegador. */
+  elegido = $state(localStorage.getItem(CLAVE_ELEGIDO));
+
+  elegir(id: string): void {
+    this.elegido = id;
+    localStorage.setItem(CLAVE_ELEGIDO, id);
+  }
 
   async entrar(email: string, contrasena: string): Promise<void> {
     const token = await api.entrar(email, contrasena);
