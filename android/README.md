@@ -52,7 +52,8 @@ cd android
 ./gradlew :app:assembleDebug    # app (necesita el SDK de Android, por ejemplo con Android Studio)
 ```
 
-En el emulador, la versión de depuración admite `http://10.0.2.2:8080` (el servidor en el propio ordenador). La
+La versión de depuración admite `http://` solo en dos casos: `http://10.0.2.2:8080` en el emulador (el servidor en el
+propio ordenador) y direcciones de Tailscale (`100.x.y.z` o `*.ts.net`), que ya va cifrado; nunca por la wifi. La
 versión de las tiendas solo admite HTTPS; desde casa, con los certificados de Tailscale (punto 19 del
 [traspaso](../docs/TRASPASO.md)).
 

@@ -65,20 +65,31 @@ class ApiCliente(
 
         /**
          * Dirección del servidor tal como la escribe el usuario («casa.tail1234.ts.net», «https://…:8080»). Sin
-         * esquema, se pone `https://`. `http://` solo se admite si `permitirHttp` (pruebas en el emulador): Android
-         * bloquea el tráfico sin cifrar y las contraseñas no deben viajar en claro.
+         * esquema, se pone `https://`. `http://` solo se admite si `permitirHttp` (versión de depuración) y solo a
+         * servidores a los que se llega por un camino que no va en claro (ver `httpDePruebas`): las contraseñas no
+         * deben viajar sin cifrar.
          */
         fun normalizarServidor(texto: String, permitirHttp: Boolean = false): HttpUrl? {
             val t = texto.trim().trimEnd('/')
             if (t.isEmpty()) return null
             val conEsquema = if (t.contains("://")) t else "https://$t"
             val url = conEsquema.toHttpUrlOrNull() ?: return null
-            if (url.scheme == "http" && !permitirHttp) return null
+            if (url.scheme == "http" && !(permitirHttp && httpDePruebas(url.host))) return null
             if (url.username.isNotEmpty() || url.password.isNotEmpty() || url.query != null || url.fragment != null) {
                 return null
             }
             // Con «/» al final, para que las rutas de la API cuelguen de ella aunque el servidor viva en una subruta.
             return url.newBuilder().encodedPath(url.encodedPath.trimEnd('/') + "/").build()
+        }
+
+        /**
+         * Servidores a los que la versión de depuración puede ir por HTTP: el propio ordenador desde el emulador y los
+         * de Tailscale (`*.ts.net` y 100.64.0.0/10), que ya cifra el camino. Nunca una IP de la wifi.
+         */
+        private fun httpDePruebas(host: String): Boolean {
+            if (host == "localhost" || host == "10.0.2.2" || host.endsWith(".ts.net")) return true
+            val partes = host.split('.').map { it.toIntOrNull() ?: return false }
+            return partes.size == 4 && partes[0] == 100 && partes[1] in 64..127
         }
     }
 
