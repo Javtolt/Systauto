@@ -5,6 +5,8 @@ import { hoyLocal } from './calculos.ts';
 import type { Datos } from './modelos.ts';
 
 const CLAVE = 'systauto.token';
+/** Id del último vehículo que se miró. No es un secreto: se recuerda en el navegador. */
+export const CLAVE_ELEGIDO = 'systauto.elegido';
 
 class Sesion {
   token = $state<string | null>(sessionStorage.getItem(CLAVE));

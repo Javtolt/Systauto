@@ -66,12 +66,13 @@ cadena; patinete, seguro, frenos y ruedas.
 
 Pedido por Javier el 22-dic-2026: la pantalla del móvil estirada no se entendía. Mismos colores, dibujos y formas, otro reparto:
 
-1. **Menú fijo a la izquierda**: «Resumen» y los vehículos, cada uno con su aviso más urgente si está vencido o cerca. Abajo, la
+1. **Menú fijo a la izquierda**: los vehículos, cada uno con su aviso más urgente si está vencido o cerca. Abajo, la
    cuenta. Por debajo de 56rem de ancho pasa arriba, con los vehículos en una tira.
-2. **Resumen**: primero «Qué toca» (los avisos de todos los vehículos, por urgencia) y el gasto de los seis últimos meses (al
-   pulsar un mes, su reparto); debajo, un cuadro por vehículo.
-3. **Vehículo**: kilómetros, consumo medio y gasto en 12 meses; los mantenimientos en una tabla (qué, cuánto queda, cuándo toca y
-   cada cuánto se repite) con el consumo al lado; y el historial en otra tabla, con filtro por tipo y buscador.
+2. **Una sola pantalla, la del vehículo elegido** (Javier, 22-dic: «una mezcla» del resumen y la ficha, que eran dos páginas).
+   Arriba, kilómetros, consumo medio y gasto en 12 meses. Debajo, «Qué toca» en una tabla (qué, cuánto queda, cuándo y cada cuánto
+   se repite) y, en la misma tarjeta, lo vencido o cercano de los otros vehículos. Al lado, el consumo y el gasto de todos los
+   vehículos en los seis últimos meses (al pulsar un mes, su reparto). Al final, el historial, con filtro por tipo y buscador.
+3. **Al entrar** se abre el último vehículo que se miró; la primera vez, el que tenga el aviso más urgente.
 
 Los datos van en tablas con sus columnas tituladas, no en celdas sueltas. El resplandor del color del vehículo solo sale, suave, en
 la cabecera de su ficha. En una tarjeta estrecha las tablas pasan a filas de dos líneas. Los botones de añadir y cambiar, cuando los

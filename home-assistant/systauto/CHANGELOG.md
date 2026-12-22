@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.4.0
+
+- La web tiene un reparto propio para ordenador: tus vehículos en un menú a la izquierda y todo lo del elegido en una sola
+  pantalla, con lo que toca, el consumo, el gasto de seis meses y el historial.
+- También enseña lo vencido o cercano de los otros vehículos, y el historial se puede filtrar y buscar.
+
 ## 0.3.0
 
 - **Conectar un móvil** con un QR: se acabó escribir la dirección y la contraseña en la app.
