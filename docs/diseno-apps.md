@@ -52,7 +52,12 @@ aguja. Sin texto.
 
 - La matrícula sale siempre que exista. Es un dato personal: en capturas para las tiendas o el repositorio, siempre
   inventada.
-- La foto del vehículo es opcional (decidido el 18-dic) y depende del servidor (guardarla en el almacén privado de
-  documentos y sincronizarla). Sin foto, la tarjeta queda sin la franja de arriba.
+- La foto del vehículo es opcional (decidido el 18-dic). Se pone, se cambia o se quita desde el botón «Más» de la
+  ficha del vehículo (hacerla, elegirla de la galería o quitarla) y sale en la franja de arriba de su tarjeta; sin
+  foto, la tarjeta queda sin esa franja.
+- La foto solo se cambia con conexión (no entra en la cola de cambios sin conexión). Si el vehículo se creó sin
+  conexión, antes se sube el vehículo. El móvil manda siempre JPEG de 1600 px como mucho (nunca HEIC) y guarda las
+  fotos bajadas en su caché por `foto_cambiada_en`, porque la dirección firmada caduca a los 15 minutos. Al cerrar
+  la sesión o borrar la cuenta, la caché se borra.
 
 El lienzo con las cinco propuestas está fuera del repositorio; esta guía es la referencia.
