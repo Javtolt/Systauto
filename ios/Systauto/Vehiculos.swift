@@ -49,7 +49,7 @@ struct ListaVehiculos: View {
 }
 
 /// Tarjeta de la lista: punto de color, nombre y matrícula; consumo medio en grande; aviso más cercano y km.
-/// La foto opcional irá arriba cuando el servidor la guarde (docs/diseno-apps.md).
+/// La foto opcional va arriba (docs/diseno-apps.md).
 struct TarjetaVehiculo: View {
     @EnvironmentObject private var libreta: Libreta
     let vehiculo: Vehiculo
@@ -84,7 +84,7 @@ struct TarjetaVehiculo: View {
                         Text([aviso.titulo, Formato.cuando(aviso)].compactMap { $0 }.joined(separator: " "))
                             .fontWeight(.semibold).foregroundStyle(Estilo.aviso)
                     } else {
-                        Text("Todo al día").foregroundStyle(.secondary)
+                        Text(aviso == nil ? "Sin avisos" : "Todo al día").foregroundStyle(.secondary)
                     }
                     Spacer()
                     if let km { Text(km).monospacedDigit().foregroundStyle(.secondary) }

@@ -40,7 +40,7 @@ aguja. Sin texto.
 
 1. **Lista de vehículos**: una tarjeta por vehículo con foto opcional arriba; debajo, el punto de color, el nombre y la
    matrícula en una placa pequeña; el consumo medio en grande; abajo, el aviso más cercano (en ámbar si vence o está
-   cerca, «Todo al día» si no) y los kilómetros. Botón redondo negro «+» arriba a la derecha.
+   cerca, «Todo al día» si no, «Sin avisos» si no hay ninguno apuntado) y los kilómetros. Botón redondo negro «+» arriba a la derecha.
 2. **Ficha del vehículo**: título grande con el punto de color; tarjeta con el consumo medio en grande, el último
    tramo, el cuentakilómetros y barras de los últimos seis tramos (la última en el color de acento); «Próximo» con los
    avisos; «Últimos apuntes»; abajo, dos botones fijos: **Repostar** (negro) y **Apuntar gasto** (blanco con borde).
