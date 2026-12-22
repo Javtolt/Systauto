@@ -61,7 +61,7 @@ siguiente (último usado: 29).
     prueba para revisar una app que necesita servidor. Pequeño, público, con datos inventados y en un plan gratis.
     Antes de subir la primera app.
 21. **API para la copia sin conexión de las apps**: pedir «lo que ha cambiado desde X» (por `actualizado_en` o un
-    contador) y saber **qué se ha borrado** (hace falta guardar los borrados o una marca), además de decidir qué
+    contador) y saber **qué se ha borrado** (ya se guarda: tabla `borrados`, migración 0005), además de decidir qué
     documentos se guardan en el móvil. Ya no bloquea: la app de iPhone descarga todo en cada sincronización y así
     se entera de lo borrado ([`sincronizacion-apps.md`](sincronizacion-apps.md)); esto es para bajar solo lo nuevo
     cuando haya muchos datos.
@@ -106,8 +106,6 @@ siguiente (último usado: 29).
     intentos (hoy en memoria, por proceso) a la base si el alojado corre con varios procesos. Si la única cuenta
     de administración se borra, la instalación se queda sin ella: decidir qué hacer cuando la administración sirva
     para algo.
-29. **Exportar la cuenta con todo** (RGPD): `GET /api/yo/exportar` aún da solo la cuenta, los vehículos y los
-    accesos; faltan sus registros y avisos (y los documentos cuando existan). Al borrar la cuenta sí se van en cascada.
 
 ## Qué es
 

@@ -20,7 +20,7 @@ use uuid::Uuid;
 use crate::Estado;
 use crate::auth::Sesion;
 use crate::error::ErrorApi;
-use crate::vehiculos::{UNIDADES_DISTANCIA, sin_permiso, sql_permiso, texto_opcional};
+use crate::vehiculos::{UNIDADES_DISTANCIA, YA_BORRADO, fue_borrado, sin_permiso, sql_permiso, texto_opcional};
 
 const TIPOS: &[&str] = &["mantenimiento", "reparacion", "repostaje", "gasto", "lectura"];
 const UNIDADES_CANTIDAD: &[&str] = &["l", "gal_us", "gal_uk", "kwh"];
@@ -287,6 +287,7 @@ pub async fn crear(
          WHERE v.id = $3 AND (",
         sql_permiso!(),
         ") IN ('propietario', 'edicion')
+           AND NOT EXISTS (SELECT 1 FROM borrados b WHERE b.id = $2)
          ON CONFLICT (id) DO NOTHING"
     ))
     .bind(sesion.usuario_id)
@@ -326,6 +327,9 @@ pub async fn crear(
         }
         Some(_) if puede_editar(&estado, sesion.usuario_id, vehiculo_id).await? => {
             Err(ErrorApi::Conflicto("ese identificador ya está en uso"))
+        }
+        None if puede_editar(&estado, sesion.usuario_id, vehiculo_id).await? && fue_borrado(&estado, id).await? => {
+            Err(YA_BORRADO)
         }
         _ => Err(sin_permiso(&estado, sesion.usuario_id, vehiculo_id, "solo puedes ver este vehículo").await),
     }
