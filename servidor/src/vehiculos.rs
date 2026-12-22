@@ -174,10 +174,17 @@ impl DatosVehiculo {
             anio: self.anio,
             combustible,
             unidad_distancia,
-            matricula: texto_opcional(self.matricula, 20, "la matrícula admite hasta 20 caracteres")?
-                .map(|m| m.to_uppercase()),
-            bastidor: texto_opcional(self.bastidor, 32, "el bastidor admite hasta 32 caracteres")?
-                .map(|b| b.to_uppercase()),
+            // En mayúsculas antes de medir: alguna letra crece al pasarla (ß → SS).
+            matricula: texto_opcional(
+                self.matricula.map(|m| m.to_uppercase()),
+                20,
+                "la matrícula admite hasta 20 caracteres",
+            )?,
+            bastidor: texto_opcional(
+                self.bastidor.map(|b| b.to_uppercase()),
+                32,
+                "el bastidor admite hasta 32 caracteres",
+            )?,
         })
     }
 }

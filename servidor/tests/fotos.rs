@@ -459,4 +459,35 @@ async fn borrar_la_cuenta_borra_sus_fotos(pool: PgPool) {
         .unwrap();
     assert_eq!(pendientes, 0);
     assert!(archivos_en(&p.carpeta).is_empty());
+    assert_eq!(std::fs::read_dir(&p.carpeta).unwrap().count(), 0, "ni su carpeta");
+}
+
+#[sqlx::test]
+async fn los_borrados_que_fallan_no_atascan_a_los_demas(pool: PgPool) {
+    let p = preparar(pool).await;
+    // 150 archivos que no se dejan borrar (en su sitio hay una carpeta con algo dentro), por delante en la lista.
+    let atascado = p.carpeta.join("00000000-0000-0000-0000-000000000000");
+    for i in 0..150 {
+        let clave = format!("00000000-0000-0000-0000-000000000000/{i:032x}.jpg");
+        std::fs::create_dir_all(atascado.join(format!("{i:032x}.jpg"))).unwrap();
+        std::fs::write(atascado.join(format!("{i:032x}.jpg")).join("x"), b"x").unwrap();
+        sqlx::query("INSERT INTO archivos_por_borrar (clave) VALUES ($1)")
+            .bind(clave)
+            .execute(p.api.pool())
+            .await
+            .unwrap();
+    }
+    p.poner(&p.a, codificar(RgbImage::new(8, 8).into(), ImageFormat::Png))
+        .await;
+    let ruta = format!("/api/vehiculos/{}/foto", p.vehiculo);
+    let (c, _, _) = p.api.pedir_bytes(Method::DELETE, &ruta, Some(&p.a), vec![]).await;
+    assert_eq!(c, StatusCode::NO_CONTENT);
+    // La foto de verdad se ha borrado (y su carpeta, vacía), y los 150 siguen apuntados para reintentarlos.
+    let pendientes: i64 = sqlx::query_scalar("SELECT count(*) FROM archivos_por_borrar")
+        .fetch_one(p.api.pool())
+        .await
+        .unwrap();
+    assert_eq!(pendientes, 150);
+    let carpetas: Vec<_> = std::fs::read_dir(&p.carpeta).unwrap().collect();
+    assert_eq!(carpetas.len(), 1, "solo queda la carpeta de los atascados");
 }
