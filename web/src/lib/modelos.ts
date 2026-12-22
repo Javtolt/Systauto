@@ -18,8 +18,10 @@ export interface Vehiculo {
   marca: string | null;
   modelo: string | null;
   anio: number | null;
+  combustible: string | null;
   unidad_distancia: Unidad;
   matricula: string | null;
+  bastidor: string | null;
   /** Firmada, relativa y válida unos minutos. */
   foto_url: string | null;
   permiso: 'propietario' | 'edicion' | 'lectura';
@@ -39,6 +41,7 @@ export interface Registro {
   moneda: string | null;
   cantidad_milesimas: number | null;
   unidad_cantidad: string | null;
+  deposito_lleno: boolean | null;
 }
 
 export interface Aviso {
@@ -46,11 +49,14 @@ export interface Aviso {
   vehiculo_id: string;
   tipo: string;
   titulo: string;
+  notas: string | null;
   proxima_fecha: string | null;
   proximo_odometro: number | null;
   cada_meses: number | null;
   cada_distancia: number | null;
   unidad_distancia: Unidad;
+  antelacion_dias: number;
+  antelacion_distancia: number;
   odometro_actual: number | null;
   estado: 'vencido' | 'pronto' | 'al_dia';
 }

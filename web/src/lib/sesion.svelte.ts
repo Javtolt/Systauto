@@ -15,6 +15,7 @@ class Sesion {
   error = $state('');
   /** Token de la carga en curso. Una sesión nueva no espera a la carga que dejó a medias la anterior. */
   private cargando: string | null = null;
+  private enCurso: Promise<void> = Promise.resolve();
 
   async entrar(email: string, contrasena: string): Promise<void> {
     const token = await api.entrar(email, contrasena);
@@ -24,9 +25,13 @@ class Sesion {
   }
 
   /** Vuelve a pedirlo todo. Si algo falla, se queda lo que ya se veía, con el aviso del fallo. */
-  async cargar(): Promise<void> {
+  cargar(): Promise<void> {
     const token = this.token;
-    if (!token || this.cargando === token) return;
+    if (token && this.cargando !== token) this.enCurso = this.pedirTodo(token);
+    return this.enCurso;
+  }
+
+  private async pedirTodo(token: string): Promise<void> {
     this.cargando = token;
     try {
       const hoy = hoyLocal();
@@ -50,10 +55,22 @@ class Sesion {
 
   async pedirCodigo(): Promise<api.Vinculo> {
     await this.anulacion;
+    return this.conToken(api.crearVinculo);
+  }
+
+  /** Guarda algo en el servidor y vuelve a pedirlo todo, para enseñar lo que ha quedado guardado de verdad. */
+  async guardar(hacer: (token: string) => Promise<void>): Promise<void> {
+    await this.conToken(hacer);
+    // Una carga que empezó antes de guardar puede no traer el cambio.
+    if (this.cargando === this.token) await this.enCurso;
+    await this.cargar();
+  }
+
+  private async conToken<T>(hacer: (token: string) => Promise<T>): Promise<T> {
     const token = this.token;
     if (!token) throw new api.ErrorApi('La sesión se ha cerrado. Vuelve a entrar.');
     try {
-      return await api.crearVinculo(token);
+      return await hacer(token);
     } catch (e) {
       if (e instanceof api.ErrorApi && e.sinSesion && this.token === token) {
         this.olvidar('La sesión ha caducado. Vuelve a entrar.');
