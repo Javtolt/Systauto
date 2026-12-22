@@ -4,7 +4,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use systauto::config::{Config, DIRECCION_POR_DEFECTO, FormatoLog};
-use systauto::{Estado, app, db};
+use systauto::{Estado, app, db, ingress};
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
@@ -64,7 +64,21 @@ async fn arrancar(config: Config) -> Result<(), String> {
         .map_err(|e| format!("no se pudo escuchar en {}: {e}", config.direccion))?;
     tracing::info!(direccion = %config.direccion, "escuchando");
 
-    let estado = Estado::nuevo(pool.clone(), config.registro_abierto).con_archivos(archivos);
+    let mut estado = Estado::nuevo(pool.clone(), config.registro_abierto).con_archivos(archivos);
+    if let Some(direccion) = config.direccion_ingress {
+        estado = estado.con_primera_cuenta_por_ingress();
+        let escucha_ingress = tokio::net::TcpListener::bind(direccion)
+            .await
+            .map_err(|e| format!("no se pudo escuchar en {direccion}: {e}"))?;
+        tracing::info!(%direccion, "página de Home Assistant lista");
+        let pagina = ingress::app(estado.clone(), ingress::IP_DE_HOME_ASSISTANT)
+            .into_make_service_with_connect_info::<SocketAddr>();
+        tokio::spawn(async move {
+            if let Err(e) = axum::serve(escucha_ingress, pagina).await {
+                tracing::error!("error de la página de Home Assistant: {e}");
+            }
+        });
+    }
     // Cada hora, lo que no se pudo borrar del disco (por ejemplo, con el volumen caído un rato).
     let limpieza = estado.clone();
     tokio::spawn(async move {

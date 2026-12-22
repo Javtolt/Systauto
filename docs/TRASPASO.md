@@ -53,10 +53,11 @@ siguiente (último usado: 30).
 15. **Sesiones de la web y de las apps**: cookie `HttpOnly` + `SameSite` con protección CSRF para la web; tokens
     cortos que se renuevan en las apps; llaves de acceso (passkeys) y OIDC opcional. Hoy hay un solo tipo de
     sesión: token `Bearer` de 30 días.
-19. **Acceso desde el móvil a un servidor de casa** (Tailscale o similar): la app de Home Assistant necesita un
-    puerto propio para la API, visible solo desde la red privada (el ingress sirve para la web, no para las apps, que
-    no tienen la sesión de Home Assistant), y HTTPS (certificados de Tailscale), porque iPhone y Android bloquean HTTP.
-    Documentarlo paso a paso.
+19. **App de Home Assistant: publicarla y probarla en un Home Assistant de verdad** ([`home-assistant/`](../home-assistant/systauto/DOCS.md)).
+    La app está hecha y probada en Docker. Falta: lanzar el workflow «App de Home Assistant» en `main`; la primera vez,
+    hacer pública la imagen (Javier: GitHub → *Packages → systauto-ha → Package settings → Change visibility*);
+    instalarla, crear la cuenta, conectar un móvil por HTTPS y medir la memoria en una Raspberry Pi 4 (en un PC, unos
+    85-110 MB en reposo). Cuando haya web, el ingress la servirá en vez de la página de la primera cuenta.
 20. **Servidor de demostración para la revisión de las tiendas**: Apple y Google piden un servidor y una cuenta de
     prueba para revisar una app que necesita servidor. Pequeño, público, con datos inventados y en un plan gratis.
     Antes de subir la primera app.
