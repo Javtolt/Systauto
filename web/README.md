@@ -2,7 +2,8 @@
 
 SvelteKit compilado a un solo archivo, `build/index.html`, con el código y los estilos dentro. Lo sirve el servidor en
 la página de Home Assistant (`servidor/src/ingress.rs`, variable `SYSTAUTO_WEB`). Por ahora solo enseña los datos:
-vehículos, gasto, avisos, consumo y apuntes. Se añaden y se cambian desde las apps.
+vehículos, gasto, avisos, consumo y apuntes. Se añaden y se cambian desde las apps. Cómo se reparte la pantalla, en
+[`docs/diseno-apps.md`](../docs/diseno-apps.md#la-web-en-el-ordenador).
 
 ```bash
 npm ci

@@ -49,7 +49,7 @@ export function importe(centimos: number, moneda: string): string {
   return (centimos / 100).toLocaleString(ES, { style: 'currency', currency: moneda, useGrouping: 'always' });
 }
 
-export interface GastoMes {
+export interface Gasto {
   moneda: string;
   total: number;
   mantenimiento: number;
@@ -57,24 +57,39 @@ export interface GastoMes {
   otros: number;
 }
 
-/** Gasto del mes de `hoy` en céntimos enteros: uno por moneda (nunca se suman), con la de la cuenta delante. */
-export function gastoDelMes(registros: Registro[], principal: string, hoy: string): GastoMes[] {
-  const vacio = (moneda: string): GastoMes => ({ moneda, total: 0, mantenimiento: 0, combustible: 0, otros: 0 });
+/** Gasto en céntimos enteros: uno por moneda (nunca se suman), con la de la cuenta delante. */
+export function gasto(registros: Registro[], principal: string): Gasto[] {
+  const vacio = (moneda: string): Gasto => ({ moneda, total: 0, mantenimiento: 0, combustible: 0, otros: 0 });
   const porMoneda = new Map([[principal, vacio(principal)]]);
   for (const r of registros) {
-    if (r.importe_centimos === null || !r.moneda || !r.fecha.startsWith(hoy.slice(0, 7))) continue;
-    const gasto = porMoneda.get(r.moneda) ?? vacio(r.moneda);
+    if (r.importe_centimos === null || !r.moneda) continue;
+    const suma = porMoneda.get(r.moneda) ?? vacio(r.moneda);
     const parte =
       r.tipo === 'repostaje' ? 'combustible' : r.tipo === 'mantenimiento' || r.tipo === 'reparacion' ? 'mantenimiento' : 'otros';
-    gasto[parte] += r.importe_centimos;
-    gasto.total += r.importe_centimos;
-    porMoneda.set(r.moneda, gasto);
+    suma[parte] += r.importe_centimos;
+    suma.total += r.importe_centimos;
+    porMoneda.set(r.moneda, suma);
   }
   return [...porMoneda.values()];
 }
 
-export function nombreMes(fecha: string): string {
-  const mes = enUtc(fecha).toLocaleDateString(ES, { month: 'long', timeZone: 'UTC' });
+/** `mes` es «2026-12». */
+export const gastoDelMes = (registros: Registro[], principal: string, mes: string): Gasto[] =>
+  gasto(registros.filter((r) => r.fecha.startsWith(mes)), principal);
+
+/** El último año hasta hoy, sin lo que esté apuntado con fecha futura. */
+export function gastoDelAnio(registros: Registro[], principal: string, hoy: string): Gasto[] {
+  const desde = restarMeses(hoy, 12);
+  return gasto(registros.filter((r) => r.fecha > desde && r.fecha <= hoy), principal);
+}
+
+/** Los últimos `n` meses, el de `hoy` al final: «2026-12». */
+export const ultimosMeses = (hoy: string, n: number): string[] =>
+  Array.from({ length: n }, (_, i) => restarMeses(`${hoy.slice(0, 7)}-01`, n - 1 - i).slice(0, 7));
+
+/** `mes` es «2026-12». */
+export function nombreMes(mesDelAnio: string, largo: 'long' | 'short' = 'long'): string {
+  const mes = enUtc(`${mesDelAnio}-01`).toLocaleDateString(ES, { month: largo, timeZone: 'UTC' });
   return mes.charAt(0).toUpperCase() + mes.slice(1);
 }
 
@@ -154,6 +169,24 @@ export function resta(aviso: Aviso, hoy: string): Resta {
   return { parte: Math.min(1, Math.max(0.04, menor.parte)), texto: menor.texto };
 }
 
+/** Cuándo toca exactamente: «3 ene 2027 o 150.000 km». */
+export function cuandoToca(aviso: Aviso): string {
+  return [
+    aviso.proxima_fecha && textoFecha(aviso.proxima_fecha),
+    aviso.proximo_odometro !== null && distancia(aviso.proximo_odometro, aviso.unidad_distancia)
+  ].filter(Boolean).join(' o ');
+}
+
+/** «Cada 12 meses o 15.000 km»; vacío si no se repite. */
+export function cadaCuanto(aviso: Aviso): string {
+  const meses = aviso.cada_meses;
+  const partes = [
+    meses && (meses % 12 ? `${meses} ${meses === 1 ? 'mes' : 'meses'}` : `${meses / 12} ${meses === 12 ? 'año' : 'años'}`),
+    aviso.cada_distancia && distancia(aviso.cada_distancia, aviso.unidad_distancia)
+  ].filter(Boolean);
+  return partes.length ? `Cada ${partes.join(' o ')}` : '';
+}
+
 const URGENCIA = { vencido: 0, pronto: 1, al_dia: 2 } as const;
 
 /** Primero lo vencido y lo cercano; dentro de cada grupo, lo que menos deje, y al final lo que no se sabe. */
@@ -202,4 +235,14 @@ export function detalleVehiculo(v: {
   const modelo = [v.marca, v.modelo].filter(Boolean).join(' ');
   const partes = [modelo.toLowerCase() === v.nombre.toLowerCase() ? '' : modelo, v.anio ? String(v.anio) : ''];
   return partes.filter(Boolean).join(' · ') || null;
+}
+
+/** Registros cuyo título, taller o notas contienen lo escrito, sin mirar mayúsculas ni tildes. */
+export function buscar(registros: Registro[], texto: string): Registro[] {
+  const llano = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const buscado = llano(texto.trim());
+  if (!buscado) return registros;
+  return registros.filter((r) =>
+    llano([r.titulo, tipoRegistro(r.tipo), r.proveedor, r.notas].filter(Boolean).join(' ')).includes(buscado)
+  );
 }

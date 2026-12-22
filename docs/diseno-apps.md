@@ -1,7 +1,7 @@
 # Diseño de las apps (iPhone y Android)
 
 Elegido por Javier el 22-dic-2026, tras varias vueltas a partir de «E · Limpia» (18-dic). Vale para las dos apps y es la
-referencia de la web: si una pantalla nueva no encaja aquí, se apunta antes de hacerla.
+referencia de la web, que solo cambia el reparto ([abajo](#la-web-en-el-ordenador)): si una pantalla nueva no encaja aquí, se apunta antes de hacerla.
 
 ## La idea
 
@@ -61,6 +61,21 @@ aguja. Sin texto.
 **Vehículo recién creado**: sin consumo, la aguja sale apagada. Si además no tiene avisos, «¿Qué le toca?» con tres botones que
 abren el aviso ya relleno, a falta de la fecha o los km: coche, moto, furgoneta y camión, ITV, seguro y aceite; bicicleta, frenos, ruedas y
 cadena; patinete, seguro, frenos y ruedas.
+
+## La web en el ordenador
+
+Pedido por Javier el 22-dic-2026: la pantalla del móvil estirada no se entendía. Mismos colores, dibujos y formas, otro reparto:
+
+1. **Menú fijo a la izquierda**: «Resumen» y los vehículos, cada uno con su aviso más urgente si está vencido o cerca. Abajo, la
+   cuenta. Por debajo de 56rem de ancho pasa arriba, con los vehículos en una tira.
+2. **Resumen**: primero «Qué toca» (los avisos de todos los vehículos, por urgencia) y el gasto de los seis últimos meses (al
+   pulsar un mes, su reparto); debajo, un cuadro por vehículo.
+3. **Vehículo**: kilómetros, consumo medio y gasto en 12 meses; los mantenimientos en una tabla (qué, cuánto queda, cuándo toca y
+   cada cuánto se repite) con el consumo al lado; y el historial en otra tabla, con filtro por tipo y buscador.
+
+Los datos van en tablas con sus columnas tituladas, no en celdas sueltas. El resplandor del color del vehículo solo sale, suave, en
+la cabecera de su ficha. En una tarjeta estrecha las tablas pasan a filas de dos líneas. Los botones de añadir y cambiar, cuando los
+haya, irán a la derecha del título de su sección.
 
 ## Tipo de vehículo
 
