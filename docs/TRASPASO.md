@@ -5,7 +5,7 @@ Documento para retomar el proyecto sin contexto previo. Actualizado el **22-dic-
 ## Lo que falta — empezar por aquí
 
 Lista numerada. Al terminar algo, se quita en la misma PR. Los números no se reutilizan: lo nuevo lleva el
-siguiente (último usado: 30).
+siguiente (último usado: 31).
 
 1. **CLA: activar la firma** (Javier). El texto ya está en [`CLA.md`](CLA.md), pendiente de que lo mire un abogado
    (junto con el permiso adicional para ML Kit, [`LICENSE-EXCEPCION-MLKIT.md`](../LICENSE-EXCEPCION-MLKIT.md))
@@ -58,6 +58,10 @@ siguiente (último usado: 30).
     hacer pública la imagen (Javier: GitHub → *Packages → systauto-ha → Package settings → Change visibility*);
     instalarla, crear la cuenta, conectar un móvil por HTTPS y medir la memoria en una Raspberry Pi 4 (en un PC, unos
     85-110 MB en reposo). Cuando haya web, el ingress la servirá en vez de la página de la primera cuenta.
+31. **Cambiar y recuperar la contraseña**: no hay ninguna de las dos. Hoy, quien olvida la contraseña de la única
+    cuenta tiene que borrar los datos del servidor y empezar de cero. Falta: cambiarla con la sesión abierta
+    (pidiendo la actual y cerrando las demás sesiones) y una vía de recuperación para el administrador que exija
+    acceso a la máquina (en Home Assistant, desde el ingress), nunca por el puerto de la API.
 20. **Servidor de demostración para la revisión de las tiendas**: Apple y Google piden un servidor y una cuenta de
     prueba para revisar una app que necesita servidor. Pequeño, público, con datos inventados y en un plan gratis.
     Antes de subir la primera app.
