@@ -307,10 +307,14 @@ public struct DatosAviso: Codable, Equatable, Sendable {
 public struct Hecho: Codable, Equatable, Sendable {
     public var fecha: FechaDia
     public var odometro: Int?
+    /// En qué unidad van los km: la del aviso cuando se apuntó, que puede cambiar antes de que esto llegue al
+    /// servidor. Sin ella (colas de una versión anterior), se entienden en la que tenga el aviso.
+    public var unidadDistancia: UnidadDistancia?
 
-    public init(fecha: FechaDia, odometro: Int? = nil) {
+    public init(fecha: FechaDia, odometro: Int? = nil, unidadDistancia: UnidadDistancia? = nil) {
         self.fecha = fecha
         self.odometro = odometro
+        self.unidadDistancia = unidadDistancia
     }
 }
 

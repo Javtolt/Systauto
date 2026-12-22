@@ -42,13 +42,17 @@ public enum Sincronizacion {
             } catch let error as ErrorAPI where error.esDefinitivo {
                 resultado.procesados.append(cambio)
                 if error == .noEncontrado, cambio.esBorrar { continue }
-                if case .noValida = error, let sinTipo = cambio.sinTipoDeVehiculo {
+                if case .noValida = error {
+                    // Un servidor anterior a un campo rechaza el cambio entero: se manda como lo entiende él.
                     do {
-                        try await subir(sinTipo, cliente: cliente, hoy: hoy)
-                        resultado.problemas.append(Problema(
-                            descripcion: cambio.descripcion,
-                            motivo: "Tu servidor es antiguo y no guarda el tipo de vehículo: actualízalo y vuelve a elegirlo."))
-                        continue
+                        if let otro = try await paraServidorAntiguo(cambio, cliente: cliente, hoy: hoy) {
+                            try await subir(otro, cliente: cliente, hoy: hoy)
+                            if case .avisoHecho = cambio { continue }
+                            resultado.problemas.append(Problema(
+                                descripcion: cambio.descripcion,
+                                motivo: "Tu servidor es antiguo y no guarda el tipo de vehículo: actualízalo y vuelve a elegirlo."))
+                            continue
+                        }
                     } catch let otro as ErrorAPI where otro.esDefinitivo {
                         // Tampoco así: el motivo es el primero.
                     } catch {
@@ -70,6 +74,21 @@ public enum Sincronizacion {
             resultado.error = (error as? ErrorAPI) ?? .respuestaRara
         }
         return resultado
+    }
+
+    /// El mismo cambio sin lo que un servidor antiguo no conoce, o `nil` si no lleva nada de eso.
+    private static func paraServidorAntiguo(_ cambio: Cambio, cliente: ClienteAPI,
+                                            hoy: FechaDia) async throws -> Cambio? {
+        guard case .avisoHecho(let id, var hecho) = cambio else { return cambio.sinTipoDeVehiculo }
+        guard let unidad = hecho.unidadDistancia else { return nil }
+        // Sin la unidad, el servidor da los km por buenos en la que tenga ahora el aviso, que pudo cambiar desde que se
+        // apuntó: hay que preguntársela y pasarlos a ella.
+        guard let actual = try await cliente.avisos(hoy: hoy).first(where: { $0.id == id })?.unidadDistancia else {
+            throw ErrorAPI.noEncontrado
+        }
+        hecho.odometro = hecho.odometro.map { Distancia.convertir($0, de: unidad, a: actual) }
+        hecho.unidadDistancia = nil
+        return .avisoHecho(id, hecho)
     }
 
     static func subir(_ cambio: Cambio, cliente: ClienteAPI, hoy: FechaDia) async throws {
