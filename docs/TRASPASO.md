@@ -29,6 +29,10 @@ siguiente (último usado: 29).
 7. **Probar el OCR del móvil con tickets reales** de taller y gasolinera (sin subirlos al repositorio) antes de
    prometerlo como lo que diferencia el producto.
 8. **Precios de los planes de pago** y diseño del acceso remoto con túnel. No antes de tener la primera versión.
+26. **Publicar las apps en Google Play y App Store**. Fichas, formularios y lo que falta en
+    [`tiendas.md`](tiendas.md); política de privacidad en [`privacidad.md`](privacidad.md). La app ya está creada en
+    Play Console (18-dic, `io.github.javtolt.systauto`). Bloquean la publicación (borrar la cuenta ya está en las dos apps):
+    servidor de demostración, prueba cerrada de 14 días con 12 personas, firma, icono de iPhone y capturas.
 11. **API en OpenAPI y web estática**: describir la API en un archivo OpenAPI (fuente de los clientes de la web y
     las apps) y que el servidor sirva la web de SvelteKit. Llega con las primeras rutas de producto.
 17. **Documentos (facturas, tickets, papeles del coche)**: tabla `documentos`, subida, descarga, tipo comprobado

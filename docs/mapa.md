@@ -62,6 +62,8 @@ mueve o renombra algo importante.
 - `LICENSE-EXCEPCION-MLKIT.md`: permiso adicional de la AGPL para enlazar Google ML Kit (OCR de Android).
 - `docs/CLA.md`: acuerdo de licencia de colaborador. `docs/consejo-alcance-v1.md`: consejo sobre el alcance de la
   primera versión.
+- `docs/tiendas.md`: fichas de Google Play y App Store, respuestas de sus formularios y lo que falta para
+  publicar; `docs/tiendas/` sus imágenes y el script que enmarca las capturas. `docs/privacidad.md`: política de privacidad de las apps (se enlaza desde las tiendas).
 - `docs/repostaje-con-fotos.md`: repostaje con fotos (surtidor, ticket, cuadro) y cálculo del consumo.
 - `docs/neon.md`: base de pruebas alojada y cómo se configura su secreto.
 
