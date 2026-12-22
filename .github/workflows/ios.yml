@@ -39,3 +39,10 @@ jobs:
           xcodebuild build -project Systauto.xcodeproj -scheme Systauto
           -destination 'generic/platform=iOS Simulator'
           CODE_SIGNING_ALLOWED=NO
+      # Igual que la que se sube a la App Store (tienda-ios.yml), pero sin firmar.
+      - name: Compilar la app (iPhone de verdad, versión de publicación, sin firmar)
+        working-directory: ios
+        run: >-
+          xcodebuild archive -project Systauto.xcodeproj -scheme Systauto
+          -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Systauto.xcarchive"
+          CODE_SIGNING_ALLOWED=NO

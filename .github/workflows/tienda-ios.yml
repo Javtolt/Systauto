@@ -1,0 +1,57 @@
+name: Tienda iPhone
+
+# Compila la app, la firma en la nube de Apple y la sube a App Store Connect (TestFlight). Solo a mano y desde
+# `main` («Run workflow»). No la envía a revisión ni la publica. Secretos: APPLE_EQUIPO (Team ID) y una clave de la
+# API de App Store Connect con acceso «Administrador», que es lo que pide Apple para firmar en la nube:
+# APPLE_API_CLAVE (contenido del .p8), APPLE_API_CLAVE_ID y APPLE_API_EMISOR.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: tienda-ios
+
+permissions:
+  contents: read
+
+jobs:
+  subir:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode 26 o posterior (lo exige la App Store)
+        run: |
+          xcodebuild -version
+          [ "$(xcodebuild -version | awk 'NR==1{print int($2)}')" -ge 26 ]
+      - name: Pruebas del núcleo
+        working-directory: ios/SystautoKit
+        run: swift test
+      # Sin firmar: así no se crea un certificado de desarrollo en cada ejecución. Firma el paso siguiente.
+      - name: Compilar
+        working-directory: ios
+        run: >-
+          xcodebuild archive -project Systauto.xcodeproj -scheme Systauto
+          -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Systauto.xcarchive"
+          CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }}
+      - name: Firmar y subir
+        working-directory: ios
+        env:
+          EQUIPO: ${{ secrets.APPLE_EQUIPO }}
+          CLAVE: ${{ secrets.APPLE_API_CLAVE }}
+          CLAVE_ID: ${{ secrets.APPLE_API_CLAVE_ID }}
+          EMISOR: ${{ secrets.APPLE_API_EMISOR }}
+        run: |
+          if [ -z "$EQUIPO" ] || [ -z "$CLAVE" ] || [ -z "$CLAVE_ID" ] || [ -z "$EMISOR" ]; then
+            echo "::error::Faltan los secretos de Apple (ver ios/README.md)"; exit 1
+          fi
+          (umask 077 && printf '%s\n' "$CLAVE" > "$RUNNER_TEMP/clave.p8")
+          cp ExportOptions.plist "$RUNNER_TEMP/opciones.plist"
+          plutil -insert teamID -string "$EQUIPO" "$RUNNER_TEMP/opciones.plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Systauto.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/opciones.plist" -exportPath "$RUNNER_TEMP/salida" \
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/clave.p8" \
+            -authenticationKeyID "$CLAVE_ID" -authenticationKeyIssuerID "$EMISOR"
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/clave.p8"

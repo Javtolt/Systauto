@@ -3,6 +3,10 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// Firma de la versión de Google Play: la clave de subida nunca está en el repositorio, llega por variables de entorno
+// (.github/workflows/tienda-android.yml). Sin ellas, la versión de publicación compila igual, pero sin firmar.
+val claveSubida: String? = System.getenv("SYSTAUTO_CLAVE_SUBIDA")
+
 android {
     namespace = "io.github.javtolt.systauto"
     compileSdk = 37
@@ -12,14 +16,28 @@ android {
         applicationId = "io.github.javtolt.systauto"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
+        // Google Play no admite repetir número: la CI pone el suyo, que siempre sube.
+        versionCode = System.getenv("SYSTAUTO_NUMERO_VERSION")?.toInt() ?: 1
         versionName = "0.1.0"
         // Solo para las capturas de las tiendas (androidTest/Capturas.kt), no hay más pruebas en el móvil.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (claveSubida != null) {
+            create("subida") {
+                storeFile = file(claveSubida)
+                storeType = "PKCS12"
+                storePassword = System.getenv("SYSTAUTO_CLAVE_SUBIDA_CONTRASENA")
+                keyAlias = "subida"
+                keyPassword = System.getenv("SYSTAUTO_CLAVE_SUBIDA_CONTRASENA")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("subida")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

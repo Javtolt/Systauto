@@ -32,7 +32,9 @@ siguiente (último usado: 31).
 26. **Publicar las apps en Google Play y App Store**. Fichas, formularios y lo que falta en
     [`tiendas.md`](tiendas.md); política de privacidad en [`privacidad.md`](privacidad.md). La app ya está creada en
     Play Console (18-dic, `io.github.javtolt.systauto`). Bloquean la publicación (borrar la cuenta ya está en las dos apps):
-    servidor de demostración, prueba cerrada de 14 días con 12 personas, firma, icono de iPhone y capturas.
+    servidor de demostración (punto 20), prueba cerrada de 14 días con 12 personas y capturas de iPhone. La subida a la
+    prueba interna de Play y a TestFlight está preparada (`tienda-android.yml` y `tienda-ios.yml`); faltan los secretos
+    y crear la app en App Store Connect ([pasos](tiendas.md#subir-una-versión)).
 11. **Web** ([`web/`](../web/README.md)): ya se ven vehículos, gasto, avisos, consumo y apuntes dentro de Home Assistant.
     Lleva el diseño S (cuadro con aguja y piezas que se gastan). Falta: añadir, cambiar y borrar; servirla también sin Home
     Assistant (Docker: la imagen de `servidor/` no la lleva); y describir la API en OpenAPI, de donde saldrán los tipos

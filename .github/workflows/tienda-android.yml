@@ -1,0 +1,52 @@
+name: Tienda Android
+
+# Genera el .aab firmado para Google Play. Solo a mano y desde `main` («Run workflow»). No publica nada: deja el
+# archivo como artefacto y se sube en Play Console. Secretos (la clave se crea con android/crear-clave-subida.sh):
+# ANDROID_CLAVE_SUBIDA (archivo .p12 en base64) y ANDROID_CLAVE_SUBIDA_CONTRASENA.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: tienda-android
+
+permissions:
+  contents: read
+
+jobs:
+  compilar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew -p nucleo test --no-daemon
+      - name: Compilar y firmar
+        env:
+          CLAVE: ${{ secrets.ANDROID_CLAVE_SUBIDA }}
+          SYSTAUTO_CLAVE_SUBIDA_CONTRASENA: ${{ secrets.ANDROID_CLAVE_SUBIDA_CONTRASENA }}
+          SYSTAUTO_NUMERO_VERSION: ${{ github.run_number }}
+        run: |
+          if [ -z "$CLAVE" ] || [ -z "$SYSTAUTO_CLAVE_SUBIDA_CONTRASENA" ]; then
+            echo "::error::Faltan los secretos de la firma (ver android/README.md)"; exit 1
+          fi
+          export SYSTAUTO_CLAVE_SUBIDA="$RUNNER_TEMP/subida.p12"
+          (umask 077 && printf '%s' "$CLAVE" | base64 -d > "$SYSTAUTO_CLAVE_SUBIDA")
+          ./gradlew :app:bundleRelease --no-daemon
+          jarsigner -verify app/build/outputs/bundle/release/app-release.aab | grep 'jar verified'
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/subida.p12"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: systauto-play-${{ github.run_number }}
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 30

@@ -59,3 +59,5 @@ versión de las tiendas solo admite HTTPS; desde casa, con los certificados de T
 
 La CI (`.github/workflows/android.yml`) pasa las pruebas, compila, pasa lint y deja el APK de depuración como
 artefacto de la ejecución durante 7 días.
+
+Para Google Play, el workflow **Tienda Android** genera el `.aab` firmado ([pasos](../docs/tiendas.md#subir-una-versión)).

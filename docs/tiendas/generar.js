@@ -10,11 +10,11 @@ const icono = (size, vb="14 14 80 80") => `<svg xmlns="http://www.w3.org/2000/sv
 <circle cx="66.7" cy="45.3" r="4.5" fill="#0E7C6B"/></svg>`;
 const font = `font-family: Roboto, 'Noto Sans', system-ui, sans-serif;`;
 const capturas = [
-  ['1-vehiculos.png', 'Todos tus vehículos,<br>al día', false],
-  ['2-ficha.png', 'El consumo real,<br>de lleno a lleno', false],
+  ['1-vehiculos.png', 'Todo tu garaje,<br>de un vistazo', false],
+  ['2-ficha-oscuro.png', 'Sabe qué toca<br>y cuándo', true],
   ['3-repostaje-ticket.png', 'Una foto al ticket<br>y listo', false],
-  ['4-repostaje-lleno.png', 'Repostar<br>en segundos', false],
-  ['2-ficha-oscuro.png', 'También<br>en modo oscuro', true],
+  ['5-lo-mas-urgente.png', 'Que no se te<br>pase nada', false],
+  ['1-vehiculos-oscuro.png', 'También<br>en modo oscuro', true],
 ];
 (async () => {
   const b = await chromium.launch();
