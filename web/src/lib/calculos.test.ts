@@ -46,11 +46,11 @@ test('el gasto es solo de este mes, por partes y sin mezclar monedas', () => {
     registro({ fecha: '2025-12-31', importe_centimos: 5, moneda: 'EUR' }),
     registro({ fecha: '2025-01-02', importe_centimos: 5, moneda: 'EUR' })
   ];
-  assert.deepEqual(c.gastoDelMes(lista, 'EUR', '2026-01-15'), [
+  assert.deepEqual(c.gastoDelMes(lista, 'EUR', '2026-01'), [
     { moneda: 'EUR', total: 30, mantenimiento: 20, combustible: 10, otros: 0 },
     { moneda: 'USD', total: 999, mantenimiento: 0, combustible: 0, otros: 999 }
   ]);
-  assert.equal(c.gastoDelMes([], 'EUR', '2026-01-15')[0]!.total, 0);
+  assert.equal(c.gastoDelMes([], 'EUR', '2026-01')[0]!.total, 0);
 });
 
 test('cada aviso lleva su pieza', () => {
@@ -113,4 +113,30 @@ test('el detalle no repite el nombre', () => {
   assert.equal(c.detalleVehiculo(v), null);
   assert.equal(c.detalleVehiculo({ ...v, anio: 2010 }), '2010');
   assert.equal(c.detalleVehiculo({ ...v, nombre: 'Coche de casa' }), 'Marca uno');
+});
+
+test('el gasto del último año no cuenta el mismo día del año pasado ni lo futuro', () => {
+  const en = (fecha: string) => registro({ fecha, importe_centimos: 1, moneda: 'EUR' });
+  const lista = [en('2025-12-22'), en('2025-12-23'), en('2026-12-22'), en('2026-12-23')];
+  assert.equal(c.gastoDelAnio(lista, 'EUR', '2026-12-22')[0]!.total, 2);
+});
+
+test('los últimos meses cruzan el año y no se saltan febrero', () => {
+  assert.deepEqual(c.ultimosMeses('2026-03-31', 4), ['2025-12', '2026-01', '2026-02', '2026-03']);
+});
+
+test('se dice cuándo toca y cada cuánto', () => {
+  const a = aviso({ proxima_fecha: '2027-01-03', proximo_odometro: 150_000, cada_meses: 12, cada_distancia: 15_000 });
+  assert.equal(c.cuandoToca(a), '3 ene 2027 o 150.000 km');
+  assert.equal(c.cadaCuanto(a), 'Cada 1 año o 15.000 km');
+  assert.equal(c.cadaCuanto(aviso({ cada_meses: 6 })), 'Cada 6 meses');
+  assert.equal(c.cadaCuanto(aviso({})), '');
+});
+
+test('buscar no mira tildes ni mayúsculas', () => {
+  const lista = [registro({ titulo: 'Batería nueva' }), registro({ proveedor: 'Taller Sur' }), registro({ tipo: 'repostaje' })];
+  assert.equal(c.buscar(lista, ' BATERIA ').length, 1);
+  assert.equal(c.buscar(lista, 'sur').length, 1);
+  assert.equal(c.buscar(lista, 'repos').length, 1);
+  assert.equal(c.buscar(lista, '').length, 3);
 });
