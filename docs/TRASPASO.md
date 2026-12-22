@@ -48,11 +48,32 @@ siguiente (último usado: 29).
     prueba para revisar una app que necesita servidor. Pequeño, público, con datos inventados y en un plan gratis.
     Antes de subir la primera app.
 21. **API para la copia sin conexión de las apps**: pedir «lo que ha cambiado desde X» (por `actualizado_en` o un
-    contador) y saber **qué se ha borrado** (hoy se borra la fila y el móvil no se enteraría: hace falta guardar los
-    borrados o una marca), además de decidir qué documentos se guardan en el móvil. Antes de empezar las apps.
-22. **Repostaje con fotos en las apps** (surtidor o ticket + cuadro, y «¿has llenado?»): diseño y puntos débiles
-    en [`repostaje-con-fotos.md`](repostaje-con-fotos.md). El cálculo del consumo ya está en el servidor. Falta: la
-    pantalla en las dos apps, y la lectura con el OCR del móvil (después del punto 7). El trip va como alternativa (decidido el 18-dic).
+    contador) y saber **qué se ha borrado** (hace falta guardar los borrados o una marca), además de decidir qué
+    documentos se guardan en el móvil. Ya no bloquea: la app de iPhone descarga todo en cada sincronización y así
+    se entera de lo borrado ([`sincronizacion-apps.md`](sincronizacion-apps.md)); esto es para bajar solo lo nuevo
+    cuando haya muchos datos.
+22. **Repostaje con fotos en Android** (surtidor o ticket + cuadro, y «¿has llenado?»): diseño y puntos débiles
+    en [`repostaje-con-fotos.md`](repostaje-con-fotos.md). En iPhone ya está la pantalla y la lectura con Vision
+    (`ios/Systauto/Repostaje.swift`, reglas en `ios/SystautoKit/Sources/SystautoKit/Lectura.swift`); falta Android y
+    afinar las reglas con fotos reales (punto 7). El trip va como alternativa (decidido el 18-dic).
+23. **App de iPhone: lo que falta para probarla en serio y publicarla** ([`ios/README.md`](../ios/README.md)):
+    - Probarla en un iPhone de verdad contra el servidor de casa (Javier): entrar, apuntar sin conexión, volver a
+      casa y ver que sube; repostaje con fotos reales de tickets y del cuadro.
+    - Guardar las fotos del repostaje como documentos cuando exista el punto 17 (hoy solo se leen y se descartan).
+    - Diseño «E · Limpia» aplicado ([`diseno-apps.md`](diseno-apps.md)). Falta la foto opcional del vehículo en la
+      tarjeta, cuando el servidor la guarde, y pulir el icono (hoy es el boceto de la guía).
+    - Equipo de firma y ficha de la App Store (necesita el servidor de demostración, punto 20). El identificador ya
+      es el definitivo, `io.github.javtolt.systauto` (decidido el 18-dic).
+    - Avisar dentro de los formularios si no se pudo guardar en el iPhone (hoy el formulario no se cierra y el
+      aviso sale en la lista de vehículos; solo pasa con el disco lleno).
+    - Compartir vehículos y exportar los datos: ya están en la API, falta ponerlos en la app. Borrar la cuenta ya
+      está en Ajustes (pide la contraseña y borra también la copia del iPhone).
+    - Pasar la app a Swift 6 estricto (hoy el núcleo ya lo está; la app compila en modo Swift 5).
+    - Crear la primera cuenta desde la app (hoy se crea desde la API o la web).
+27. **«Hecho» de un aviso que no se pueda repetir encima de una edición posterior** (servidor, `avisos.rs`): si el
+    móvil manda «hecho», la respuesta se pierde y antes del reintento alguien cambia el aviso en la web, el
+    reintento recalcula y pisa ese cambio. Arreglo: un id de operación que el servidor recuerde (o una versión del
+    aviso como condición). Poco probable con un solo usuario; afecta a iPhone y Android a la vez.
 28. **Límites que faltan antes del alojado**: tope de altas cuando el registro está abierto, y llevar el límite de
     intentos (hoy en memoria, por proceso) a la base si el alojado corre con varios procesos. Si la única cuenta
     de administración se borra, la instalación se queda sin ella: decidir qué hacer cuando la administración sirva
@@ -83,6 +104,9 @@ de Home Assistant), de pago alojada. Sin facturación: solo guarda facturas y ti
   importe en céntimos con moneda, distancia y cantidad con su unidad) y `avisos` (por fecha, por distancia o lo
   que llegue antes, con repetición; cubre ITV, seguro e impuesto). El estado de cada aviso (vencido, pronto, al
   día) se calcula con la lectura más alta del vehículo. Mismos permisos que el vehículo, con sus pruebas.
+- App de iPhone (18-dic): Swift y SwiftUI en `ios/`, con un núcleo sin interfaz (`SystautoKit`) probado en Linux y
+  contra el servidor de verdad. Vehículos, registros, avisos, consumo y repostaje con fotos (OCR con Vision en el
+  propio iPhone); copia completa sin conexión y sincronización «manda el servidor» ([`sincronizacion-apps.md`](sincronizacion-apps.md)).
 - Lo siguiente: los documentos (punto 17).
 
 ## Dónde se trabaja
