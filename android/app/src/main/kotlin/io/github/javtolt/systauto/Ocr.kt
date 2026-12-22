@@ -66,7 +66,16 @@ object Ocr {
     }
 
     /** Borra las fotos temporales: no se guardan hasta que existan los documentos (punto 17 del traspaso). */
-    fun borrarFotos(context: Context) {
-        File(context.cacheDir, "fotos").listFiles()?.forEach { it.delete() }
+    fun borrarFotos(context: Context) = borrarFotos(context, hasta = Long.MAX_VALUE)
+
+    /**
+     * Borra las que quedaran de otra vez, al abrir la app. Las recientes no: si Android cerró la app con la cámara
+     * abierta, la foto recién hecha es la que la pantalla está a punto de leer.
+     */
+    fun borrarFotosViejas(context: Context) =
+        borrarFotos(context, hasta = System.currentTimeMillis() - 60 * 60 * 1000)
+
+    private fun borrarFotos(context: Context, hasta: Long) {
+        File(context.cacheDir, "fotos").listFiles()?.forEach { if (it.lastModified() <= hasta) it.delete() }
     }
 }

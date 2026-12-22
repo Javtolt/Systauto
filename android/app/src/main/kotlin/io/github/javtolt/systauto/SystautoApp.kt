@@ -85,7 +85,7 @@ class Contenedor(private val app: Application) {
 
     init {
         // Fotos de la cámara que quedaran de una vez anterior (la app se cerró a mitad).
-        Ocr.borrarFotos(app)
+        Ocr.borrarFotosViejas(app)
         val servidor = guarda.servidor
         val token = guarda.token
         val cuentaId = guarda.cuentaId
