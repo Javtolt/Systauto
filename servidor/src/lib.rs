@@ -1,12 +1,14 @@
 //! Servidor de Systauto: API y, más adelante, la web estática.
 
 pub mod auth;
+pub mod avisos;
 pub mod compartir;
 pub mod config;
 pub mod cuentas;
 pub mod db;
 pub mod error;
 pub mod limites;
+pub mod registros;
 pub mod salud;
 pub mod vehiculos;
 
@@ -54,6 +56,21 @@ pub fn app(estado: Estado) -> Router {
             "/vehiculos/{id}",
             get(vehiculos::ver).put(vehiculos::cambiar).delete(vehiculos::borrar),
         )
+        .route(
+            "/vehiculos/{id}/registros",
+            get(registros::listar).post(registros::crear),
+        )
+        .route(
+            "/registros/{id}",
+            get(registros::ver).put(registros::cambiar).delete(registros::borrar),
+        )
+        .route("/avisos", get(avisos::listar_todos))
+        .route("/vehiculos/{id}/avisos", get(avisos::listar).post(avisos::crear))
+        .route(
+            "/avisos/{id}",
+            get(avisos::ver).put(avisos::cambiar).delete(avisos::borrar),
+        )
+        .route("/avisos/{id}/hecho", post(avisos::hecho))
         .route(
             "/vehiculos/{id}/invitaciones",
             post(compartir::invitar).delete(compartir::anular_invitaciones),

@@ -13,6 +13,8 @@ digital de facturas y tickets.
 - Facturas y tickets guardados y leídos con OCR.
 - Kilómetros y trayectos desde [Traccar](https://www.traccar.org/), si lo usas.
 
+Cómo encajan las piezas (web, apps, Home Assistant, sin conexión), con dibujos: [`docs/como-funciona.md`](docs/como-funciona.md).
+
 ## Licencia
 
 [GNU AGPL-3.0](LICENSE). Si ofreces Systauto modificado como servicio a otras personas, tienes que publicar tus
