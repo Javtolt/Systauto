@@ -21,6 +21,7 @@ dependencies {
     api(libs.serializacion.json)
     api(libs.corrutinas.core)
     api(libs.okhttp)
+    implementation(libs.zxing)
     testImplementation(libs.junit)
     testImplementation(libs.corrutinas.test)
 }

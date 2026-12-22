@@ -188,7 +188,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Systauto;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Para leer en el propio iPhone los litros, el importe y los kilómetros de tus fotos. Las fotos no salen del teléfono.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Para leer en el propio iPhone los litros, el importe y los kilómetros de tus fotos, que no salen del teléfono, y para entrar escaneando un QR.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Para leer un ticket que ya tengas en tus fotos.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -217,7 +217,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Systauto;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Para leer en el propio iPhone los litros, el importe y los kilómetros de tus fotos. Las fotos no salen del teléfono.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Para leer en el propio iPhone los litros, el importe y los kilómetros de tus fotos, que no salen del teléfono, y para entrar escaneando un QR.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Para leer un ticket que ya tengas en tus fotos.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

@@ -17,8 +17,10 @@ import kotlinx.coroutines.launch
 import systauto.nucleo.AlmacenArchivo
 import systauto.nucleo.ApiCliente
 import systauto.nucleo.Cambio
+import systauto.nucleo.CodigoQr
 import systauto.nucleo.Credenciales
 import systauto.nucleo.FalloApi
+import systauto.nucleo.NuevaSesion
 import systauto.nucleo.Repositorio
 import systauto.nucleo.Vehiculo
 import java.io.File
@@ -83,7 +85,7 @@ class Contenedor(private val app: Application) {
 
     init {
         // Fotos de la cámara que quedaran de una vez anterior (la app se cerró a mitad).
-        Ocr.borrarFotos(app)
+        Ocr.borrarFotosViejas(app)
         val servidor = guarda.servidor
         val token = guarda.token
         val cuentaId = guarda.cuentaId
@@ -120,7 +122,18 @@ class Contenedor(private val app: Application) {
         val api = api(servidor)
         val credenciales = Credenciales(email.trim(), contrasena)
         if (crearCuenta) api.crearCuenta(credenciales)
-        val sesion = api.iniciarSesion(credenciales)
+        usarSesion(api, api.iniciarSesion(credenciales), soloMismaCuenta)
+    }
+
+    /** Entra con el QR de «Conectar un móvil» de la web. Lo demás, igual que con correo y contraseña. */
+    suspend fun entrarConQr(qr: CodigoQr, soloMismaCuenta: Boolean) {
+        val api = api(qr.servidor)
+        // Antes de gastar el código: con otro servidor no puede ser la misma cuenta.
+        if (soloMismaCuenta && guarda.servidor != api.base.toString()) throw OtraCuenta()
+        usarSesion(api, api.canjearCodigo(qr.codigo), soloMismaCuenta)
+    }
+
+    private suspend fun usarSesion(api: ApiCliente, sesion: NuevaSesion, soloMismaCuenta: Boolean) {
         val cuenta = api.yo(sesion.token)
         val actual = _repo.value
         val mismaCuenta = actual != null && guarda.servidor == api.base.toString() && guarda.cuentaId == cuenta.id

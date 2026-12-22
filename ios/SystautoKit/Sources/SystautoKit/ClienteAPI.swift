@@ -122,6 +122,12 @@ public struct ClienteAPI: Sendable {
         return try await pedir("POST", "sesiones", cuerpo: Credenciales(email: email, contrasena: contrasena))
     }
 
+    /// Cambia el código del QR de la web por una sesión. Gastado o caducado responde `noValida`.
+    public func canjear(codigo: String) async throws -> NuevaSesion {
+        struct Canje: Encodable { let codigo: String }
+        return try await pedir("POST", "vinculos/canjear", cuerpo: Canje(codigo: codigo))
+    }
+
     public func cerrarSesion() async throws {
         let _: Vacio = try await pedir("DELETE", "sesiones/actual")
     }

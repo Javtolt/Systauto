@@ -12,6 +12,8 @@ tienen que cumplir esto mismo y tener pruebas equivalentes. En iPhone vive en
 - Los **problemas**: cambios que el servidor rechazó, para enseñárselos al usuario.
 - La copia lleva **de quién es** (servidor y correo). Si al abrir o al entrar no coincide con la sesión, se borra
   sin enseñarla ni subir sus cambios.
+- Entrar con el QR sigue las mismas reglas. Si es para volver a entrar, no vale otro servidor ni otra cuenta, y se
+  comprueba el servidor antes de gastar el código.
 - El token de sesión va aparte, en el almacén seguro del sistema (Llavero en iPhone), nunca en la copia.
 
 ## Al cambiar algo
