@@ -28,6 +28,7 @@ mueve o renombra algo importante.
   - `src/vehiculos.rs`: vehículos y la regla de permisos (`sql_permiso!`), que reutilizará todo lo que cuelgue de
     un vehículo. `src/error.rs`: errores de la API.
   - `src/registros.rs`: registros de un vehículo (gastos, mantenimiento, repostajes, lecturas de km).
+  - `src/importar.rs`: importar muchos registros de una vez, listar las importaciones y deshacerlas.
   - `src/avisos.rs`: avisos por fecha o distancia, su estado (`calcular_estado`) y «hecho».
   - `src/consumo.rs`: consumo de lleno a lleno a partir de los repostajes (`calcular`).
   - `src/archivos.rs`: almacén de archivos (carpeta `SYSTAUTO_ALMACEN`), URL firmadas de descarga, y comprobar,
@@ -44,6 +45,8 @@ mueve o renombra algo importante.
   (ventana común: guardar, fallos y confirmar un borrado), `Campo.svelte`, `Opciones.svelte`, `FormVehiculo.svelte`,
   `FormRegistro.svelte`, `FormAviso.svelte` y `FormHecho.svelte`, `Gasto.svelte` (gasto por meses), `Apuntes.svelte` (historial con filtro y buscador), `ConectarMovil.svelte` y
   `vincular.ts` (QR para el móvil) y `src/routes/` (pantallas).
+  `src/lib/importar/`: `archivo.ts` (leer .xlsx y CSV en el navegador), `filas.ts` (qué es cada columna, fechas, importes, tipo y
+  repetidas; pruebas en `importar.test.ts`), `Importar.svelte` (pantalla) y `Hechas.svelte` (deshacer).
 - `ios/`: app de iPhone ([README](../ios/README.md)).
   - `SystautoKit/`: paquete de Swift sin interfaz (se prueba en Linux). `Modelos.swift` (lo que da y recibe la
     API), `ClienteAPI.swift` (rutas y errores; `DireccionServidor` exige HTTPS), `Copia.swift` (copia local, cola de

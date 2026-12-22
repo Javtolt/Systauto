@@ -268,6 +268,12 @@ const monedaDe = (celda: Celda): string | null => {
   return SIMBOLOS.find(([s]) => s.test(t))?.[1] ?? null;
 };
 
+/** La moneda de los símbolos de una columna, si todos dicen la misma. */
+export function monedaDeColumna(celdas: Celda[]): string | null {
+  const vistas = new Set(celdas.map(monedaDe).filter((m) => m !== null));
+  return vistas.size === 1 ? [...vistas][0]! : null;
+}
+
 // --- Tipo de apunte ---
 
 const PALABRAS: [Tipo, RegExp][] = [
