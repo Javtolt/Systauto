@@ -114,6 +114,7 @@ fun PantallaVehiculo(id: String, vista: Vista, acciones: Acciones) {
         }
         Scaffold(
             containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onBackground,
             topBar = {
                 TopAppBar(
                     title = {},

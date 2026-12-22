@@ -128,6 +128,10 @@ class PiezasTest {
         assertEquals(20, c.copy(media = 15.0).escala)
         assertEquals(50, c.copy(ultimo = 80.0).escala)
         assertEquals(30, c.copy(unidad = "kwh", ultimo = 18.0).escala)
+        // Un híbrido enchufable con dos el mismo día: vale el que llega después.
+        val mismoDia = listOf(tramo("2026-10-05", 6.0), tramo("2026-10-05", 18.0, "kwh"))
+        assertEquals("kwh", ResumenConsumo.de(Consumo(mismoDia))!!.unidad)
+        assertEquals("l", ResumenConsumo.de(Consumo(mismoDia.reversed()))!!.unidad)
         assertNull(ResumenConsumo.de(Consumo()))
         assertNull(ResumenConsumo.de(null))
     }

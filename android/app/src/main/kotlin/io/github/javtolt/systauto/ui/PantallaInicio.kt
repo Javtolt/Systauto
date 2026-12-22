@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,7 +69,6 @@ import systauto.nucleo.restosDe
 import systauto.nucleo.vehiculoMasUrgente
 import java.time.LocalDate
 import java.time.format.TextStyle
-import java.util.Locale
 
 /**
  * El garaje: el vehículo elegido en grande, en un cuadro de instrumentos, y los demás en filas. Tocar una fila lo pone
@@ -88,6 +88,7 @@ fun PantallaInicio(vista: Vista, acciones: Acciones) {
     Scaffold(
         modifier = Modifier.fondoVehiculo(color),
         containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             TopAppBar(
                 title = { Text("Garaje", style = MaterialTheme.typography.headlineLarge) },
@@ -384,7 +385,7 @@ private fun GastoDelMes(datos: Copia, hoy: LocalDate) {
                         Column(Modifier.weight(1f)) {
                             if (i == 0) {
                                 Text(
-                                    hoy.month.getDisplayName(TextStyle.FULL, Locale.getDefault()).replaceFirstChar { it.uppercase() },
+                                    hoy.month.getDisplayName(TextStyle.FULL, LocalConfiguration.current.locales[0]).replaceFirstChar { it.uppercase() },
                                     style = MaterialTheme.typography.labelLarge,
                                 )
                                 if (datos.vehiculos.size > 1) {

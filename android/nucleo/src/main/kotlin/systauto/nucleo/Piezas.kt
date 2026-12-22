@@ -141,8 +141,10 @@ data class ResumenConsumo(val unidad: String, val ultimo: Double, val media: Dou
         const val DEPOSITOS = 7
 
         fun de(consumo: Consumo?): ResumenConsumo? {
-            val ultimo = consumo?.tramos?.maxByOrNull { it.hastaFecha } ?: return null
-            val tramos = consumo.tramos.filter { it.unidad == ultimo.unidad }.sortedBy { it.hastaFecha }
+            // El orden es estable: a igual fecha, manda el que llega después, como en iPhone.
+            val orden = consumo?.tramos?.sortedBy { it.hastaFecha } ?: return null
+            val ultimo = orden.lastOrNull() ?: return null
+            val tramos = orden.filter { it.unidad == ultimo.unidad }
             return ResumenConsumo(
                 unidad = ultimo.unidad,
                 ultimo = tramos.last().por100km,

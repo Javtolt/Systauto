@@ -143,7 +143,7 @@ enum Formato {
         case .frenos: "Frenos"
         case .ruedas: "Ruedas"
         case .bateria: "Batería"
-        case .aguja: r.aviso.titulo
+        case .aguja: r.aviso.tipo == .impuesto ? "Impuesto" : r.aviso.titulo
         }
     }
 

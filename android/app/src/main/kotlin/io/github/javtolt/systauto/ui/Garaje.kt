@@ -85,7 +85,7 @@ fun nombreCorto(r: Resto) = when (r.pieza) {
     Pieza.FRENOS -> "Frenos"
     Pieza.RUEDAS -> "Ruedas"
     Pieza.BATERIA -> "Batería"
-    Pieza.AGUJA -> r.aviso.titulo
+    Pieza.AGUJA -> if (r.aviso.tipo == "impuesto") "Impuesto" else r.aviso.titulo
 }
 
 /** Color del plazo sobre el cuadro oscuro. */
