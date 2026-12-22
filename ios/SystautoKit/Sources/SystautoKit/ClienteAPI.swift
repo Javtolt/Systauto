@@ -56,21 +56,23 @@ public struct TransporteURLSession: Transporte {
     let sesion: URLSession
 
     public init(sesion: URLSession? = nil) {
-        if let sesion {
-            self.sesion = sesion
-        } else {
-            let config = URLSessionConfiguration.ephemeral
-            // Tiempos cortos: fuera de casa, mejor saberlo pronto y seguir con la copia local.
-            config.timeoutIntervalForRequest = 15
-            config.timeoutIntervalForResource = 60
-            #if !canImport(FoundationNetworking)
-            config.waitsForConnectivity = false
-            #endif
-            config.urlCache = nil
-            config.httpCookieStorage = nil
-            self.sesion = URLSession(configuration: config, delegate: SinRedirecciones(), delegateQueue: nil)
-        }
+        self.sesion = sesion ?? Self.compartida
     }
+
+    /// Una sola sesión para toda la app. Una `URLSession` con delegado vive (y retiene al delegado) hasta que se
+    /// invalida: crear una por cliente, como antes, dejaba una suelta en cada petición.
+    static let compartida: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        // Tiempos cortos: fuera de casa, mejor saberlo pronto y seguir con la copia local.
+        config.timeoutIntervalForRequest = 15
+        config.timeoutIntervalForResource = 60
+        #if !canImport(FoundationNetworking)
+        config.waitsForConnectivity = false
+        #endif
+        config.urlCache = nil
+        config.httpCookieStorage = nil
+        return URLSession(configuration: config, delegate: SinRedirecciones(), delegateQueue: nil)
+    }()
 
     public func enviar(_ peticion: URLRequest) async throws -> (Data, HTTPURLResponse) {
         try await withCheckedThrowingContinuation { continuacion in

@@ -378,6 +378,10 @@ final class FallosDeAndroidTests: XCTestCase {
         try Data(#"{"pendientes": "de otra versión"}"#.utf8).write(to: almacen.url)
         XCTAssertNil(almacen.leer(dueno: "x"))
         XCTAssertTrue(FileManager.default.fileExists(atPath: carpeta.appendingPathComponent("copia.danada.json").path))
+        // Pero al cerrar sesión o borrar la cuenta se va también: lleva los mismos datos personales.
+        almacen.borrar()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: almacen.apartada.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: almacen.url.path))
     }
 
     func testLoAceptadoSigueVisibleSiSeCortaLaDescarga() async {

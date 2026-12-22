@@ -92,10 +92,12 @@ final class Libreta: ObservableObject {
         await sincronizar()
     }
 
-    /// Cierra la sesión en el servidor (si se llega) y borra del iPhone el token y la copia.
+    /// Borra del iPhone el token y la copia al momento y después, si se llega, cierra la sesión en el servidor. En ese
+    /// orden: sin conexión, esperar al servidor dejaba unos segundos para apuntar cosas que luego se borraban.
     func salir() async {
-        if let cliente { try? await cliente.cerrarSesion() }
+        let anterior = cliente
         olvidarTodo()
+        if let anterior { try? await anterior.cerrarSesion() }
     }
 
     /// Borra la cuenta en el servidor y, solo si el servidor lo confirma, todo lo de este iPhone (copia, cambios sin
@@ -176,9 +178,22 @@ final class Libreta: ObservableObject {
             let resultado = await Sincronizacion.sincronizar(pendientes: enviando, cliente: cliente, hoy: hoy,
                                                              cuenta: copia.cuenta?.id)
             guard generacion == miGeneracion,
-                  copia.dueno == Copia.dueno(servidor: cliente.servidor, email: email) else { return }
+                  copia.dueno == Copia.dueno(servidor: cliente.servidor, email: email) else {
+                // Ha cambiado la sesión mientras tanto. Si la nueva pidió sincronizar (y esperaba a esta), se lanza
+                // ahora para ella, cuando esta ya ha terminado.
+                if repetirSincronizacion {
+                    repetirSincronizacion = false
+                    Task { await sincronizar() }
+                }
+                return
+            }
             copia.integrar(resultado, hoy: hoy)
-            guardar()
+            if !guardar() {
+                // Lo subido ya está en el servidor; si no se guarda, al abrir la app se volvería a mandar (sin
+                // duplicar: las altas y cambios se repiten igual). Se avisa para que se libere espacio.
+                aviso = "No se ha podido guardar en el iPhone. ¿Queda espacio libre?"
+                return
+            }
             switch resultado.error {
             case nil:
                 aviso = nil

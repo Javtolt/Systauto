@@ -1,11 +1,11 @@
 # Traspaso
 
-Documento para retomar el proyecto sin contexto previo. Actualizado el **18-dic-2026**.
+Documento para retomar el proyecto sin contexto previo. Actualizado el **22-dic-2026**.
 
 ## Lo que falta — empezar por aquí
 
 Lista numerada. Al terminar algo, se quita en la misma PR. Los números no se reutilizan: lo nuevo lleva el
-siguiente (último usado: 29).
+siguiente (último usado: 30).
 
 1. **CLA: activar la firma** (Javier). El texto ya está en [`CLA.md`](CLA.md), pendiente de que lo mire un abogado
    (junto con el permiso adicional para ML Kit, [`LICENSE-EXCEPCION-MLKIT.md`](../LICENSE-EXCEPCION-MLKIT.md))
@@ -106,6 +106,9 @@ siguiente (último usado: 29).
     intentos (hoy en memoria, por proceso) a la base si el alojado corre con varios procesos. Si la única cuenta
     de administración se borra, la instalación se queda sin ella: decidir qué hacer cuando la administración sirva
     para algo.
+30. **Repostaje del iPhone con otras unidades y monedas** (`ios/Systauto/Repostaje.swift`): hoy da por hecho
+    litros (o kWh si el vehículo es eléctrico) y euros. Falta elegir galones y usar la moneda de la cuenta, como
+    en el formulario normal de registros. Salió en la revisión a mano del 22-dic; es una función, no un fallo.
 
 ## Qué es
 

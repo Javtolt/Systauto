@@ -85,7 +85,10 @@ struct FormRegistro: View {
     private var kmValido: Bool { Formato.limpio(km) == nil ? tipo != .lectura : Numeros.kilometros(km) != nil }
     private var importeValido: Bool { Formato.limpio(importe) == nil || Numeros.centimos(importe) != nil }
     private var cantidadValida: Bool { Formato.limpio(cantidad) == nil || Numeros.milesimas(cantidad).map { $0 > 0 } == true }
-    private var todoValido: Bool { kmValido && importeValido && cantidadValida }
+    private var textosValidos: Bool {
+        Formato.cabe(titulo, en: 200) && Formato.cabe(proveedor, en: 200) && Formato.cabe(notas, en: 5000)
+    }
+    private var todoValido: Bool { kmValido && importeValido && cantidadValida && textosValidos }
 
     private func cargar() {
         guard !cargado else { return }

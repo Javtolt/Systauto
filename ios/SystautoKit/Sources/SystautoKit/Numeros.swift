@@ -3,14 +3,19 @@ import Foundation
 /// Números que escribe o lee el usuario, pasados a enteros exactos: importes en céntimos y cantidades en
 /// milésimas. Nunca coma flotante para dinero.
 public enum Numeros {
+    /// Los mismos topes que el servidor (servidor/src/registros.rs): por encima, el número no vale.
+    public static let kmMax = 10_000_000
+    public static let centimosMax = 10_000_000_000
+    public static let milesimasMax = 10_000_000
+
     /// «45,30», «45.30», «45,3 €» o «1.234,56» → 4530 céntimos. Más de dos decimales no es un importe.
     public static func centimos(_ texto: String) -> Int? {
-        entero(texto, decimales: 2)
+        entero(texto, decimales: 2).flatMap { $0 <= centimosMax ? $0 : nil }
     }
 
     /// «38,52» litros → 38520 milésimas. Hasta tres decimales.
     public static func milesimas(_ texto: String) -> Int? {
-        entero(texto, decimales: 3)
+        entero(texto, decimales: 3).flatMap { $0 <= milesimasMax ? $0 : nil }
     }
 
     /// Kilómetros enteros: «123.456», «123 456» o «123456» → 123456.
@@ -28,7 +33,7 @@ public enum Numeros {
         }
         let limpio = grupos.joined()
         guard !limpio.isEmpty, limpio.count <= 8 else { return nil }
-        return Int(limpio)
+        return Int(limpio).flatMap { $0 <= kmMax ? $0 : nil }
     }
 
     /// Pasa un número escrito a entero con `decimales` cifras fijas. Estricto: ante la duda, `nil` (el campo se pone

@@ -360,16 +360,24 @@ struct FormVehiculo: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { cerrar() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Guardar", action: guardar).disabled(Formato.limpio(nombre) == nil || !anioValido)
+                    Button("Guardar", action: guardar).disabled(Formato.limpio(nombre) == nil || !anioValido || !textosValidos)
                 }
             }
             .onAppear(perform: cargar)
         }
     }
 
+    /// Las mismas reglas que el servidor: hasta el año que viene más uno.
     private var anioValido: Bool {
         guard let a = Formato.limpio(anio) else { return true }
-        return Int(a).map { (1886...2100).contains($0) } ?? false
+        let maximo = Calendar.current.component(.year, from: Date()) + 2
+        return Int(a).map { (1886...maximo).contains($0) } ?? false
+    }
+
+    /// Los largos del servidor (la matrícula y el bastidor se miden ya en mayúsculas, como se guardan).
+    private var textosValidos: Bool {
+        Formato.cabe(nombre, en: 100) && Formato.cabe(marca, en: 100) && Formato.cabe(modelo, en: 100)
+            && Formato.cabe(matricula, en: 20, mayusculas: true) && Formato.cabe(bastidor, en: 32, mayusculas: true)
     }
 
     private func cargar() {

@@ -134,7 +134,7 @@ struct Repostaje: View {
     @ViewBuilder private var pasoCuadro: some View {
         Section {
             Button { foto = .cuadro } label: {
-                Label("Hacer la foto", systemImage: "gauge.with.dots.needle.67percent")
+                Label("Hacer la foto", systemImage: "speedometer")
             }
             if usarTrip {
                 CampoNumero(titulo: "Trip", texto: $trip, teclado: .numberPad,
