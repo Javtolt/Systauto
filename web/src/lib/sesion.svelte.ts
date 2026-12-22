@@ -12,7 +12,8 @@ class Sesion {
   datos = $state.raw<Datos | null>(null);
   hoy = $state(hoyLocal());
   error = $state('');
-  cargando = $state(false);
+  /** Token de la carga en curso. Una sesión nueva no espera a la carga que dejó a medias la anterior. */
+  private cargando: string | null = null;
   /** Id del vehículo que ocupa el cuadro grande. No es un secreto: se recuerda en el navegador. */
   elegido = $state(localStorage.getItem(CLAVE_ELEGIDO));
 
@@ -31,8 +32,8 @@ class Sesion {
   /** Vuelve a pedirlo todo. Si algo falla, se queda lo que ya se veía, con el aviso del fallo. */
   async cargar(): Promise<void> {
     const token = this.token;
-    if (!token || this.cargando) return;
-    this.cargando = true;
+    if (!token || this.cargando === token) return;
+    this.cargando = token;
     try {
       const hoy = hoyLocal();
       const datos = await api.cargar(token, hoy);
@@ -46,7 +47,7 @@ class Sesion {
       if (e instanceof api.ErrorApi && e.sinSesion) this.olvidar('La sesión ha caducado. Vuelve a entrar.');
       else this.error = e instanceof api.ErrorApi ? e.message : 'Algo ha fallado. Recarga la página.';
     } finally {
-      this.cargando = false;
+      if (this.cargando === token) this.cargando = null;
     }
   }
 
