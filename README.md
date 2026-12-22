@@ -3,7 +3,7 @@
 Aplicación libre para llevar el mantenimiento de tus vehículos: revisiones, gastos, kilómetros y un almacén
 digital de facturas y tickets.
 
-> **Estado: en desarrollo.** Todavía no hay nada que usar: solo el esqueleto del servidor ([`servidor/`](servidor/README.md)). El plan y lo que falta están en
+> **Estado: en desarrollo.** Todavía no hay una versión estable, solo versiones de prueba del servidor ([`servidor/`](servidor/README.md)), las apps y la app de Home Assistant ([cómo instalarla](home-assistant/systauto/DOCS.md)). El plan y lo que falta están en
 > [`docs/TRASPASO.md`](docs/TRASPASO.md).
 
 ## Qué será

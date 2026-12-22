@@ -22,6 +22,7 @@ mueve o renombra algo importante.
   - `src/auth.rs`: contraseñas (Argon2id), tokens de sesión y el extractor `Sesion` que hace privada una ruta.
   - `src/cuentas.rs`: alta, inicio y cierre de sesión, `GET /api/yo`, borrar la cuenta y exportar sus datos.
   - `src/compartir.rs`: invitaciones de un solo uso y accesos de otros a un vehículo.
+  - `src/ingress.rs` y `src/ingress/`: página dentro de Home Assistant para crear la primera cuenta.
   - `src/limites.rs`: límite de intentos fallidos de contraseña.
   - `src/vehiculos.rs`: vehículos y la regla de permisos (`sql_permiso!`), que reutilizará todo lo que cuelgue de
     un vehículo. `src/error.rs`: errores de la API.
@@ -59,6 +60,9 @@ mueve o renombra algo importante.
     `FotosVehiculo.kt` (preparar la foto del vehículo y su caché) y `ui/` (pantallas en Compose; `Tema.kt` lleva los
     colores y la letra de `docs/diseno-apps.md`; `FotoVehiculo.kt`, la foto de la tarjeta y su menú).
   - `gradle/libs.versions.toml`: versiones de todas las dependencias.
+- `home-assistant/systauto/`: app de Home Assistant. `config.yaml` (versión, puertos, opciones, copia), `Dockerfile`,
+  `iniciar.sh` (arranca y para Postgres y el servidor), `DOCS.md` (instalación y conexión del móvil).
+  `home-assistant/probar.sh` prueba la imagen entera. `repository.yaml`, en la raíz, lo pide Home Assistant.
 - `compose.yaml` + `.env.example`: autoalojado con Docker (servidor + Postgres).
 - `LICENSE-EXCEPCION-MLKIT.md`: permiso adicional de la AGPL para enlazar Google ML Kit (OCR de Android).
 - `docs/CLA.md`: acuerdo de licencia de colaborador. `docs/consejo-alcance-v1.md`: consejo sobre el alcance de la
@@ -78,6 +82,7 @@ mueve o renombra algo importante.
   prueba y emulador). La prueba que recorre la app está en `android/app/src/androidTest/`.
 - `.github/workflows/android.yml`: pruebas del núcleo, compilación, lint y APK de depuración, una vez por PR que toque
   `android/` (etiqueta «compilar» para repetir, también en borrador).
+- `.github/workflows/app-ha.yml`: imagen de la app de Home Assistant: prueba en las PR y publicación a mano desde `main`.
 - `.github/workflows/neon.yml`: arranca `main` contra la base de Neon (al fusionar o a mano).
 - `.github/workflows/revision-ia.yml` + `.github/scripts/revision-ia.py`: revisión de IA de cada PR de una rama
   del repositorio ([ci.md](ci.md)).

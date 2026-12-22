@@ -1,0 +1,8 @@
+# Solo entra en la imagen lo que hace falta.
+*
+!servidor/Cargo.toml
+!servidor/Cargo.lock
+!servidor/src
+!servidor/migrations
+!home-assistant/systauto/iniciar.sh
+!home-assistant/systauto/pg_hba.conf

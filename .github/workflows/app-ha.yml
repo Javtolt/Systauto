@@ -1,0 +1,105 @@
+name: App de Home Assistant
+
+# En una PR que toque home-assistant/: construye la imagen en las dos arquitecturas y la prueba entera (probar.sh). Una
+# vez por PR (ver docs/ci.md); para repetirlo, etiqueta «compilar».
+# Publicar es solo a mano («Run workflow» en main), con la versión de config.yaml, y nunca pisa una ya publicada.
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, labeled]
+    paths:
+      - "home-assistant/**"
+      - "repository.yaml"
+      - ".github/workflows/app-ha.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: app-ha-${{ github.event.pull_request.number || 'publicar' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  IMAGEN: ghcr.io/javtolt/systauto-ha
+
+jobs:
+  probar:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.draft == false &&
+      (github.event.action != 'labeled' || github.event.label.name == 'compilar')
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f home-assistant/systauto/Dockerfile -t systauto-ha:ci .
+      - run: home-assistant/probar.sh systauto-ha:ci
+
+  version:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      version: ${{ steps.leer.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "$CLAVE" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          CLAVE: ${{ github.token }}
+      - id: leer
+        run: |
+          version=$(sed -nE 's/^version: "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' home-assistant/systauto/config.yaml)
+          [ -n "$version" ] || { echo "::error::config.yaml no tiene una versión válida"; exit 1; }
+          if docker manifest inspect "$IMAGEN:$version" >/dev/null 2>&1; then
+            echo "::error::La $version ya está publicada: sube la versión en config.yaml"; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  construir:
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, arch: amd64 }
+          - { runner: ubuntu-24.04-arm, arch: aarch64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      ETIQUETA: ${{ needs.version.outputs.version }}-${{ matrix.arch }}
+      VERSION: ${{ needs.version.outputs.version }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: >-
+          docker build -f home-assistant/systauto/Dockerfile -t "$IMAGEN:$ETIQUETA"
+          --build-arg BUILD_VERSION="$VERSION" --build-arg BUILD_ARCH="$ARCH" .
+      - run: home-assistant/probar.sh "$IMAGEN:$ETIQUETA"
+      - run: echo "$CLAVE" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          CLAVE: ${{ github.token }}
+      - run: docker push "$IMAGEN:$ETIQUETA"
+
+  publicar:
+    needs: [version, construir]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      packages: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - run: echo "$CLAVE" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          CLAVE: ${{ github.token }}
+      # Una sola etiqueta para las dos arquitecturas: es la que pide Home Assistant.
+      - run: docker buildx imagetools create -t "$IMAGEN:$VERSION" "$IMAGEN:$VERSION-amd64" "$IMAGEN:$VERSION-aarch64"

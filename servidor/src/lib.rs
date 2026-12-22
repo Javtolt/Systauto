@@ -9,6 +9,7 @@ pub mod consumo;
 pub mod cuentas;
 pub mod db;
 pub mod error;
+pub mod ingress;
 pub mod limites;
 pub mod registros;
 pub mod salud;
@@ -30,6 +31,8 @@ pub struct Estado {
     pub pool: PgPool,
     /// Si cualquiera puede crearse una cuenta (además de la primera). Cerrado por defecto.
     pub registro_abierto: bool,
+    /// Si la primera cuenta se crea solo desde la página de Home Assistant (`ingress.rs`) y no por la API.
+    pub primera_cuenta_por_ingress: bool,
     /// Cálculos de contraseña (Argon2, unos 19 MB cada uno) que pueden ir a la vez.
     pub calculos_contrasena: Arc<Semaphore>,
     /// Almacén de archivos y firma de sus URL.
@@ -44,10 +47,17 @@ impl Estado {
         Estado {
             pool,
             registro_abierto,
+            primera_cuenta_por_ingress: false,
             calculos_contrasena: Arc::new(Semaphore::new(nucleos.clamp(1, 8))),
             archivos: archivos::Archivos::nuevos(config::MAX_SUBIDA_MB_POR_DEFECTO * 1024 * 1024),
             intentos: Arc::default(),
         }
+    }
+
+    /// La API deja de crear la primera cuenta: solo se puede desde la página de Home Assistant.
+    pub fn con_primera_cuenta_por_ingress(mut self) -> Self {
+        self.primera_cuenta_por_ingress = true;
+        self
     }
 
     /// Cambia el almacén de archivos (sin él, no se pueden subir fotos).
