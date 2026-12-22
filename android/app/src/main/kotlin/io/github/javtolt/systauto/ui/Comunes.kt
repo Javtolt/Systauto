@@ -3,11 +3,8 @@ package io.github.javtolt.systauto.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.Alignment
@@ -46,9 +43,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import systauto.nucleo.EstadoAviso
+import systauto.nucleo.TiposVehiculo
 import systauto.nucleo.Vista
 import java.time.Duration
 import java.time.Instant
@@ -88,35 +87,33 @@ val combustibles = listOf(
     "otro" to "Otro",
 )
 
-fun nombreEstado(e: EstadoAviso) = when (e) {
-    EstadoAviso.VENCIDO -> "Vencido"
-    EstadoAviso.PRONTO -> "Pronto"
-    EstadoAviso.AL_DIA -> "Al día"
-}
-
-/** Los avisos que vencen o están cerca, en ámbar; el resto, en gris. */
+/** Lo vencido, en rojo; lo que está cerca, en ámbar; el resto, en gris. */
 @Composable
 fun colorEstado(e: EstadoAviso): Color = when (e) {
-    EstadoAviso.VENCIDO, EstadoAviso.PRONTO -> Systauto.estilo.aviso
+    EstadoAviso.VENCIDO -> Systauto.estilo.vencido
+    EstadoAviso.PRONTO -> Systauto.estilo.aviso
     EstadoAviso.AL_DIA -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
-/** Punto de 12 dp con el color del vehículo, junto a su nombre. */
-@Composable
-fun Punto(vehiculoId: String, modifier: Modifier = Modifier) {
-    Box(modifier.size(12.dp).clip(CircleShape).background(colorVehiculo(vehiculoId)))
-}
+val nombresTipoVehiculo = listOf(
+    TiposVehiculo.COCHE to "Coche",
+    TiposVehiculo.MOTO to "Moto",
+    TiposVehiculo.FURGONETA to "Furgoneta",
+    TiposVehiculo.CAMION to "Camión",
+    TiposVehiculo.BICICLETA to "Bici",
+    TiposVehiculo.PATINETE to "Patinete",
+)
 
 /** La matrícula en una placa pequeña con borde. */
 @Composable
-fun Placa(matricula: String, modifier: Modifier = Modifier) {
+fun Placa(matricula: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurface) {
     Text(
         matricula.uppercase(),
         style = MaterialTheme.typography.labelMedium.cifra(),
-        color = MaterialTheme.colorScheme.onSurface,
+        color = color,
         maxLines = 1,
         modifier = modifier
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(4.dp))
+            .border(1.dp, color.copy(alpha = .6f), RoundedCornerShape(5.dp))
             .padding(horizontal = 6.dp, vertical = 2.dp),
     )
 }
@@ -154,9 +151,22 @@ fun Seccion(titulo: String, modifier: Modifier = Modifier, accion: @Composable R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Barra(titulo: String, atras: (() -> Unit)? = null, acciones: @Composable RowScope.() -> Unit = {}) {
+fun Barra(titulo: String, atras: (() -> Unit)? = null, subtitulo: String? = null, acciones: @Composable RowScope.() -> Unit = {}) {
     TopAppBar(
-        title = { Text(titulo, maxLines = 1, style = MaterialTheme.typography.titleLarge) },
+        title = {
+            Column {
+                Text(titulo, maxLines = 1, style = MaterialTheme.typography.titleLarge)
+                if (subtitulo != null) {
+                    Text(
+                        subtitulo,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = MaterialTheme.colorScheme.background,
             scrolledContainerColor = MaterialTheme.colorScheme.background,

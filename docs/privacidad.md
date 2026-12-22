@@ -29,7 +29,7 @@ Systauto es un programa libre ([AGPL-3.0](../LICENSE)) que cualquiera puede inst
 | --- | --- | --- |
 | Tu correo y tu contraseña | Entrar en tu cuenta | En el servidor; de la contraseña solo se guarda una huella (Argon2id) de la que no se puede sacar. En el móvil, la contraseña no se guarda nunca: queda una clave de sesión en el almacén seguro del teléfono, y el correo, hasta que cierres sesión |
 | Dirección del servidor | Saber dónde conectarse | En el móvil |
-| Vehículos: nombre, marca, modelo, año, combustible, matrícula y número de bastidor | Llevar cada vehículo | En el servidor y una copia en el móvil |
+| Vehículos: nombre, tipo, marca, modelo, año, combustible, matrícula y número de bastidor | Llevar cada vehículo | En el servidor y una copia en el móvil |
 | Registros: fecha, kilómetros, importes, litros, taller o gasolinera y notas | Gastos, consumo y mantenimiento | En el servidor y una copia en el móvil |
 | Avisos: ITV, seguro, revisiones y otros vencimientos | Recordarte lo que toca | En el servidor y una copia en el móvil |
 | Fotos de tickets, del surtidor y del cuadro | Leer litros, importe y kilómetros para rellenar el registro | **Solo en el móvil**, y se borran al terminar |

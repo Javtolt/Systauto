@@ -16,6 +16,8 @@ final class ServidorFalso: Transporte, @unchecked Sendable {
     /// Si se pone, la petición número N se procesa pero la respuesta «se pierde».
     var perderRespuestaEn: Int?
     var rechazar: Set<String> = []
+    /// Servidor anterior al tipo de vehículo: rechaza los campos que no conoce, como el de verdad.
+    var antiguo = false
     /// La cuenta de la sesión (la que devuelve `/api/yo`).
     var cuentaId = UUID()
 
@@ -42,6 +44,9 @@ final class ServidorFalso: Transporte, @unchecked Sendable {
             return (datos, HTTPURLResponse(url: p.url!, statusCode: codigo, httpVersion: nil, headerFields: nil)!)
         }
         if rechazar.contains("\(metodo) \(ruta)") { return responde(400, ["error": "no vale"]) }
+        if antiguo, forma.hasPrefix("api/vehiculos"), cuerpo["tipo"] != nil, partes.count <= 3 {
+            return responde(422, ["error": "campo desconocido"])
+        }
         let respuesta = responder(metodo, forma, id, cuerpo, responde)
         if perderRespuestaEn == n { throw URLError(.networkConnectionLost) }
         return respuesta
@@ -226,6 +231,32 @@ final class SincronizacionTests: XCTestCase {
         XCTAssertEqual(copia.problemas.map(\.motivo), ["No vale"])
         XCTAssertTrue(copia.registros.isEmpty, "manda el servidor")
         XCTAssertTrue(copia.pendientes.isEmpty)
+    }
+
+    func testServidorAntiguoGuardaElVehiculoSinTipoYAvisa() async {
+        servidor.antiguo = true
+        var copia = Copia()
+        let v = UUID()
+        copia.hacer(.crearVehiculo(DatosVehiculo(id: v, nombre: "Moto", tipo: .moto)), hoy: hoy)
+        XCTAssertEqual(copia.vehiculo(v)?.tipo, .moto)
+        // Cambiar el nombre sin decir el tipo no lo borra, tampoco al juntar los dos pasos.
+        copia.hacer(.cambiarVehiculo(v, DatosVehiculo(nombre: "La moto")), hoy: hoy)
+        XCTAssertEqual(copia.pendientes, [.crearVehiculo(DatosVehiculo(id: v, nombre: "La moto", tipo: .moto))])
+
+        var resultado = await Sincronizacion.sincronizar(pendientes: copia.pendientes, cliente: cliente, hoy: hoy)
+        copia.integrar(resultado, hoy: hoy)
+        XCTAssertTrue(copia.pendientes.isEmpty)
+        XCTAssertEqual(copia.vehiculos.map(\.nombre), ["La moto"])
+        XCTAssertNil(copia.vehiculo(v)?.tipo)
+        XCTAssertEqual(copia.problemas.count, 1)
+
+        // Si se corta la red al repetirlo, sigue en la cola.
+        servidor.peticiones = []
+        servidor.sinConexionEn = 1
+        let cambio = Cambio.cambiarVehiculo(v, DatosVehiculo(nombre: "Otra", tipo: .moto))
+        resultado = await Sincronizacion.sincronizar(pendientes: [cambio], cliente: cliente, hoy: hoy)
+        XCTAssertTrue(resultado.procesados.isEmpty)
+        XCTAssertEqual(resultado.error, .sinConexion)
     }
 
     func testBorradoEnOtroSitioDesapareceAlDescargar() async {

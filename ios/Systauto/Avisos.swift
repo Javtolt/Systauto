@@ -63,13 +63,7 @@ struct FilaAviso: View {
         }
     }
 
-    private var color: Color {
-        switch aviso.estado ?? .alDia {
-        case .vencido: .red
-        case .pronto: .orange
-        case .alDia: .green
-        }
-    }
+    private var color: Color { Estilo.color(aviso.estado ?? .alDia) }
 
     private var detalle: String {
         var partes: [String] = []
@@ -86,6 +80,7 @@ struct MarcarHecho: View {
     @Environment(\.dismiss) private var cerrar
     let aviso: Aviso
     let vehiculo: Vehiculo
+    var alGuardar: () -> Void = {}
     @State private var fecha = Date()
     @State private var km = ""
 
@@ -104,6 +99,7 @@ struct MarcarHecho: View {
                     Button("Hecho") {
                         if libreta.hacer(.avisoHecho(aviso.id, Hecho(fecha: FechaDia(fecha),
                                                                      odometro: Numeros.kilometros(km)))) {
+                            alGuardar()
                             cerrar()
                         }
                     }
@@ -130,6 +126,8 @@ struct FormAviso: View {
     @Environment(\.dismiss) private var cerrar
     let vehiculo: Vehiculo
     let aviso: Aviso?
+    /// Con qué se rellena uno nuevo.
+    var sugerencia: Sugerencia?
 
     /// La unidad en que se guarda: la del aviso si ya existe.
     private var unidadDistancia: UnidadDistancia { aviso?.unidadDistancia ?? vehiculo.unidadDistancia }
@@ -144,11 +142,20 @@ struct FormAviso: View {
     @State private var antelacionDias = 30
     @State private var notas = ""
     @State private var cargado = false
+    @State private var marcando = false
+    @State private var hecho = false
 
     private var soloLectura: Bool { !vehiculo.permiso.puedeEditar }
 
     var body: some View {
         Form {
+            if let aviso, aviso.seRepite, !soloLectura {
+                Section {
+                    Button("Ya está hecho", icono: "checkmark.circle") { marcando = true }
+                } footer: {
+                    Text("Apunta cuándo se hizo y calcula el siguiente.")
+                }
+            }
             Section {
                 Picker("Tipo", selection: $tipo) {
                     ForEach(TipoAviso.allCases, id: \.self) { Text(Formato.nombre($0)).tag($0) }
@@ -190,6 +197,9 @@ struct FormAviso: View {
         .navigationTitle(aviso == nil ? "Nuevo aviso" : aviso?.titulo ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .principal) {
+                TituloConVehiculo(titulo: aviso?.titulo ?? "Nuevo aviso", vehiculo: vehiculo)
+            }
             if aviso == nil {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { cerrar() } }
             }
@@ -200,6 +210,10 @@ struct FormAviso: View {
             }
         }
         .onAppear(perform: cargar)
+        // Al marcarlo cambian sus fechas: este formulario se cierra para no guardar encima las de antes.
+        .sheet(isPresented: $marcando, onDismiss: { if hecho { cerrar() } }) {
+            if let aviso { MarcarHecho(aviso: aviso, vehiculo: vehiculo, alGuardar: { hecho = true }) }
+        }
         .safeAreaInset(edge: .bottom) {
             if let problema, !soloLectura {
                 Text(problema).font(.footnote).foregroundStyle(.secondary).padding(8)
@@ -228,7 +242,13 @@ struct FormAviso: View {
     private func cargar() {
         guard !cargado else { return }
         cargado = true
-        guard let a = aviso else { return }
+        guard let a = aviso else {
+            if let sugerencia {
+                tipo = sugerencia.tipo
+                titulo = sugerencia.titulo
+            }
+            return
+        }
         tipo = a.tipo
         titulo = a.titulo
         conFecha = a.proximaFecha != nil

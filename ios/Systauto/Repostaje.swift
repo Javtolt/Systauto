@@ -71,7 +71,9 @@ struct Repostaje: View {
                     }
                 }
                 ToolbarItem(placement: .principal) {
-                    if leyendo { ProgressView() } else { Text("Paso \(paso) de 3").foregroundStyle(.secondary) }
+                    if leyendo { ProgressView() } else {
+                        TituloConVehiculo(titulo: "Repostaje · paso \(paso) de 3", vehiculo: vehiculo)
+                    }
                 }
             }
             .safeAreaInset(edge: .bottom) {

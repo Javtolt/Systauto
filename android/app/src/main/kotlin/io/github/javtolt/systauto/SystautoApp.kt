@@ -52,6 +52,33 @@ class Contenedor(private val app: Application) {
     /** Al volver a entrar tras caducar la sesión se ha usado otra cuenta: no se toca nada de lo del móvil. */
     class OtraCuenta : Exception("Esa no es la cuenta de los datos de este móvil.")
 
+    /** Lo que recuerda la pantalla entre una vez y otra. Nada de datos: solo un id y un «ya leído». */
+    private val recuerdos = app.getSharedPreferences("pantalla", Application.MODE_PRIVATE)
+    private val _elegido = MutableStateFlow(recuerdos.getString("elegido", null))
+
+    /** El vehículo que se enseña en grande en el garaje. */
+    val elegido: StateFlow<String?> = _elegido.asStateFlow()
+
+    fun elegir(vehiculoId: String) {
+        _elegido.value = vehiculoId
+        recuerdos.edit().putString("elegido", vehiculoId).apply()
+    }
+
+    private val _piezasExplicadas = MutableStateFlow(recuerdos.getBoolean("piezas", false))
+
+    /** Si ya se ha leído qué significan los dibujos de las piezas. */
+    val piezasExplicadas: StateFlow<Boolean> = _piezasExplicadas.asStateFlow()
+
+    fun piezasLeidas() {
+        _piezasExplicadas.value = true
+        recuerdos.edit().putBoolean("piezas", true).apply()
+    }
+
+    private fun olvidarElegido() {
+        _elegido.value = null
+        recuerdos.edit().remove("elegido").apply()
+    }
+
     private val archivo get() = File(app.filesDir, "copia.json")
 
     init {
@@ -212,6 +239,7 @@ class Contenedor(private val app: Application) {
                 guarda.olvidarTodo()
                 Ocr.borrarFotos(app)
                 FotosVehiculo.olvidarTodas(app)
+                olvidarElegido()
                 if (_repo.value === r) _repo.value = null
             }
         }.await()
@@ -221,6 +249,7 @@ class Contenedor(private val app: Application) {
     fun salir() {
         Ocr.borrarFotos(app)
         FotosVehiculo.olvidarTodas(app)
+        olvidarElegido()
         val r = _repo.value ?: return
         guarda.olvidarToken()
         // La copia se borra antes de volver a la pantalla de entrar, para que una sesión nueva no la vea.

@@ -70,6 +70,9 @@ struct FormRegistro: View {
         .navigationTitle(registro == nil ? Formato.nombre(tipo) : (registro?.titulo ?? Formato.nombre(tipo)))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .principal) {
+                TituloConVehiculo(titulo: registro == nil ? Formato.nombre(tipo) : (registro?.titulo ?? Formato.nombre(tipo)), vehiculo: vehiculo)
+            }
             if registro == nil {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { cerrar() } }
             }

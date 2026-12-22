@@ -77,6 +77,18 @@ public struct FechaDia: Hashable, Comparable, Sendable, Codable, CustomStringCon
         return FechaDia(fin, calendario: gregoriano)
     }
 
+    /// Días de calendario de esta fecha a `otra` (negativo si `otra` es anterior).
+    public func dias(hasta otra: FechaDia) -> Int {
+        otra.numeroDeDia - numeroDeDia
+    }
+
+    /// Días desde el 1 de marzo del año 0 (gregoriano). Con enteros: ni husos ni cambios de hora.
+    private var numeroDeDia: Int {
+        let a = mes > 2 ? anio : anio - 1
+        let m = mes > 2 ? mes - 3 : mes + 9
+        return a * 365 + a / 4 - a / 100 + a / 400 + (m * 306 + 5) / 10 + dia
+    }
+
     public static func < (a: FechaDia, b: FechaDia) -> Bool {
         (a.anio, a.mes, a.dia) < (b.anio, b.mes, b.dia)
     }

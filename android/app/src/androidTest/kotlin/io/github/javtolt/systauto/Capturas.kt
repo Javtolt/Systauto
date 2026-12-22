@@ -2,7 +2,11 @@ package io.github.javtolt.systauto
 
 import android.graphics.Bitmap
 import android.view.inputmethod.InputMethodManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -47,14 +51,17 @@ class Capturas {
         entrarSiHaceFalta()
         regla.waitUntilAtLeastOneExists(hasText("Coche de casa"), 30_000)
         regla.waitUntilAtLeastOneExists(hasText("Furgoneta"), 30_000)
+        // Sale en grande el que tiene algo vencido (la moto); se elige el coche en su fila y luego se entra en él.
+        regla.onNodeWithText("Coche de casa").performClick()
         capturar("1-vehiculos")
 
-        regla.onNodeWithText("Coche de casa").performClick()
-        regla.waitUntilAtLeastOneExists(hasText("Consumo medio"), 10_000)
+        regla.onNodeWithText("Abrir").performClick()
+        regla.waitUntilAtLeastOneExists(hasContentDescription("Atrás"), 10_000)
         capturar("2-ficha")
         if (oscuro) return
 
-        regla.onNodeWithText("Repostar").performClick()
+        // El botón de abajo, no una fila de los últimos apuntes.
+        regla.onNode(hasText("Repostaje") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
         escribir("Cantidad", "41,62")
         escribir("Importe", "68,90")
         escribir("Gasolinera", "Gasolinera del pueblo")

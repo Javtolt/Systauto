@@ -284,3 +284,52 @@ async fn valida_los_datos_del_vehiculo(pool: PgPool) {
         StatusCode::BAD_REQUEST
     );
 }
+
+#[sqlx::test(migrator = "systauto::db::MIGRACIONES")]
+async fn tipo_de_vehiculo(pool: PgPool) {
+    let (api, a, b, id) = preparar(pool).await;
+    let ruta = format!("/api/vehiculos/{id}");
+
+    // Creado sin tipo (una app anterior): sin indicar, no se adivina.
+    let (_, v) = api.pedir(Method::GET, &ruta, Some(&a), None).await;
+    assert_eq!(v["tipo"], Value::Null);
+
+    for tipo in ["coche", "moto", "furgoneta", "camion", "bicicleta", "patinete"] {
+        let (codigo, v) = api
+            .pedir(
+                Method::PUT,
+                &ruta,
+                Some(&a),
+                Some(json!({ "nombre": "X", "tipo": tipo })),
+            )
+            .await;
+        assert_eq!(codigo, StatusCode::OK);
+        assert_eq!(v["tipo"], tipo);
+    }
+    // Quien no conoce el campo no lo borra al cambiar otra cosa.
+    let (_, v) = api.pedir(Method::PUT, &ruta, Some(&a), cambio("Y")).await;
+    assert_eq!((&v["nombre"], &v["tipo"]), (&json!("Y"), &json!("patinete")));
+
+    // Uno que no existe no se guarda, y el de otro no se toca.
+    let malo = Some(json!({ "nombre": "X", "tipo": "cohete" }));
+    let (codigo, _) = api.pedir(Method::PUT, &ruta, Some(&a), malo).await;
+    assert_eq!(codigo, StatusCode::BAD_REQUEST);
+    let ajeno = Some(json!({ "nombre": "X", "tipo": "moto" }));
+    let (codigo, _) = api.pedir(Method::PUT, &ruta, Some(&b), ajeno).await;
+    assert_eq!(codigo, StatusCode::NOT_FOUND);
+    let (_, v) = api.pedir(Method::GET, &ruta, Some(&a), None).await;
+    assert_eq!(v["tipo"], "patinete");
+
+    // Al crear, y en la exportación de datos.
+    let nuevo = Some(json!({ "nombre": "Bici", "tipo": "bicicleta" }));
+    let (codigo, v) = api.pedir(Method::POST, "/api/vehiculos", Some(&a), nuevo).await;
+    assert_eq!((codigo, &v["tipo"]), (StatusCode::CREATED, &json!("bicicleta")));
+    let (_, datos) = api.pedir(Method::GET, "/api/yo/exportar", Some(&a), None).await;
+    let tipos: Vec<&Value> = datos["vehiculos"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| &v["tipo"])
+        .collect();
+    assert_eq!(tipos, [&json!("patinete"), &json!("bicicleta")]);
+}

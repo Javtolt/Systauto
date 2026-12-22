@@ -212,24 +212,45 @@ class Repositorio(
     private suspend fun mandarPendientes() {
         while (true) {
             val cambio = cerrojo.withLock { guardado.pendientes.firstOrNull() } ?: return
-            val p = cambio.peticion()
-            val rechazo: String? = try {
-                api.llamar(p.metodo, p.ruta, token, p.cuerpo)
+            // Lo que ha quedado guardado en el servidor (`null` si lo ha rechazado) y lo que hay que contarle al usuario.
+            var aceptado: Cambio? = cambio
+            val aviso: String? = try {
+                mandar(cambio)
                 null
             } catch (e: FalloApi.Rechazado) {
-                // Borrar algo que ya no está (o que ya no es tuyo) es como haberlo borrado.
-                if (cambio.esBorrado && e.codigo == 404) null else "No se guardó ${cambio.descripcion}: ${e.message}"
+                val sinTipo = cambio.sinTipoDeVehiculo()
+                if (e.codigo == 422 && sinTipo != null) {
+                    try {
+                        mandar(sinTipo)
+                        aceptado = sinTipo
+                        "Tu servidor es antiguo y no guarda el tipo de vehículo: actualízalo y vuelve a elegirlo."
+                    } catch (e: FalloApi.Rechazado) {
+                        aceptado = null
+                        "No se guardó ${cambio.descripcion}: ${e.message}"
+                    }
+                } else if (cambio.esBorrado && e.codigo == 404) {
+                    // Borrar algo que ya no está (o que ya no es tuyo) es como haberlo borrado.
+                    null
+                } else {
+                    aceptado = null
+                    "No se guardó ${cambio.descripcion}: ${e.message}"
+                }
             }
             // Hecho o rechazado (manda el servidor), sale de la cola. Se quita por identidad: delante no hay otro. Si
             // se aceptó, pasa a la copia del servidor, para que no desaparezca si la descarga de después se corta.
             guardar { g ->
                 g.copy(
-                    servidor = if (rechazo == null) cambio.aplicar(g.servidor) else g.servidor,
+                    servidor = aceptado?.aplicar(g.servidor) ?: g.servidor,
                     pendientes = if (g.pendientes.firstOrNull() === cambio) g.pendientes.drop(1) else g.pendientes - cambio,
-                    rechazados = if (rechazo != null) (g.rechazados + rechazo).takeLast(20) else g.rechazados,
+                    rechazados = if (aviso != null) (g.rechazados + aviso).takeLast(20) else g.rechazados,
                 )
             }
         }
+    }
+
+    private suspend fun mandar(cambio: Cambio) {
+        val p = cambio.peticion()
+        api.llamar(p.metodo, p.ruta, token, p.cuerpo)
     }
 
     /** Baja todo: la cuenta, los vehículos y, de cada uno, registros, avisos y consumo. */

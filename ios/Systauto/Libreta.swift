@@ -129,6 +129,7 @@ final class Libreta: ObservableObject {
         email = nil
         preferencias.removeObject(forKey: "servidor")
         preferencias.removeObject(forKey: "email")
+        preferencias.removeObject(forKey: Garaje.claveElegido)
     }
 
     // MARK: Cambios
