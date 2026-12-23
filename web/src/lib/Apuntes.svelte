@@ -37,6 +37,7 @@
       </div>
       <input type="search" placeholder="Buscar" aria-label="Buscar en el historial" bind:value={texto} oninput={() => (ver = POR_PAGINA)} />
     {/if}
+    {#if editable}<a class="boton" href="#/vehiculos/{vehiculo.id}/importar">Importar</a>{/if}
     {#if editable}<button class="boton" onclick={() => (editando = 'nuevo')}>Añadir</button>{/if}
   </div>
   {#if vistos.length}
@@ -81,6 +82,7 @@
 {/if}
 
 <style>
+  a.boton { text-decoration: none; }
   h2 { margin-right: auto; }
   .filtros { display: flex; flex-wrap: wrap; gap: 0.15rem; padding: 0.2rem; border-radius: 0.8rem; background: var(--encima); }
   .filtros button { padding: 0.3rem 0.75rem; border: 0; border-radius: 0.65rem; background: none; color: inherit; font: inherit; font-size: 0.9rem; cursor: pointer; }

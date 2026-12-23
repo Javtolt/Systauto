@@ -10,11 +10,13 @@ on:
     paths:
       - "home-assistant/**"
       - "repository.yaml"
+      - ".github/scripts/etiqueta-libre.sh"
       - ".github/workflows/app-ha.yml"
   workflow_dispatch:
 
 concurrency:
-  group: app-ha-${{ github.event.pull_request.number || 'publicar' }}
+  # Con la etiqueta en el grupo: poner otra etiqueta (que aquí se salta) no cancela esta.
+  group: app-ha-${{ github.event.pull_request.number || 'publicar' }}-${{ github.event.label.name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -35,7 +37,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: docker build -f home-assistant/systauto/Dockerfile -t systauto-ha:ci .
       - run: home-assistant/probar.sh systauto-ha:ci
 
@@ -49,7 +51,7 @@ jobs:
     outputs:
       version: ${{ steps.leer.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: echo "$CLAVE" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
         env:
           CLAVE: ${{ github.token }}
@@ -57,9 +59,7 @@ jobs:
         run: |
           version=$(sed -nE 's/^version: "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' home-assistant/systauto/config.yaml)
           [ -n "$version" ] || { echo "::error::config.yaml no tiene una versión válida"; exit 1; }
-          if docker manifest inspect "$IMAGEN:$version" >/dev/null 2>&1; then
-            echo "::error::La $version ya está publicada: sube la versión en config.yaml"; exit 1
-          fi
+          .github/scripts/etiqueta-libre.sh "$IMAGEN:$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
   construir:
@@ -80,8 +80,12 @@ jobs:
       ETIQUETA: ${{ needs.version.outputs.version }}-${{ matrix.arch }}
       VERSION: ${{ needs.version.outputs.version }}
       ARCH: ${{ matrix.arch }}
+    # Una salida por arquitectura: cada trabajo de la matriz solo escribe la suya.
+    outputs:
+      amd64: ${{ steps.subir.outputs.amd64 }}
+      aarch64: ${{ steps.subir.outputs.aarch64 }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: >-
           docker build -f home-assistant/systauto/Dockerfile -t "$IMAGEN:$ETIQUETA"
           --build-arg BUILD_VERSION="$VERSION" --build-arg BUILD_ARCH="$ARCH" .
@@ -90,9 +94,15 @@ jobs:
         env:
           CLAVE: ${{ github.token }}
       # GHCR responde a veces «unknown blob» a mitad de subida. Al repetir, lo ya subido no se vuelve a mandar.
-      - run: |
+      - id: subir
+        run: |
           for intento in 1 2 3 4 5; do
-            docker push "$IMAGEN:$ETIQUETA" && exit 0
+            if docker push "$IMAGEN:$ETIQUETA"; then
+              huella=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$IMAGEN:$ETIQUETA" \
+                | grep -m1 "^$IMAGEN@sha256:")
+              echo "$ARCH=$huella" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
             echo "Intento $intento fallido"
             sleep $((intento * 5))
           done
@@ -103,12 +113,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
+      contents: read
       packages: write
     env:
       VERSION: ${{ needs.version.outputs.version }}
+      AMD64: ${{ needs.construir.outputs.amd64 }}
+      AARCH64: ${{ needs.construir.outputs.aarch64 }}
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: echo "$CLAVE" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
         env:
           CLAVE: ${{ github.token }}
-      # Una sola etiqueta para las dos arquitecturas: es la que pide Home Assistant.
-      - run: docker buildx imagetools create -t "$IMAGEN:$VERSION" "$IMAGEN:$VERSION-amd64" "$IMAGEN:$VERSION-aarch64"
+      # Otra vez: pudo publicarse mientras se construía, o ser esto la repetición de una publicación antigua.
+      - run: .github/scripts/etiqueta-libre.sh "$IMAGEN:$VERSION"
+      # Una sola etiqueta para las dos arquitecturas: es la que pide Home Assistant. Por su huella, para que sean las
+      # imágenes que se han probado aquí y no otras que alguien haya subido con la misma etiqueta.
+      - run: |
+          [ -n "$AMD64" ] && [ -n "$AARCH64" ] || { echo "::error::Falta la huella de una arquitectura"; exit 1; }
+          docker buildx imagetools create -t "$IMAGEN:$VERSION" "$AMD64" "$AARCH64"

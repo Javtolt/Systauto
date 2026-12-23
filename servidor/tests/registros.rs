@@ -310,3 +310,78 @@ async fn un_alta_repetida_no_resucita_lo_borrado(pool: PgPool) {
     let (_, lista) = api.pedir(Method::GET, "/api/vehiculos", Some(&a), None).await;
     assert_eq!(lista.as_array().unwrap().len(), 1);
 }
+
+/// Espera a que haya una consulta parada por un bloqueo de otra (en esta base).
+async fn esperar_bloqueo(pool: &PgPool) {
+    for _ in 0..200 {
+        let parada: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+             WHERE datname = current_database() AND wait_event_type = 'Lock')",
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        if parada {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+    }
+    panic!("el alta no ha llegado a esperar al borrado");
+}
+
+#[sqlx::test]
+async fn un_alta_que_coincide_con_su_borrado_no_resucita_nada(pool: PgPool) {
+    let api = Api::nueva(pool.clone(), true);
+    let a = api.cuenta_con_sesion("a@ejemplo.test").await;
+    // (qué se da de alta otra vez, si lo que se borra es su vehículo entero)
+    for (tabla, en_cascada) in [
+        ("vehiculos", false),
+        ("registros", false),
+        ("avisos", false),
+        ("registros", true),
+        ("avisos", true),
+    ] {
+        let vehiculo = api.vehiculo(&a, json!({ "nombre": "Coche de A" })).await;
+        let nuevo = uuid::Uuid::new_v4();
+        let (ruta, cuerpo) = match tabla {
+            "vehiculos" => ("/api/vehiculos".to_owned(), json!({ "id": nuevo, "nombre": "Moto" })),
+            "registros" => (
+                format!("/api/vehiculos/{vehiculo}/registros"),
+                json!({ "id": nuevo, "tipo": "gasto", "fecha": "2026-12-01", "titulo": "Lavado" }),
+            ),
+            _ => (
+                format!("/api/vehiculos/{vehiculo}/avisos"),
+                json!({ "id": nuevo, "tipo": "itv", "titulo": "ITV", "proxima_fecha": "2027-03-01" }),
+            ),
+        };
+        let (c, r) = api.pedir(Method::POST, &ruta, Some(&a), Some(cuerpo.clone())).await;
+        assert_eq!(c, StatusCode::CREATED, "{r}");
+
+        // Otro dispositivo lo está borrando (sin confirmar aún) cuando llega el reintento del alta.
+        let mut tx = pool.begin().await.unwrap();
+        let borrar = match (tabla, en_cascada) {
+            ("vehiculos", _) | (_, true) => "DELETE FROM vehiculos WHERE id = $1",
+            ("registros", _) => "DELETE FROM registros WHERE id = $1",
+            _ => "DELETE FROM avisos WHERE id = $1",
+        };
+        let borrado = if en_cascada { vehiculo.parse().unwrap() } else { nuevo };
+        sqlx::query(borrar).bind(borrado).execute(&mut *tx).await.unwrap();
+        let alta = api.pedir(Method::POST, &ruta, Some(&a), Some(cuerpo.clone()));
+        let confirmar = async {
+            esperar_bloqueo(&pool).await;
+            tx.commit().await.unwrap();
+        };
+        let ((c, r), ()) = tokio::join!(alta, confirmar);
+        // Con el vehículo también borrado, la fila no tiene dónde ir: 404. En los dos casos es definitivo.
+        let esperado = if en_cascada {
+            StatusCode::NOT_FOUND
+        } else {
+            StatusCode::CONFLICT
+        };
+        assert_eq!(c, esperado, "{tabla}, cascada: {en_cascada}: {r}");
+        let (c, _) = api
+            .pedir(Method::GET, &format!("/api/{tabla}/{nuevo}"), Some(&a), None)
+            .await;
+        assert_eq!(c, StatusCode::NOT_FOUND, "{tabla}, cascada: {en_cascada}");
+    }
+}

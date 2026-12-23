@@ -79,6 +79,7 @@ la cabecera de su ficha. En una tarjeta estrecha las tablas pasan a filas de dos
 sección va a la derecha de su título, y «Añadir vehículo», al final de la lista de vehículos. Para cambiar un aviso o un apunte se pulsa
 su fila; «Borrar» está dentro, y pide confirmación. Todo se edita en una ventana encima de la página, con los mismos campos que en
 las apps. Quien solo puede ver un vehículo no ve ninguno de esos botones.
+«Importar», junto al «Añadir» del historial, abre una pantalla propia, porque hay que revisar muchas filas.
 
 ## Tipo de vehículo
 

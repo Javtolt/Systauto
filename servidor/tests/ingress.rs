@@ -8,6 +8,7 @@ use axum::body::Body;
 use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode};
 use comun::{Api, CONTRASENA};
+use http_body_util::BodyExt;
 use serde_json::json;
 use sqlx::PgPool;
 use systauto::ingress::{self, IP_DE_HOME_ASSISTANT};
@@ -107,4 +108,26 @@ async fn la_pagina_solo_atiende_al_proxy_de_home_assistant(pool: PgPool) {
             "{ruta}"
         );
     }
+}
+
+#[sqlx::test(migrator = "systauto::db::MIGRACIONES")]
+async fn el_estado_dice_quien_la_abre_y_la_pagina_lleva_sus_cabeceras(pool: PgPool) {
+    let api = en_home_assistant(pool, false);
+    let pedir = |ruta: &'static str, quien: Option<&'static str>| {
+        let mut peticion = Request::builder().uri(ruta);
+        if let Some(q) = quien {
+            peticion = peticion.header("X-Remote-User-Id", q);
+        }
+        let origen: SocketAddr = "172.30.32.2:40000".parse().unwrap();
+        let peticion = peticion.extension(ConnectInfo(origen)).body(Body::empty()).unwrap();
+        ingress::app(api.estado.clone(), IP_DE_HOME_ASSISTANT, "<!doctype html>".into()).oneshot(peticion)
+    };
+    for quien in [Some("abc123"), None] {
+        let cuerpo = pedir("/estado", quien).await.unwrap().into_body();
+        let estado: serde_json::Value = serde_json::from_slice(&cuerpo.collect().await.unwrap().to_bytes()).unwrap();
+        assert_eq!(estado, json!({ "hay_cuentas": false, "quien": quien }));
+    }
+    let pagina = pedir("/", None).await.unwrap();
+    assert_eq!(pagina.headers()["x-content-type-options"], "nosniff");
+    assert_eq!(pagina.headers()["referrer-policy"], "no-referrer");
 }

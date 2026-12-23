@@ -9,6 +9,7 @@ pub mod consumo;
 pub mod cuentas;
 pub mod db;
 pub mod error;
+pub mod importar;
 pub mod ingress;
 pub mod limites;
 pub mod registros;
@@ -87,6 +88,13 @@ fn api() -> Router<Estado> {
             "/vehiculos/{id}/registros",
             get(registros::listar).post(registros::crear),
         )
+        .route(
+            "/vehiculos/{id}/importaciones",
+            get(importar::listar)
+                .post(importar::crear)
+                .layer(DefaultBodyLimit::max(importar::MAX_CUERPO)),
+        )
+        .route("/importaciones/{id}", delete(importar::deshacer))
         .route("/vehiculos/{id}/consumo", get(consumo::ver))
         .route(
             "/vehiculos/{id}/foto",

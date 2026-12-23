@@ -2,6 +2,7 @@ package systauto.nucleo
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.math.BigDecimal
 
@@ -77,5 +78,13 @@ class NumerosTest {
         assertEquals("45,67", Numeros.textoMilesimas(45670))
         assertEquals("45", Numeros.textoMilesimas(45000))
         assertEquals("0,005", Numeros.textoMilesimas(5))
+    }
+
+    @Test
+    fun importe_siempreConDosDecimales() {
+        val es = java.util.Locale.forLanguageTag("es-ES")
+        assertTrue(Numeros.importe(1234, "JPY", es).startsWith("12,34"))
+        assertTrue(Numeros.importe(1234, "EUR", java.util.Locale.JAPAN).contains("12.34"))
+        assertTrue(Numeros.importe(1200, "EUR", es).startsWith("12,00"))
     }
 }

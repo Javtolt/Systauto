@@ -1,5 +1,6 @@
 package io.github.javtolt.systauto.ui
 
+import android.content.ActivityNotFoundException
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -42,9 +43,11 @@ fun rememberFotoVehiculo(v: Vehiculo, acciones: Acciones): ImageBitmap? {
     var version by remember(v.id) { mutableStateOf<String?>(null) }
     LaunchedEffect(v.id, v.fotoCambiadaEn, v.fotoUrl) {
         val cambiadaEn = v.fotoCambiadaEn
-        if (cambiadaEn == null) {
+        // Sin foto no hay dirección; `fotoCambiadaEn` puede seguir puesta, porque quitarla también es un cambio.
+        if (cambiadaEn == null || v.fotoUrl == null) {
             foto = null
             version = null
+            acciones.contenedor.olvidarFoto(v.id)
             return@LaunchedEffect
         }
         if (version == cambiadaEn && foto != null) return@LaunchedEffect
@@ -111,12 +114,17 @@ fun MenuVehiculo(v: Vehiculo, acciones: Acciones, alSubir: (Boolean) -> Unit) {
             )
             HorizontalDivider()
             DropdownMenuItem(
-                text = { Text(if (v.fotoCambiadaEn == null) "Hacer foto" else "Hacer otra foto") },
+                text = { Text(if (v.fotoUrl == null) "Hacer foto" else "Hacer otra foto") },
                 onClick = {
                     abierto = false
                     val uri = Ocr.nuevaFoto(context)
                     fotoCamara = uri.toString()
-                    camara.launch(uri)
+                    try {
+                        camara.launch(uri)
+                    } catch (e: ActivityNotFoundException) {
+                        Ocr.borrarFotos(context)
+                        fallo = "Este móvil no tiene ninguna app de cámara."
+                    }
                 },
             )
             DropdownMenuItem(
@@ -126,7 +134,7 @@ fun MenuVehiculo(v: Vehiculo, acciones: Acciones, alSubir: (Boolean) -> Unit) {
                     galeria.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 },
             )
-            if (v.fotoCambiadaEn != null) {
+            if (v.fotoUrl != null) {
                 DropdownMenuItem(
                     text = { Text("Quitar foto") },
                     onClick = {

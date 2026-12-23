@@ -5,7 +5,7 @@ Documento para retomar el proyecto sin contexto previo. Actualizado el **22-dic-
 ## Lo que falta — empezar por aquí
 
 Lista numerada. Al terminar algo, se quita en la misma PR. Los números no se reutilizan: lo nuevo lleva el
-siguiente (último usado: 33).
+siguiente (último usado: 34).
 
 1. **CLA: activar la firma** (Javier). El texto ya está en [`CLA.md`](CLA.md), pendiente de que lo mire un abogado
    (junto con el permiso adicional para ML Kit, [`LICENSE-EXCEPCION-MLKIT.md`](../LICENSE-EXCEPCION-MLKIT.md))
@@ -58,7 +58,7 @@ siguiente (último usado: 33).
 15. **Sesiones de la web y de las apps**: cookie `HttpOnly` + `SameSite` con protección CSRF para la web; tokens
     cortos que se renuevan en las apps; llaves de acceso (passkeys) y OIDC opcional. Hoy hay un solo tipo de
     sesión: token `Bearer` de 30 días.
-19. **App de Home Assistant** ([`home-assistant/`](../home-assistant/systauto/DOCS.md)). La 0.4.0 está publicada e instalada
+19. **App de Home Assistant** ([`home-assistant/`](../home-assistant/systauto/DOCS.md)). La 0.5.0 está publicada e instalada
     en un Home Assistant de verdad (22-dic), con un móvil Android conectado por Tailscale. Falta:
     conectar un móvil por HTTPS, y medir la
     memoria en una Raspberry Pi 4 (en un PC, unos 85-110 MB en reposo).
@@ -67,7 +67,8 @@ siguiente (último usado: 33).
     (pidiendo la actual y cerrando las demás sesiones) y una vía de recuperación para el administrador que exija
     acceso a la máquina (en Home Assistant, desde el ingress), nunca por el puerto de la API.
 32. **Entrar con un QR**: hecho en el servidor, la web y las dos apps (`servidor/src/vincular.rs`). Falta probarlo con un
-    móvil de verdad (la foto de Android a distintas distancias y pantallas; el escáner del iPhone solo está compilado) y
+    móvil de verdad (la foto de Android a distintas distancias y pantallas; el escáner del iPhone solo está compilado;
+    confirmar la cuenta y el servidor, también solo compilado) y
     ver y cerrar desde la web las sesiones abiertas en otros móviles, que hoy no se puede.
 33. **Entrar con Google y con Apple** (pedido por Javier el 22-dic). No evita escribir la dirección del servidor: eso lo hace
     el QR. En la web no vale para una instalación en casa: Google exige para sus clientes web HTTPS y un dominio público,
@@ -75,6 +76,10 @@ siguiente (último usado: 33).
     el APK siempre con la misma clave (hoy la de depuración cambia en cada CI, y Google la comprueba); que el servidor
     valide el token de Google o Apple con sus claves públicas; y enlazarlo solo desde una sesión ya abierta, nunca por
     tener el mismo correo.
+34. **Importar el historial** (Excel, CSV y LubeLogger; `web/src/lib/importar/` y `servidor/src/importar.rs`): hecho en la web.
+    Falta probarlo con una exportación real de LubeLogger y con un Excel de verdad (sin subirlos al repositorio: las
+    columnas de LubeLogger se han sacado de su código). No entran los archivos adjuntos ni los recordatorios de LubeLogger,
+    ni los `.xls` antiguos o `.ods`.
 20. **Servidor de demostración para la revisión de las tiendas**: Apple y Google piden un servidor y una cuenta de
     prueba para revisar una app que necesita servidor. Pequeño, público, con datos inventados y en un plan gratis.
     Antes de subir la primera app.

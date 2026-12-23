@@ -94,3 +94,21 @@ async fn dos_canjes_a_la_vez_solo_abren_una_sesion(pool: PgPool) {
     let buenos = [a.0, b.0].iter().filter(|e| **e == StatusCode::CREATED).count();
     assert_eq!(buenos, 1);
 }
+
+#[sqlx::test(migrator = "systauto::db::MIGRACIONES")]
+async fn anular_un_codigo_viejo_no_se_lleva_el_nuevo(pool: PgPool) {
+    let api = Api::nueva(pool, true);
+    let ana = api.cuenta_con_sesion("ana@ejemplo.test").await;
+    let viejo = pedir_codigo(&api, &ana).await;
+    let nuevo = pedir_codigo(&api, &ana).await;
+    let anular = |codigo: String| {
+        let cuerpo = json!({ "codigo": codigo });
+        api.pedir(Method::DELETE, "/api/vinculos", Some(&ana), Some(cuerpo))
+    };
+    // La anulación del primero llega cuando ya se ha pedido el segundo.
+    assert_eq!(anular(viejo).await.0, StatusCode::NO_CONTENT);
+    assert_eq!(canjear(&api, &nuevo).await.0, StatusCode::CREATED);
+    let otro = pedir_codigo(&api, &ana).await;
+    assert_eq!(anular(otro.clone()).await.0, StatusCode::NO_CONTENT);
+    assert_eq!(canjear(&api, &otro).await.0, StatusCode::BAD_REQUEST);
+}

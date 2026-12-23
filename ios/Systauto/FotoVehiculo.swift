@@ -48,7 +48,7 @@ enum FotosVehiculo {
         olvidar(vehiculo.id)
         if let carpeta, let url = archivo(vehiculo) {
             try? FileManager.default.createDirectory(at: carpeta, withIntermediateDirectories: true)
-            try? datos.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            try? datos.write(to: url, options: [.atomic, .completeFileProtection])
         }
         return imagen
     }
@@ -58,6 +58,16 @@ enum FotosVehiculo {
             return
         }
         for nombre in nombres where nombre.hasPrefix(id.uuidString) {
+            try? FileManager.default.removeItem(at: carpeta.appendingPathComponent(nombre))
+        }
+    }
+
+    /// Borra las fotos de los vehículos que ya no están o que ya no tienen foto (`conFoto`: los que sí).
+    static func podar(conFoto: Set<UUID>) {
+        guard let carpeta, let nombres = try? FileManager.default.contentsOfDirectory(atPath: carpeta.path) else {
+            return
+        }
+        for nombre in nombres where !conFoto.contains(where: { nombre.hasPrefix($0.uuidString) }) {
             try? FileManager.default.removeItem(at: carpeta.appendingPathComponent(nombre))
         }
     }
@@ -104,11 +114,19 @@ private struct CargarFoto: ViewModifier {
     @EnvironmentObject private var libreta: Libreta
     let vehiculo: Vehiculo
     @Binding var imagen: UIImage?
+    /// De qué vehículo es la que se ve: la vista puede pasar a enseñar otro.
+    @State private var mostrado: UUID?
 
     func body(content: Content) -> some View {
         // Se vuelve a pedir cuando cambia la foto (o llega una ruta nueva tras sincronizar sin tenerla aún).
         content.task(id: "\(vehiculo.id)|\(vehiculo.fotoCambiadaEn ?? "")|\(vehiculo.fotoUrl ?? "")") {
-            imagen = vehiculo.fotoUrl == nil ? nil : await libreta.foto(de: vehiculo)
+            // De otro vehículo no se deja puesta mientras llega la suya; una anterior del mismo, sí.
+            if vehiculo.fotoUrl == nil || mostrado != vehiculo.id { imagen = nil }
+            mostrado = vehiculo.id
+            guard vehiculo.fotoUrl != nil, let nueva = await libreta.foto(de: vehiculo) else { return }
+            // Si mientras tanto ha cambiado el vehículo o la foto, manda la petición nueva.
+            guard !Task.isCancelled else { return }
+            imagen = nueva
         }
     }
 }

@@ -1,5 +1,10 @@
 package systauto.nucleo
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -16,6 +21,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** Foto del vehículo: subirla en JPEG, quitarla y bajarla solo de este servidor, sin mandar la sesión. */
 class FotoVehiculoTest {
@@ -25,6 +32,8 @@ class FotoVehiculoTest {
     private var sinRed = false
     private var enServidor = false
     private var foto: String? = null
+    /** Se llama con cada petición, antes de responderla. */
+    private var antesDe: ((String) -> Unit)? = null
     private val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 1, 2, 3)
 
     private fun vehiculoJson() = buildString {
@@ -39,6 +48,7 @@ class FotoVehiculoTest {
         peticiones += p
         cuerpos += p.body?.let { b -> Buffer().also { b.writeTo(it) }.readByteArray() } ?: ByteArray(0)
         val ruta = p.url.encodedPath.removePrefix("/systauto")
+        antesDe?.invoke("${p.method} $ruta")
         fun resp(codigo: Int, cuerpo: String = "", tipo: String = "application/json") = Response.Builder()
             .request(p).protocol(Protocol.HTTP_1_1).code(codigo).message("x")
             .body(cuerpo.toResponseBody(tipo.toMediaType())).build()
@@ -167,5 +177,53 @@ class FotoVehiculoTest {
         } catch (e: FalloApi.Rechazado) {
             assertEquals(403, e.codigo)
         }
+    }
+
+    @Test
+    fun unaDescargaEmpezadaAntesNoPisaLaFotoNueva() = runBlocking {
+        enServidor = true
+        val r = repo()
+        r.sincronizar()
+        // La descarga ya trae la lista de vehículos (sin foto) y se queda a medias en los registros.
+        val aMedias = CountDownLatch(1)
+        val seguir = CountDownLatch(1)
+        antesDe = {
+            if (it.endsWith("/registros") && aMedias.count > 0) {
+                aMedias.countDown()
+                seguir.await(5, TimeUnit.SECONDS)
+            }
+        }
+        val descarga = launch(Dispatchers.Default) { r.sincronizar() }
+        aMedias.await(5, TimeUnit.SECONDS)
+        val subida = launch(Dispatchers.Default) { r.ponerFoto(id, jpeg) }
+        delay(200)
+        seguir.countDown()
+        descarga.join()
+        subida.join()
+        assertEquals(foto, r.vista.value.datos.vehiculo(id)!!.fotoUrl)
+        assertTrue(foto != null)
+    }
+
+    @Test
+    fun laFotoEsperaALaSincronizacionQueYaEstaSubiendoElVehiculo() = runBlocking {
+        val r = repo()
+        r.apuntar(Cambio.CrearVehiculo(DatosVehiculo(id = id, nombre = "Coche")))
+        val aMedias = CountDownLatch(1)
+        val seguir = CountDownLatch(1)
+        antesDe = {
+            if (it == "POST /api/vehiculos") {
+                aMedias.countDown()
+                seguir.await(5, TimeUnit.SECONDS)
+            }
+        }
+        val alta = launch(Dispatchers.Default) { r.sincronizar() }
+        aMedias.await(5, TimeUnit.SECONDS)
+        // Antes daba `SinSubir`: la sincronización en marcha aún no había terminado.
+        val subida = async(Dispatchers.Default) { runCatching { r.ponerFoto(id, jpeg) } }
+        delay(200)
+        seguir.countDown()
+        alta.join()
+        assertNull(subida.await().exceptionOrNull())
+        assertEquals(foto, r.vista.value.datos.vehiculo(id)!!.fotoUrl)
     }
 }

@@ -54,6 +54,16 @@ impl IntoResponse for ErrorApi {
 
 impl From<sqlx::Error> for ErrorApi {
     fn from(e: sqlx::Error) -> Self {
+        if let sqlx::Error::Database(d) = &e {
+            // Un alta coincidió con el borrado de ese mismo id (disparador de la migración 0009).
+            if d.code().as_deref() == Some("SY001") {
+                return crate::vehiculos::YA_BORRADO;
+            }
+            // Aquello a lo que apunta la fila (su vehículo, por ejemplo) se borró mientras se guardaba.
+            if d.is_foreign_key_violation() {
+                return ErrorApi::NoEncontrado;
+            }
+        }
         // Los errores de Postgres dan el mensaje y el nombre de la restricción, no los valores de la fila.
         tracing::error!(error = %e, "error de base de datos");
         ErrorApi::Interno

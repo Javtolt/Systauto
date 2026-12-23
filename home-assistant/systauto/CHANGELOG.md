@@ -1,5 +1,18 @@
 # Cambios
 
+## 0.6.0
+
+- **Importar el historial** de un vehículo desde un Excel (.xlsx), un CSV o LubeLogger: botón «Importar» en «Historial».
+  Antes de guardar se ve qué se ha entendido de cada fila y cuáles ya estaban, y luego se puede deshacer entero.
+- Si en la misma pestaña entra otra persona en Home Assistant, ya no se encuentra abierta tu sesión de Systauto. Al
+  actualizar hay que volver a entrar una vez.
+- Repetir un alta después de un corte ya no pisa lo que se haya cambiado mientras tanto en el móvil, ni revive lo que se
+  acaba de borrar.
+- Cerrar «Conectar un móvil» antes de que salga el QR también lo anula.
+- Un repostaje guardado sin saber si se llenó el depósito se puede editar sin tener que decirlo.
+- Probar contraseñas con correos inventados ya no puede dejar sin entrar a las cuentas de verdad.
+- La app se para en orden también si se pide mientras arranca.
+
 ## 0.5.0
 
 - Desde la web ya se puede **añadir, cambiar y borrar**: vehículos (con su foto), historial y avisos. Pulsa una fila para

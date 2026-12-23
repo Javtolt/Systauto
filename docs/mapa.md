@@ -28,11 +28,13 @@ mueve o renombra algo importante.
   - `src/vehiculos.rs`: vehículos y la regla de permisos (`sql_permiso!`), que reutilizará todo lo que cuelgue de
     un vehículo. `src/error.rs`: errores de la API.
   - `src/registros.rs`: registros de un vehículo (gastos, mantenimiento, repostajes, lecturas de km).
+  - `src/importar.rs`: importar muchos registros de una vez, listar las importaciones y deshacerlas.
   - `src/avisos.rs`: avisos por fecha o distancia, su estado (`calcular_estado`) y «hecho».
   - `src/consumo.rs`: consumo de lleno a lleno a partir de los repostajes (`calcular`).
   - `src/archivos.rs`: almacén de archivos (carpeta `SYSTAUTO_ALMACEN`), URL firmadas de descarga, y comprobar,
     girar, reducir y quitar el EXIF de las fotos (`preparar_foto`). La foto del vehículo está en `src/vehiculos.rs`.
-  - `migrations/`: migraciones SQL, en orden; nunca se edita una ya publicada.
+  - `migrations/`: migraciones SQL, en orden; nunca se edita una ya publicada. `0009`: un disparador
+    rechaza el alta cuyo id se borró mientras entraba.
   - `tests/`: pruebas contra Postgres (`#[sqlx::test]` crea una base por prueba). `tests/vehiculos.rs`,
     `tests/compartir.rs`, `tests/registros.rs`, `tests/avisos.rs` y `tests/fotos.rs` tienen las de «el usuario B no
     ve lo de A»; `tests/comun/` las ayudas para pedir a la API.
@@ -44,6 +46,8 @@ mueve o renombra algo importante.
   (ventana común: guardar, fallos y confirmar un borrado), `Campo.svelte`, `Opciones.svelte`, `FormVehiculo.svelte`,
   `FormRegistro.svelte`, `FormAviso.svelte` y `FormHecho.svelte`, `Gasto.svelte` (gasto por meses), `Apuntes.svelte` (historial con filtro y buscador), `ConectarMovil.svelte` y
   `vincular.ts` (QR para el móvil) y `src/routes/` (pantallas).
+  `src/lib/importar/`: `archivo.ts` (leer .xlsx y CSV en el navegador), `filas.ts` (qué es cada columna, fechas, importes, tipo y
+  repetidas; pruebas en `importar.test.ts`), `Importar.svelte` (pantalla) y `Hechas.svelte` (deshacer).
 - `ios/`: app de iPhone ([README](../ios/README.md)).
   - `SystautoKit/`: paquete de Swift sin interfaz (se prueba en Linux). `Modelos.swift` (lo que da y recibe la
     API), `ClienteAPI.swift` (rutas y errores; `DireccionServidor` exige HTTPS), `Copia.swift` (copia local, cola de
@@ -96,6 +100,7 @@ mueve o renombra algo importante.
   TestFlight (la sube), a mano desde `main`. `android/crear-clave-subida.sh` crea la clave de Android;
   `ios/ExportOptions.plist`, cómo se firma en iPhone. Pasos en [tiendas.md](tiendas.md#subir-una-versión).
 - `.github/workflows/app-ha.yml`: imagen de la app de Home Assistant: prueba en las PR y publicación a mano desde `main`.
+  `.github/scripts/etiqueta-libre.sh` para la publicación si esa versión ya existe.
 - `.github/workflows/web.yml`: tipos, pruebas y compilación de la web, una vez por PR que toque `web/`.
 - `.github/workflows/neon.yml`: arranca `main` contra la base de Neon (al fusionar o a mano).
 - `.github/workflows/revision-ia.yml` + `.github/scripts/revision-ia.py`: revisión de IA de cada PR de una rama

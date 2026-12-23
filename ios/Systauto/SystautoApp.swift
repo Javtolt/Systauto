@@ -58,55 +58,59 @@ struct Entrar: View {
     var body: some View {
         NavigationStack {
             Form {
-                if !soloContrasena {
-                    Section {
-                        TextField("casa.tu-red.ts.net", text: $direccion)
-                            .textContentType(.URL)
-                            .keyboardType(.URL)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                    } header: {
-                        Text("Servidor")
-                    } footer: {
-                        Text("La dirección de tu Systauto (en casa, en Home Assistant o en tu servidor).")
-                    }
-                }
-                Section {
+                if let entrada = libreta.porConfirmar {
+                    confirmar(entrada)
+                } else {
                     if !soloContrasena {
-                        TextField("Correo", text: $email)
-                            .textContentType(.username)
-                            .keyboardType(.emailAddress)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                    }
-                    SecureField("Contraseña", text: $contrasena)
-                        .textContentType(.password)
-                        .onSubmit(entrar)
-                } footer: {
-                    if let error { Text(error).foregroundStyle(.red) }
-                }
-                Section {
-                    Button(action: entrar) {
-                        HStack {
-                            Text("Entrar")
-                            if entrando { Spacer(); ProgressView() }
+                        Section {
+                            TextField("casa.tu-red.ts.net", text: $direccion)
+                                .textContentType(.URL)
+                                .keyboardType(.URL)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                        } header: {
+                            Text("Servidor")
+                        } footer: {
+                            Text("La dirección de tu Systauto (en casa, en Home Assistant o en tu servidor).")
                         }
                     }
-                    .disabled(entrando || contrasena.isEmpty || (!soloContrasena && (direccion.isEmpty || email.isEmpty)))
-                }
-                Section {
-                    Button("Entrar con un QR", icono: "qrcode.viewfinder") { escaneando = true }
-                        .disabled(entrando)
-                } footer: {
-                    Text("En el ordenador, abre Systauto y pulsa «Conectar un móvil».")
-                }
-                if soloContrasena {
                     Section {
-                        Button("Salir de esta cuenta", role: .destructive) {
-                            Task { await libreta.salir() }
+                        if !soloContrasena {
+                            TextField("Correo", text: $email)
+                                .textContentType(.username)
+                                .keyboardType(.emailAddress)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
                         }
+                        SecureField("Contraseña", text: $contrasena)
+                            .textContentType(.password)
+                            .onSubmit(entrar)
                     } footer: {
-                        Text("Borra los datos de este iPhone, también lo que aún no se ha subido.")
+                        if let error { Text(error).foregroundStyle(.red) }
+                    }
+                    Section {
+                        Button(action: entrar) {
+                            HStack {
+                                Text("Entrar")
+                                if entrando { Spacer(); ProgressView() }
+                            }
+                        }
+                        .disabled(entrando || contrasena.isEmpty || (!soloContrasena && (direccion.isEmpty || email.isEmpty)))
+                    }
+                    Section {
+                        Button("Entrar con un QR", icono: "qrcode.viewfinder") { escaneando = true }
+                            .disabled(entrando)
+                    } footer: {
+                        Text("En el ordenador, abre Systauto y pulsa «Conectar un móvil».")
+                    }
+                    if soloContrasena {
+                        Section {
+                            Button("Salir de esta cuenta", role: .destructive) {
+                                Task { await libreta.salir() }
+                            }
+                        } footer: {
+                            Text("Borra los datos de este iPhone, también lo que aún no se ha subido.")
+                        }
                     }
                 }
             }
@@ -125,8 +129,29 @@ struct Entrar: View {
         }
     }
 
+    /// Tras leer un QR la primera vez: de quién es la cuenta, antes de guardar nada.
+    private func confirmar(_ entrada: Libreta.Entrada) -> some View {
+        Section {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(entrada.email).font(.headline)
+                Text(entrada.servidor).foregroundStyle(.secondary)
+            }
+            Button("Entrar") { intentar { await libreta.confirmarQr() } }
+                .disabled(entrando)
+            Button("Cancelar", role: .cancel) { libreta.cancelarQr() }
+                .disabled(entrando)
+        } header: {
+            Text("¿Entrar en esta cuenta?")
+        } footer: {
+            Text("Entra solo si es la tuya: lo que apuntes en este iPhone se guardará ahí.")
+        }
+    }
+
     private func entrar() {
-        intentar { try await libreta.entrar(direccion: direccion, email: email, contrasena: contrasena) }
+        intentar {
+            try await libreta.entrar(direccion: direccion, email: email, contrasena: contrasena,
+                                     soloMismaCuenta: soloContrasena)
+        }
     }
 
     private func intentar(_ pasos: @escaping () async throws -> Void) {

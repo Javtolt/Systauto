@@ -8,7 +8,7 @@ gasto, los avisos, el consumo y el historial, y permite añadirlos, cambiarlos y
 ```bash
 npm ci
 npm run check   # tipos
-npm test        # cálculos y formularios
+npm test        # cálculos, formularios e importación
 npm run build
 ```
 
@@ -16,5 +16,6 @@ npm run build
   detrás de `#`.
 - Al guardar se vuelve a pedir todo al servidor: lo que se ve es lo que ha quedado guardado. Las altas llevan su `id` puesto por la
   web, así que reintentar una no la duplica.
+- «Importar» lee el Excel o el CSV en el navegador (`src/lib/importar/`); al servidor solo van las filas elegidas.
 - El QR de «Conectar un móvil» lo dibuja [uqr](https://github.com/unjs/uqr) (MIT, sin dependencias).
 - Hay que entrar con la cuenta de Systauto. La sesión dura lo que la pestaña (`src/lib/sesion.svelte.ts`).

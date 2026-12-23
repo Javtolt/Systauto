@@ -162,7 +162,8 @@ export function camposRegistro(hoy: string, r?: Registro) {
     km: r?.odometro?.toString() ?? '',
     importe: r?.importe_centimos == null ? '' : textoCentimos(r.importe_centimos),
     cantidad: r?.cantidad_milesimas == null ? '' : textoMilesimas(r.cantidad_milesimas),
-    lleno: r?.deposito_lleno ?? null
+    // Un repostaje guardado sin ese dato (importado, o apuntado desde otro sitio) puede seguir sin él.
+    lleno: (r?.tipo === 'repostaje' ? (r.deposito_lleno ?? 'no_se') : null) as boolean | 'no_se' | null
   };
 }
 
@@ -202,7 +203,7 @@ export function leerRegistro(c: ReturnType<typeof camposRegistro>, unidades: Ret
     moneda: importe ? unidades.moneda : null,
     cantidad_milesimas: cantidad ? milesimas(cantidad) : null,
     unidad_cantidad: cantidad ? unidades.cantidad : null,
-    deposito_lleno: repostaje ? c.lleno : null
+    deposito_lleno: repostaje && c.lleno !== 'no_se' ? c.lleno : null
   });
 }
 
@@ -262,8 +263,8 @@ export function leerAviso(c: ReturnType<typeof camposAviso>, unidad: Unidad, ant
     cada_distancia: cada,
     unidad_distancia: unidad,
     antelacion_dias: dias,
-    // No se cambia desde aquí; sin ella, el servidor pondría la suya.
-    antelacion_distancia: antes?.antelacion_distancia ?? null
+    // No se cambia desde aquí. En uno nuevo, la misma que pondría el servidor.
+    antelacion_distancia: antes?.antelacion_distancia ?? 1000
   });
 }
 

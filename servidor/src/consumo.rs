@@ -51,14 +51,14 @@ pub enum Energia {
 /// milímetros enteros, para que dos lecturas iguales en km y en millas den exactamente lo mismo; solo el cociente
 /// final va en coma flotante.
 const MM_POR_KM: i64 = 1_000_000;
-const MM_POR_MILLA: i64 = 1_609_344_000;
+const MM_POR_MILLA: i64 = 1_609_344;
 
 impl Repostaje {
     /// Cuentakilómetros en milímetros.
     fn km(&self) -> Option<i64> {
         let o = self.odometro?;
         Some(if self.unidad_distancia == "mi" {
-            o * MM_POR_MILLA / 1000
+            o * MM_POR_MILLA
         } else {
             o * MM_POR_KM
         })
