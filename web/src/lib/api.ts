@@ -4,9 +4,12 @@ import type { Aviso, Consumo, Cuenta, Datos, Registro, Vehiculo } from './modelo
 export class ErrorApi extends Error {
   /** El token ya no vale: hay que volver a entrar. */
   readonly sinSesion: boolean;
-  constructor(mensaje: string, sinSesion = false) {
+  /** El código HTTP; 0 si no llegó respuesta y no se sabe si el servidor hizo lo que se le pedía. */
+  readonly estado: number;
+  constructor(mensaje: string, sinSesion = false, estado = 0) {
     super(mensaje);
     this.sinSesion = sinSesion;
+    this.estado = estado;
   }
 }
 
@@ -25,12 +28,13 @@ export async function pedir<T>(ruta: string, opciones: RequestInit = {}, token?:
   if (respuesta.ok) return (esJson ? await respuesta.json() : undefined) as T;
   // Home Assistant deja de dar paso a la página si lleva un rato abierta: responde 401 él mismo, y no en JSON.
   if (respuesta.status === 401 && !esJson) {
-    throw new ErrorApi('La página llevaba demasiado tiempo abierta. Recárgala y vuelve a intentarlo.');
+    throw new ErrorApi('La página llevaba demasiado tiempo abierta. Recárgala y vuelve a intentarlo.', false, 401);
   }
   const { error } = esJson ? await respuesta.json().catch(() => ({})) : {};
   throw new ErrorApi(
     typeof error === 'string' ? `${error.charAt(0).toUpperCase()}${error.slice(1)}.` : 'El servidor ha fallado. Prueba otra vez.',
-    respuesta.status === 401 && token !== undefined
+    respuesta.status === 401 && token !== undefined,
+    respuesta.status
   );
 }
 
@@ -86,7 +90,7 @@ export async function crear(
   );
   if (!anteriores.length || coincide(guardado, datos)) return;
   if (!anteriores.some((d) => coincide(guardado, d))) {
-    throw new ErrorApi('Ya se había guardado y se ha cambiado en otro sitio. Recarga la página para ver cómo está.');
+    throw new ErrorApi('Ya se había guardado y se ha cambiado en otro sitio. Recarga la página para ver cómo está.', false, 409);
   }
   await cambiar(token, recurso, id, datos);
 }

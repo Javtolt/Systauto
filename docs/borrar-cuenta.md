@@ -76,7 +76,7 @@ Al borrar la cuenta se borran **de verdad y al momento** (no se marcan como borr
 
 - Tu cuenta: correo, la huella de tu contraseña (la contraseña en sí no se guarda nunca) y preferencias.
 - Todas tus sesiones abiertas, en cualquier móvil u ordenador, y los códigos QR para conectar un móvil que aún valieran.
-- **Tus vehículos** con todo lo suyo: registros, gastos, repostajes, avisos, consumo y fotos. Si compartías alguno
+- **Tus vehículos** con todo lo suyo: registros, gastos, repostajes, avisos, consumo, fotos e importaciones. Si compartías alguno
   con otra persona, **también desaparece para ella**. Si el disco del servidor falla justo entonces, las fotos se
   borran en cuanto se pueda (se reintenta cada hora) y ya no se pueden descargar.
 - Tus accesos a vehículos que otras personas compartían contigo (esos vehículos siguen siendo de su dueño).

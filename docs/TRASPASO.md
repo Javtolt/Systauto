@@ -5,7 +5,7 @@ Documento para retomar el proyecto sin contexto previo. Actualizado el **22-dic-
 ## Lo que falta — empezar por aquí
 
 Lista numerada. Al terminar algo, se quita en la misma PR. Los números no se reutilizan: lo nuevo lleva el
-siguiente (último usado: 33).
+siguiente (último usado: 34).
 
 1. **CLA: activar la firma** (Javier). El texto ya está en [`CLA.md`](CLA.md), pendiente de que lo mire un abogado
    (junto con el permiso adicional para ML Kit, [`LICENSE-EXCEPCION-MLKIT.md`](../LICENSE-EXCEPCION-MLKIT.md))
@@ -74,6 +74,10 @@ siguiente (último usado: 33).
     el APK siempre con la misma clave (hoy la de depuración cambia en cada CI, y Google la comprueba); que el servidor
     valide el token de Google o Apple con sus claves públicas; y enlazarlo solo desde una sesión ya abierta, nunca por
     tener el mismo correo.
+34. **Importar el historial** (Excel, CSV y LubeLogger; `web/src/lib/importar/` y `servidor/src/importar.rs`): hecho en la web.
+    Falta probarlo con una exportación real de LubeLogger y con un Excel de verdad (sin subirlos al repositorio: las
+    columnas de LubeLogger se han sacado de su código). No entran los archivos adjuntos ni los recordatorios de LubeLogger,
+    ni los `.xls` antiguos o `.ods`.
 20. **Servidor de demostración para la revisión de las tiendas**: Apple y Google piden un servidor y una cuenta de
     prueba para revisar una app que necesita servidor. Pequeño, público, con datos inventados y en un plan gratis.
     Antes de subir la primera app.
