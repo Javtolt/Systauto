@@ -5,7 +5,8 @@
 //! pedir otro anula el anterior.
 //!
 //! - `POST /api/vinculos`: crear el código (con sesión).
-//! - `DELETE /api/vinculos`: anular el que haya (con sesión).
+//! - `DELETE /api/vinculos` `{codigo}`: anular ese (con sesión); sin cuerpo, el que haya. Con el código, una anulación
+//!   que llega tarde no se lleva el que se haya pedido después.
 //! - `POST /api/vinculos/canjear` `{codigo}`: cambiarlo por una sesión nueva.
 
 use axum::Json;
@@ -43,9 +44,15 @@ pub async fn crear(State(estado): State<Estado>, sesion: Sesion) -> Result<(Stat
     Ok((StatusCode::CREATED, Json(Vinculo { codigo, caduca_en })))
 }
 
-pub async fn anular(State(estado): State<Estado>, sesion: Sesion) -> Result<StatusCode, ErrorApi> {
-    sqlx::query("DELETE FROM vinculos WHERE usuario_id = $1")
+pub async fn anular(
+    State(estado): State<Estado>,
+    sesion: Sesion,
+    datos: Option<Json<Canje>>,
+) -> Result<StatusCode, ErrorApi> {
+    let hash = datos.map(|Json(d)| auth::hash_token(&d.codigo));
+    sqlx::query("DELETE FROM vinculos WHERE usuario_id = $1 AND ($2::bytea IS NULL OR hash_token = $2)")
         .bind(sesion.usuario_id)
+        .bind(hash)
         .execute(&estado.pool)
         .await?;
     Ok(StatusCode::NO_CONTENT)

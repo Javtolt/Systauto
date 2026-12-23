@@ -218,12 +218,18 @@ class Repositorio(
                 mandar(cambio)
                 null
             } catch (e: FalloApi.Rechazado) {
-                val sinTipo = cambio.sinTipoDeVehiculo()
-                if (e.codigo == 422 && sinTipo != null) {
+                if (e.codigo == 422) {
+                    // Un servidor anterior a un campo rechaza el cambio entero: se manda como lo entiende él.
                     try {
-                        mandar(sinTipo)
-                        aceptado = sinTipo
-                        "Tu servidor es antiguo y no guarda el tipo de vehículo: actualízalo y vuelve a elegirlo."
+                        val otro = paraServidorAntiguo(cambio) ?: throw e
+                        mandar(otro)
+                        if (otro is Cambio.MarcarHecho) {
+                            // A la copia de aquí pasa el original, que lleva su unidad.
+                            null
+                        } else {
+                            aceptado = otro
+                            "Tu servidor es antiguo y no guarda el tipo de vehículo: actualízalo y vuelve a elegirlo."
+                        }
                     } catch (e: FalloApi.Rechazado) {
                         aceptado = null
                         "No se guardó ${cambio.descripcion}: ${e.message}"
@@ -246,6 +252,17 @@ class Repositorio(
                 )
             }
         }
+    }
+
+    /** El mismo cambio sin lo que un servidor antiguo no conoce, o `null` si no lleva nada de eso. */
+    private suspend fun paraServidorAntiguo(cambio: Cambio): Cambio? {
+        if (cambio !is Cambio.MarcarHecho) return cambio.sinTipoDeVehiculo()
+        val unidad = cambio.hecho.unidadDistancia ?: return null
+        // Sin la unidad, el servidor da los km por buenos en la que tenga ahora el aviso, que pudo cambiar desde que
+        // se apuntó: hay que preguntársela y pasarlos a ella.
+        val actual = api.aviso(token, cambio.avisoId).unidadDistancia
+        val km = cambio.hecho.odometro?.let { EstadoAvisos.convertir(it, unidad, actual) }
+        return cambio.copy(hecho = cambio.hecho.copy(odometro = km, unidadDistancia = null))
     }
 
     private suspend fun mandar(cambio: Cambio) {
@@ -284,15 +301,19 @@ class Repositorio(
      */
     suspend fun ponerFoto(vehiculoId: String, jpeg: ByteArray) {
         asegurarEnServidor(vehiculoId)
-        val v = conSesion { api.ponerFoto(token, vehiculoId, jpeg) }
-        cambiarFotoGuardada(vehiculoId, v.fotoUrl, v.fotoCambiadaEn)
+        sinSincronizarAlaVez {
+            val v = conSesion { api.ponerFoto(token, vehiculoId, jpeg) }
+            cambiarFotoGuardada(vehiculoId, v.fotoUrl, v.fotoCambiadaEn)
+        }
     }
 
     /** Quita la foto del vehículo (solo con conexión). */
     suspend fun quitarFoto(vehiculoId: String) {
         asegurarEnServidor(vehiculoId)
-        conSesion { api.quitarFoto(token, vehiculoId) }
-        cambiarFotoGuardada(vehiculoId, null, null)
+        sinSincronizarAlaVez {
+            conSesion { api.quitarFoto(token, vehiculoId) }
+            cambiarFotoGuardada(vehiculoId, null, null)
+        }
     }
 
     /** Baja la foto de un vehículo por su ruta firmada; `null` si no tiene. */
@@ -301,7 +322,21 @@ class Repositorio(
     private suspend fun asegurarEnServidor(vehiculoId: String) {
         if (estaEnServidor(vehiculoId)) return
         sincronizar()
+        // Si ya había una en marcha, la llamada de arriba no espera: se espera a que termine (y se repita).
+        cerrojoSincronizar.withLock {}
         if (!estaEnServidor(vehiculoId)) throw SinSubir()
+    }
+
+    /**
+     * Cambia la foto sin que haya una sincronización a la vez: una descarga empezada antes traería la foto vieja y
+     * pisaría la nueva al terminar. Lo que se pida sincronizar mientras tanto se hace al acabar.
+     */
+    private suspend fun sinSincronizarAlaVez(hacer: suspend () -> Unit) {
+        try {
+            cerrojoSincronizar.withLock { hacer() }
+        } finally {
+            if (otraVez) sincronizar()
+        }
     }
 
     private suspend fun estaEnServidor(vehiculoId: String) = cerrojo.withLock {

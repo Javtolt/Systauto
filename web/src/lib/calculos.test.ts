@@ -140,3 +140,8 @@ test('buscar no mira tildes ni mayúsculas', () => {
   assert.equal(c.buscar(lista, 'repos').length, 1);
   assert.equal(c.buscar(lista, '').length, 3);
 });
+
+test('los importes llevan siempre dos decimales, también en yenes', () => {
+  assert.match(c.importe(1234, 'JPY'), /^12,34\s/);
+  assert.match(c.importe(1200, 'EUR'), /^12,00\s€$/);
+});

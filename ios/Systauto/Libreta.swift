@@ -16,6 +16,18 @@ final class Libreta: ObservableObject {
     /// La sesión ha caducado o se cerró en otro sitio: hay que volver a entrar (los datos y los cambios se quedan).
     @Published private(set) var hayQueEntrar = false
 
+    /// Una sesión ya abierta en el servidor, de la que todavía no se ha guardado nada en el iPhone.
+    struct Entrada {
+        fileprivate let cliente: ClienteAPI
+        fileprivate let token: String
+        fileprivate let cuenta: Cuenta
+        var email: String { cuenta.email }
+        var servidor: String { cliente.servidor.host.map { h in cliente.servidor.port.map { "\(h):\($0)" } ?? h } ?? "" }
+    }
+
+    /// La que se abrió con un QR y falta confirmar.
+    @Published private(set) var porConfirmar: Entrada?
+
     private var token: String?
     private var repetirSincronizacion = false
     /// Sube al entrar o salir. Una sincronización que empezó con otra sesión no toca nada al terminar (ni la copia
@@ -52,24 +64,45 @@ final class Libreta: ObservableObject {
 
     // MARK: Sesión
 
-    /// Comprueba el servidor, inicia sesión y descarga todo. Si es otro servidor u otra cuenta, empieza de cero.
-    func entrar(direccion: String, email: String, contrasena: String) async throws {
+    /// Comprueba el servidor, inicia sesión y descarga todo. Si es otro servidor u otra cuenta, empieza de cero; con
+    /// `soloMismaCuenta` (volver a entrar tras caducar la sesión) no vale: lo que aún no se ha subido se perdería.
+    func entrar(direccion: String, email: String, contrasena: String, soloMismaCuenta: Bool) async throws {
         let correo = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let url = try direccionValida(direccion)
-        try await abrirSesion(en: url) { try await $0.iniciarSesion(email: correo, contrasena: contrasena) }
+        let entrada = try await abrirSesion(en: url, soloMismaCuenta: soloMismaCuenta) {
+            try await $0.iniciarSesion(email: correo, contrasena: contrasena)
+        }
+        await adoptar(entrada)
     }
 
-    /// Entra con el QR de «Conectar un móvil» de la web. Con `soloMismaCuenta` (volver a entrar tras caducar la sesión)
-    /// no vale otro servidor ni otra cuenta: lo que aún no se ha subido se perdería.
+    /// Entra con el QR de «Conectar un móvil» de la web. Al volver a entrar (`soloMismaCuenta`) solo vale la misma
+    /// cuenta; la primera vez, el QR podría ser de otra persona (y lo que se apunte acabaría en su cuenta), así que
+    /// antes se enseña de quién es y se espera a `confirmarQr` o `cancelarQr`.
     func entrar(qr: CodigoQr, soloMismaCuenta: Bool) async throws {
         let url = try direccionValida(qr.servidor)
         // Antes de gastar el código: con otro servidor no puede ser la misma cuenta.
         if soloMismaCuenta, url != servidor { throw Self.otraCuenta }
-        try await abrirSesion(en: url, soloMismaCuenta: soloMismaCuenta) { try await $0.canjear(codigo: qr.codigo) }
+        let entrada = try await abrirSesion(en: url, soloMismaCuenta: soloMismaCuenta) {
+            try await $0.canjear(codigo: qr.codigo)
+        }
+        if soloMismaCuenta { await adoptar(entrada) } else { porConfirmar = entrada }
+    }
+
+    func confirmarQr() async {
+        guard let entrada = porConfirmar else { return }
+        porConfirmar = nil
+        await adoptar(entrada)
+    }
+
+    /// No se entra: la sesión que abrió el QR se cierra en el servidor (si no se llega a él, caduca sola).
+    func cancelarQr() {
+        guard let entrada = porConfirmar else { return }
+        porConfirmar = nil
+        Task { try? await entrada.cliente.cerrarSesion() }
     }
 
     private static let otraCuenta = MensajeError(
-        "Ese QR no es de la cuenta de este iPhone. Para entrar con otra, pulsa «Salir de esta cuenta».")
+        "Esa no es la cuenta de los datos de este iPhone. Para entrar con otra, pulsa «Salir de esta cuenta».")
 
     private func direccionValida(_ direccion: String) throws -> URL {
         do {
@@ -81,8 +114,9 @@ final class Libreta: ObservableObject {
         }
     }
 
-    private func abrirSesion(en url: URL, soloMismaCuenta: Bool = false,
-                             _ pedirSesion: (ClienteAPI) async throws -> NuevaSesion) async throws {
+    /// Abre la sesión en el servidor y mira de quién es, sin tocar aún nada del iPhone.
+    private func abrirSesion(en url: URL, soloMismaCuenta: Bool,
+                             _ pedirSesion: (ClienteAPI) async throws -> NuevaSesion) async throws -> Entrada {
         let anonimo = ClienteAPI(servidor: url)
         do {
             try await anonimo.salud()
@@ -91,13 +125,27 @@ final class Libreta: ObservableObject {
         }
         let sesion = try await pedirSesion(anonimo)
         let conSesion = ClienteAPI(servidor: url, token: sesion.token)
-        let cuenta = try await conSesion.yo()
-        let correo = cuenta.email
-        if soloMismaCuenta, copia.cuenta?.id != cuenta.id {
+        let cuenta: Cuenta
+        do {
+            cuenta = try await conSesion.yo()
+        } catch {
+            Task { try? await conSesion.cerrarSesion() }
+            throw error
+        }
+        // Si la copia se perdió no se sabe el id de su cuenta: entonces, por servidor y correo.
+        let esLaMisma = copia.cuenta.map { $0.id == cuenta.id }
+            ?? (copia.dueno == Copia.dueno(servidor: url, email: cuenta.email))
+        if soloMismaCuenta, !esLaMisma {
             try? await conSesion.cerrarSesion()
             throw Self.otraCuenta
         }
+        return Entrada(cliente: conSesion, token: sesion.token, cuenta: cuenta)
+    }
 
+    /// Guarda la sesión en el iPhone, empieza de cero si es de otra cuenta y sincroniza.
+    private func adoptar(_ entrada: Entrada) async {
+        let (url, cuenta) = (entrada.cliente.servidor, entrada.cuenta)
+        let correo = cuenta.email
         generacion += 1
         let dueno = Copia.dueno(servidor: url, email: correo)
         if copia.dueno != dueno || copia.cuenta.map({ $0.id != cuenta.id }) == true {
@@ -106,10 +154,12 @@ final class Libreta: ObservableObject {
             copia = Copia()
             copia.dueno = dueno
             almacen?.borrar()
+            FotosVehiculo.olvidarTodas()
+            preferencias.removeObject(forKey: Garaje.claveElegido)
         }
         copia.cuenta = cuenta
-        Llavero.guardar(sesion.token)
-        token = sesion.token
+        Llavero.guardar(entrada.token)
+        token = entrada.token
         servidor = url
         self.email = correo
         preferencias.set(url.absoluteString, forKey: "servidor")
@@ -171,6 +221,7 @@ final class Libreta: ObservableObject {
             aviso = "No se ha podido guardar en el iPhone. Inténtalo otra vez."
             return false
         }
+        if case .borrarVehiculo(let id) = cambio { FotosVehiculo.olvidar(id) }
         Task { await sincronizar() }
         return true
     }
@@ -209,8 +260,11 @@ final class Libreta: ObservableObject {
     /// La foto en JPEG, de la caché del iPhone o descargada con la ruta firmada de la última sincronización.
     func foto(de vehiculo: Vehiculo) async -> UIImage? {
         if let guardada = FotosVehiculo.leer(vehiculo) { return guardada }
+        let miGeneracion = generacion
         guard let ruta = vehiculo.fotoUrl, let cliente,
-              let datos = try? await cliente.descargarArchivo(ruta) else { return nil }
+              let datos = try? await cliente.descargarArchivo(ruta),
+              // Mientras bajaba se pudo salir o entrar con otra cuenta: la foto no se queda en el iPhone.
+              generacion == miGeneracion else { return nil }
         return FotosVehiculo.guardar(datos, de: vehiculo)
     }
 
@@ -271,6 +325,10 @@ final class Libreta: ObservableObject {
                 // duplicar: las altas y cambios se repiten igual). Se avisa para que se libere espacio.
                 aviso = "No se ha podido guardar en el iPhone. ¿Queda espacio libre?"
                 return
+            }
+            // Las fotos de los vehículos que ya no están no se quedan en el iPhone.
+            if resultado.descarga != nil {
+                FotosVehiculo.podar(conFoto: Set(copia.vehiculos.filter { $0.fotoUrl != nil }.map(\.id)))
             }
             switch resultado.error {
             case nil:

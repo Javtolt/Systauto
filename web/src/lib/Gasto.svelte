@@ -26,7 +26,7 @@
   <h2>Gasto en {c.nombreMes(elegido.mes).toLowerCase()}</h2>
   <p class="suave">Todos los vehículos</p>
   <p class="cifra">{c.importe(elegido.gastos[0]!.total, moneda)}</p>
-  {#each elegido.gastos.slice(1) as g (g.moneda)}
+  {#each elegido.gastos.slice(1).filter((g) => g.total) as g (g.moneda)}
     <p class="suave">y {c.importe(g.total, g.moneda)}</p>
   {/each}
   <div class="meses">

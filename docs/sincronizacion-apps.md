@@ -13,7 +13,11 @@ tienen que cumplir esto mismo y tener pruebas equivalentes. En iPhone vive en
 - La copia lleva **de quién es** (servidor y correo). Si al abrir o al entrar no coincide con la sesión, se borra
   sin enseñarla ni subir sus cambios.
 - Entrar con el QR sigue las mismas reglas. Si es para volver a entrar, no vale otro servidor ni otra cuenta, y se
-  comprueba el servidor antes de gastar el código.
+  comprueba el servidor antes de gastar el código. Volver a entrar con la contraseña cumple lo mismo.
+- Al entrar por primera vez con un QR, la app **enseña de qué cuenta y servidor es y pide confirmarlo** antes de guardar
+  nada en el móvil: con un QR ajeno, lo que se apuntara acabaría en la cuenta de otro. Si se cancela, cierra la sesión.
+- Las **fotos de los vehículos** descargadas van en una caché aparte. Se borran al salir de la cuenta, y las que ya no
+  corresponden a ninguna foto vigente, después de sincronizar.
 - El token de sesión va aparte, en el almacén seguro del sistema (Llavero en iPhone), nunca en la copia.
 
 ## Al cambiar algo
@@ -42,6 +46,8 @@ tienen que cumplir esto mismo y tener pruebas equivalentes. En iPhone vive en
    - Aceptado: fuera de la cola.
    - 422 en un vehículo que lleva `tipo`: puede ser un servidor anterior a ese campo. Se repite una vez sin él; si así
      entra, se apunta un aviso para que se actualice el servidor.
+   - 422 en un «hecho» que lleva `unidad_distancia`: igual, puede ser un servidor anterior. Se le pregunta la unidad que
+     tiene ahora el aviso, se pasa la lectura a ella y se repite una vez sin el campo.
    - Rechazado por su contenido (400, 403, 404, 409, 422): fuera de la cola y apuntado como problema; **manda el
      servidor**. Borrar algo que ya no existe (404) cuenta como hecho, sin problema.
    - Sin conexión, sesión caducada (401) o fallo del servidor (5xx): se para aquí; lo que queda se sube la próxima

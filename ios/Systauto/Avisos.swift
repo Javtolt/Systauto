@@ -98,7 +98,8 @@ struct MarcarHecho: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Hecho") {
                         if libreta.hacer(.avisoHecho(aviso.id, Hecho(fecha: FechaDia(fecha),
-                                                                     odometro: Numeros.kilometros(km)))) {
+                                                                     odometro: Numeros.kilometros(km),
+                                                                     unidadDistancia: aviso.unidadDistancia))) {
                             alGuardar()
                             cerrar()
                         }

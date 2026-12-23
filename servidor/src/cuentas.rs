@@ -170,11 +170,6 @@ async fn comprobar_credenciales(estado: &Estado, email: &str, contrasena: String
     if contrasena.len() > MAX_CONTRASENA_BYTES {
         return Err(INCORRECTAS);
     }
-    // Se reserva el intento antes de nada (cuenta como fallo hasta que acierte), así no se cuelan muchos a la vez.
-    if let Err(espera) = estado.intentos.reservar(&email) {
-        return Err(ErrorApi::DemasiadosIntentos(espera.as_secs().max(1)));
-    }
-
     let fila: Option<(Uuid, String)> = sqlx::query_as("SELECT id, hash_contrasena FROM usuarios WHERE email = $1")
         .bind(&email)
         .fetch_optional(&estado.pool)
@@ -183,6 +178,11 @@ async fn comprobar_credenciales(estado: &Estado, email: &str, contrasena: String
         Some((id, hash)) => (Some(id), Some(hash)),
         None => (None, None),
     };
+    // Se reserva el intento antes de comprobar la contraseña (cuenta como fallo hasta que acierte), así no se cuelan
+    // muchos a la vez.
+    if let Err(espera) = estado.intentos.reservar(&email, usuario_id.is_some()) {
+        return Err(ErrorApi::DemasiadosIntentos(espera.as_secs().max(1)));
+    }
     // Si el correo no existe, se comprueba igualmente contra un señuelo: la respuesta tarda lo mismo.
     let correcta = auth::comprobar_contrasena(estado, contrasena, hash).await?;
     match (correcta, usuario_id) {

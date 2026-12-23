@@ -17,7 +17,8 @@
   const unidad = antes?.unidad_distancia ?? v.unidad_distancia;
   let campos = $state(f.camposAviso(antes));
   let errores = $state.raw<f.Errores>({});
-  let reintento = false;
+  /** Lo que ya se ha mandado, por si se perdió la respuesta y hay que repetirlo. */
+  const enviados: object[] = [];
 
   const propio = $derived(campos.tipo === 'mantenimiento' || campos.tipo === 'otro');
 
@@ -25,10 +26,10 @@
     const { datos, errores: mal } = f.leerAviso(campos, unidad, antes);
     errores = mal ?? {};
     if (!datos) return false;
-    const repetido = reintento;
-    reintento = true;
+    const anteriores = [...enviados];
+    enviados.push(datos);
     await sesion.guardar((token) =>
-      antes ? api.cambiar(token, 'avisos', id, datos) : api.crear(token, 'avisos', id, datos, repetido, v.id)
+      antes ? api.cambiar(token, 'avisos', id, datos) : api.crear(token, 'avisos', id, datos, anteriores, v.id)
     );
     return true;
   }

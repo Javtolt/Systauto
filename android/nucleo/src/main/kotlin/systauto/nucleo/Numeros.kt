@@ -88,11 +88,16 @@ object Numeros {
         return d.setScale(maxOf(d.scale(), 0)).toPlainString().replace('.', ',')
     }
 
-    /** Importe con su moneda, para leer: «12,34 €». */
+    /**
+     * Importe con su moneda, para leer: «12,34 €». Siempre con dos decimales: se guardan centésimas también en monedas
+     * que no las usan, como el yen.
+     */
     fun importe(c: Long, moneda: String, locale: Locale = Locale.getDefault()): String {
         val f = NumberFormat.getCurrencyInstance(locale)
         // Un código de moneda desconocido se queda con la del idioma del móvil.
         Currency.getAvailableCurrencies().firstOrNull { it.currencyCode == moneda }?.let { f.currency = it }
+        f.minimumFractionDigits = 2
+        f.maximumFractionDigits = 2
         return f.format(BigDecimal(c).movePointLeft(2))
     }
 

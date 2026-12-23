@@ -73,7 +73,7 @@ object Ocr {
      * abierta, la foto recién hecha es la que la pantalla está a punto de leer.
      */
     fun borrarFotosViejas(context: Context) =
-        borrarFotos(context, hasta = System.currentTimeMillis() - 60 * 60 * 1000)
+        borrarFotos(context, hasta = System.currentTimeMillis() - 10 * 60 * 1000)
 
     private fun borrarFotos(context: Context, hasta: Long) {
         File(context.cacheDir, "fotos").listFiles()?.forEach { if (it.lastModified() <= hasta) it.delete() }

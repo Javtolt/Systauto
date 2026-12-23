@@ -18,6 +18,8 @@
   let error = $state('');
   let ocupado = $state(false);
   let caduca = 0;
+  /** Sube al pedir otro código, al cambiar la dirección y al cerrar: lo que llegue de uno anterior ya no se enseña. */
+  let intento = 0;
 
   const qr = $derived(codigo && quedan > 0 ? encode(textoQr(servidor, codigo), { ecc: 'M', border: 4 }) : null);
   const trazo = $derived(
@@ -29,7 +31,8 @@
     const reloj = setInterval(contar, 1000);
     return () => {
       clearInterval(reloj);
-      if (codigo) sesion.anularCodigo();
+      intento++;
+      if (codigo) sesion.anularCodigo(codigo);
     };
   });
 
@@ -44,25 +47,32 @@
       error = 'Esa dirección no vale. Tiene que ser https, o la IP de Tailscale (empieza por 100).';
       return;
     }
+    const este = ++intento;
     ocupado = true;
     error = '';
     try {
       const vinculo = await sesion.pedirCodigo();
+      if (este !== intento) {
+        sesion.anularCodigo(vinculo.codigo);
+        return;
+      }
       localStorage.setItem(CLAVE, texto.trim());
       servidor = direccion;
       codigo = vinculo.codigo;
       caduca = Date.parse(vinculo.caduca_en);
       contar();
     } catch (e) {
-      error = e instanceof ErrorApi ? e.message : 'Algo ha fallado. Recarga la página.';
+      if (este === intento) error = e instanceof ErrorApi ? e.message : 'Algo ha fallado. Recarga la página.';
     } finally {
-      ocupado = false;
+      if (este === intento) ocupado = false;
     }
   }
 
   function cambiar() {
+    intento++;
+    ocupado = false;
+    sesion.anularCodigo(codigo);
     codigo = '';
-    sesion.anularCodigo();
   }
 </script>
 

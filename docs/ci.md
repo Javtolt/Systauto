@@ -28,6 +28,7 @@ Reglas para no pasarse:
   cobra cada trabajo como mínimo un minuto entero.
 - **Despliegues y publicaciones solo a mano** (`workflow_dispatch`) o como mucho una vez al día, nunca
   uno por fusión.
+- **Acciones fijadas por SHA** (`uses: x/y@<sha> # v1.2.3`), también en los workflows nuevos.
 - **`timeout-minutes` ajustado** en cada trabajo y `concurrency` para cancelar ejecuciones viejas
   (salvo la revisión de IA, que no se cancela para no tirar una revisión de pago ya empezada).
 - **Las PR en borrador no lanzan nada**: se abre en borrador mientras se trabaja y se marca lista al

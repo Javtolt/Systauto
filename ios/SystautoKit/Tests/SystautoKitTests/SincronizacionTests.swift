@@ -18,6 +18,9 @@ final class ServidorFalso: Transporte, @unchecked Sendable {
     var rechazar: Set<String> = []
     /// Servidor anterior al tipo de vehículo: rechaza los campos que no conoce, como el de verdad.
     var antiguo = false
+    /// El único aviso que hay, y los «hecho» que han llegado.
+    var aviso: [String: Any]?
+    var hechos: [[String: Any]] = []
     /// La cuenta de la sesión (la que devuelve `/api/yo`).
     var cuentaId = UUID()
 
@@ -47,6 +50,12 @@ final class ServidorFalso: Transporte, @unchecked Sendable {
         if antiguo, forma.hasPrefix("api/vehiculos"), cuerpo["tipo"] != nil, partes.count <= 3 {
             return responde(422, ["error": "campo desconocido"])
         }
+        if metodo == "POST", forma == "api/avisos/*/hecho", let aviso {
+            if antiguo, cuerpo["unidad_distancia"] != nil { return responde(422, ["error": "campo desconocido"]) }
+            hechos.append(cuerpo)
+            return responde(200, aviso)
+        }
+        if metodo == "GET", forma == "api/avisos", let aviso { return responde(200, [aviso]) }
         let respuesta = responder(metodo, forma, id, cuerpo, responde)
         if perderRespuestaEn == n { throw URLError(.networkConnectionLost) }
         return respuesta
@@ -321,6 +330,66 @@ final class SincronizacionTests: XCTestCase {
         XCTAssertEqual(copia.avisos.first?.proximaFecha, FechaDia(anio: 2027, mes: 12, dia: 18))
         XCTAssertEqual(copia.avisos.first?.proximoOdometro, 30200)
         XCTAssertEqual(copia.avisos.first?.estado, .alDia)
+    }
+}
+
+/// «Hecho» apuntado en una unidad cuando el aviso ya ha pasado a otra (señalado en la segunda revisión).
+final class HechoConUnidadTests: XCTestCase {
+    let hoy = FechaDia(anio: 2026, mes: 12, dia: 18)!
+    let a = UUID()
+
+    private func servidor() -> (ServidorFalso, ClienteAPI) {
+        let s = ServidorFalso()
+        s.aviso = ["id": a.uuidString.lowercased(), "vehiculo_id": UUID().uuidString.lowercased(),
+                   "tipo": "mantenimiento", "titulo": "Aceite", "cada_distancia": 10_000, "proximo_odometro": 50_000,
+                   "unidad_distancia": "mi", "antelacion_dias": 30, "antelacion_distancia": 1000, "estado": "al_dia",
+                   "creado_en": "2026-12-18T10:00:00Z", "actualizado_en": "2026-12-18T10:00:00Z"]
+        return (s, ClienteAPI(servidor: URL(string: "https://casa.example")!, token: "secreto", transporte: s))
+    }
+
+    private var hecho: Cambio { .avisoHecho(a, Hecho(fecha: hoy, odometro: 16_094, unidadDistancia: .km)) }
+
+    func testSeMandaLaUnidad() async {
+        let (s, cliente) = servidor()
+        let r = await Sincronizacion.sincronizar(pendientes: [hecho], cliente: cliente, hoy: hoy)
+        XCTAssertNil(r.error)
+        XCTAssertEqual(s.hechos.first?["unidad_distancia"] as? String, "km")
+        XCTAssertEqual(s.hechos.first?["odometro"] as? Int, 16_094)
+    }
+
+    func testUnServidorAntiguoLoRecibeEnLaUnidadDelAviso() async {
+        let (s, cliente) = servidor()
+        s.antiguo = true
+        let r = await Sincronizacion.sincronizar(pendientes: [hecho], cliente: cliente, hoy: hoy)
+        XCTAssertNil(r.error)
+        XCTAssertEqual(r.procesados, [hecho])
+        XCTAssertTrue(r.problemas.isEmpty)
+        XCTAssertEqual(s.hechos.count, 1)
+        XCTAssertNil(s.hechos.first?["unidad_distancia"])
+        XCTAssertEqual(s.hechos.first?["odometro"] as? Int, 10_000)
+    }
+
+    func testSiSeCortaAlPreguntarSigueEnLaCola() async {
+        let (s, cliente) = servidor()
+        s.antiguo = true
+        s.sinConexionEn = 1
+        let r = await Sincronizacion.sincronizar(pendientes: [hecho], cliente: cliente, hoy: hoy)
+        XCTAssertEqual(r.error, .sinConexion)
+        XCTAssertTrue(r.procesados.isEmpty)
+        XCTAssertTrue(s.hechos.isEmpty)
+    }
+
+    func testEnLaCopiaSePasaALaUnidadDelAvisoYLasColasViejasSeLeen() throws {
+        var copia = Copia()
+        let v = UUID()
+        copia.hacer(.crearVehiculo(DatosVehiculo(id: v, nombre: "Coche", unidadDistancia: .mi)), hoy: hoy)
+        copia.hacer(.crearAviso(vehiculo: v, DatosAviso(id: a, tipo: .mantenimiento, titulo: "Aceite",
+                                                        proximoOdometro: 50_000, cadaDistancia: 10_000)), hoy: hoy)
+        copia.hacer(hecho, hoy: hoy)
+        XCTAssertEqual(copia.avisos.first?.ultimoOdometro, 10_000)
+        XCTAssertEqual(copia.avisos.first?.proximoOdometro, 20_000)
+        let vieja = try JSON.decodificador.decode(Hecho.self, from: Data(#"{"fecha":"2026-12-18","odometro":5}"#.utf8))
+        XCTAssertNil(vieja.unidadDistancia)
     }
 }
 

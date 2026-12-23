@@ -129,6 +129,9 @@ class ApiCliente(
     suspend fun avisos(token: String, vehiculoId: String, hoy: LocalDate): List<Aviso> =
         JsonApi.decodeFromString(llamar("GET", "api/vehiculos/$vehiculoId/avisos?hoy=$hoy", token, null)!!)
 
+    suspend fun aviso(token: String, avisoId: String): Aviso =
+        JsonApi.decodeFromString(llamar("GET", "api/avisos/$avisoId", token, null)!!)
+
     suspend fun consumo(token: String, vehiculoId: String): Consumo =
         JsonApi.decodeFromString(llamar("GET", "api/vehiculos/$vehiculoId/consumo", token, null)!!)
 

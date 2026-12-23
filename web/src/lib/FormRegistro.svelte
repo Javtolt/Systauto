@@ -19,8 +19,11 @@
   const ultimo = c.odometroActual(sesion.datos!.registros[v.id] ?? [], unidades.distancia);
   const tipos = f.TIPOS_REGISTRO.filter((t) => t !== 'repostaje' || c.conConsumo(v) || antes?.tipo === t);
   let campos = $state(f.camposRegistro(c.hoyLocal(), antes));
+  const opcionesLleno: [boolean | 'no_se' | null, string][] = [[true, 'Sí, lleno'], [false, 'No']];
+  if (antes?.tipo === 'repostaje' && antes.deposito_lleno === null) opcionesLleno.push(['no_se', 'No lo sé']);
   let errores = $state.raw<f.Errores>({});
-  let reintento = false;
+  /** Lo que ya se ha mandado, por si se perdió la respuesta y hay que repetirlo. */
+  const enviados: object[] = [];
 
   const repostaje = $derived(campos.tipo === 'repostaje');
   const lectura = $derived(campos.tipo === 'lectura');
@@ -30,10 +33,10 @@
     const { datos, errores: mal } = f.leerRegistro(campos, unidades);
     errores = mal ?? {};
     if (!datos) return false;
-    const repetido = reintento;
-    reintento = true;
+    const anteriores = [...enviados];
+    enviados.push(datos);
     await sesion.guardar((token) =>
-      antes ? api.cambiar(token, 'registros', id, datos) : api.crear(token, 'registros', id, datos, repetido, v.id)
+      antes ? api.cambiar(token, 'registros', id, datos) : api.crear(token, 'registros', id, datos, anteriores, v.id)
     );
     return true;
   }
@@ -75,7 +78,7 @@
     />
   {/if}
   {#if repostaje}
-    <Opciones nombre="¿Has llenado el depósito?" opciones={[[true, 'Sí, lleno'], [false, 'No']]} bind:valor={campos.lleno} error={errores.lleno} />
+    <Opciones nombre="¿Has llenado el depósito?" opciones={opcionesLleno} bind:valor={campos.lleno} error={errores.lleno} />
   {/if}
   <Campo nombre="Notas" bind:valor={campos.notas} error={errores.notas} lineas={3} entero />
 </Formulario>

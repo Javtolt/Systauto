@@ -64,6 +64,14 @@ async fn arrancar(config: Config) -> Result<(), String> {
         .map_err(|e| format!("no se pudo escuchar en {}: {e}", config.direccion))?;
     tracing::info!(direccion = %config.direccion, "escuchando");
 
+    // Una sola señal de parada para los dos servidores: así ninguno se corta con peticiones a medias.
+    let (avisar_parada, parada) = tokio::sync::watch::channel(false);
+    tokio::spawn(async move {
+        senal_de_parada().await;
+        let _ = avisar_parada.send(true);
+    });
+
+    let mut servidor_ingress = None;
     let mut estado = Estado::nuevo(pool.clone(), config.registro_abierto).con_archivos(archivos);
     if let (Some(direccion), Some(web)) = (config.direccion_ingress, &config.web) {
         let web = std::fs::read(web).map_err(|e| format!("no se pudo leer SYSTAUTO_WEB ({}): {e}", web.display()))?;
@@ -74,11 +82,7 @@ async fn arrancar(config: Config) -> Result<(), String> {
         tracing::info!(%direccion, "página de Home Assistant lista");
         let pagina = ingress::app(estado.clone(), ingress::IP_DE_HOME_ASSISTANT, web.into())
             .into_make_service_with_connect_info::<SocketAddr>();
-        tokio::spawn(async move {
-            if let Err(e) = axum::serve(escucha_ingress, pagina).await {
-                tracing::error!("error de la página de Home Assistant: {e}");
-            }
-        });
+        servidor_ingress = Some(axum::serve(escucha_ingress, pagina).with_graceful_shutdown(esperar(parada.clone())));
     }
     // Cada hora, lo que no se pudo borrar del disco (por ejemplo, con el volumen caído un rato).
     let limpieza = estado.clone();
@@ -91,10 +95,14 @@ async fn arrancar(config: Config) -> Result<(), String> {
         }
     });
 
-    axum::serve(escucha, app(estado))
-        .with_graceful_shutdown(senal_de_parada())
-        .await
-        .map_err(|e| format!("error del servidor: {e}"))?;
+    let servidor = axum::serve(escucha, app(estado)).with_graceful_shutdown(esperar(parada));
+    tokio::try_join!(async { servidor.await }, async {
+        match servidor_ingress {
+            Some(s) => s.await,
+            None => Ok(()),
+        }
+    })
+    .map_err(|e| format!("error del servidor: {e}"))?;
 
     pool.close().await;
     tracing::info!("parado");
@@ -108,6 +116,12 @@ fn iniciar_logs(config: &Config) {
         FormatoLog::Texto => base.init(),
         FormatoLog::Json => base.json().init(),
     }
+}
+
+/// Espera a que se avise de la parada.
+async fn esperar(mut parada: tokio::sync::watch::Receiver<bool>) {
+    // Si quien avisa desaparece, también hay que parar.
+    let _ = parada.wait_for(|parar| *parar).await;
 }
 
 /// Para con Ctrl+C o con SIGTERM (lo que manda Docker al parar), terminando antes las peticiones en curso.

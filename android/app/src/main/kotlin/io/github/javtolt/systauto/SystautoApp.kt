@@ -19,6 +19,7 @@ import systauto.nucleo.ApiCliente
 import systauto.nucleo.Cambio
 import systauto.nucleo.CodigoQr
 import systauto.nucleo.Credenciales
+import systauto.nucleo.Cuenta
 import systauto.nucleo.FalloApi
 import systauto.nucleo.NuevaSesion
 import systauto.nucleo.Repositorio
@@ -125,28 +126,99 @@ class Contenedor(private val app: Application) {
         usarSesion(api, api.iniciarSesion(credenciales), soloMismaCuenta)
     }
 
-    /** Entra con el QR de «Conectar un móvil» de la web. Lo demás, igual que con correo y contraseña. */
+    /** Una sesión abierta con un QR que falta confirmar: todavía no se ha guardado nada en el móvil. */
+    class EntradaQr internal constructor(
+        internal val api: ApiCliente,
+        internal val sesion: NuevaSesion,
+        internal val cuenta: Cuenta,
+    ) {
+        val email get() = cuenta.email
+        val servidor get() = api.base.toString().removePrefix("https://").removeSuffix("/")
+    }
+
+    private val _porConfirmar = MutableStateFlow<EntradaQr?>(null)
+
+    /** Lo que hay que enseñar para que se confirme. Aquí y no en la pantalla, para que girar el móvil no lo pierda. */
+    val porConfirmar: StateFlow<EntradaQr?> = _porConfirmar.asStateFlow()
+
+    /**
+     * Entra con el QR de «Conectar un móvil» de la web. Al volver a entrar solo vale la misma cuenta; la primera vez,
+     * el QR podría ser de otra persona (y lo que se apunte acabaría en su cuenta), así que antes se enseña de quién es
+     * y se espera a `confirmarQr` o `cancelarQr`.
+     */
     suspend fun entrarConQr(qr: CodigoQr, soloMismaCuenta: Boolean) {
         val api = api(qr.servidor)
         // Antes de gastar el código: con otro servidor no puede ser la misma cuenta.
         if (soloMismaCuenta && guarda.servidor != api.base.toString()) throw OtraCuenta()
-        usarSesion(api, api.canjearCodigo(qr.codigo), soloMismaCuenta)
+        val sesion = api.canjearCodigo(qr.codigo)
+        if (soloMismaCuenta) {
+            usarSesion(api, sesion, soloMismaCuenta = true)
+            return
+        }
+        val cuenta = try {
+            api.yo(sesion.token)
+        } catch (e: Exception) {
+            cerrarEnServidor(api, sesion)
+            throw e
+        }
+        _porConfirmar.value = EntradaQr(api, sesion, cuenta)
     }
+
+    suspend fun confirmarQr() {
+        val e = _porConfirmar.value ?: return
+        try {
+            adoptar(e.api, e.sesion, e.cuenta)
+        } catch (fallo: CancellationException) {
+            throw fallo
+        } catch (fallo: Exception) {
+            cancelarQr()
+            throw fallo
+        }
+        _porConfirmar.value = null
+    }
+
+    fun cancelarQr() {
+        val e = _porConfirmar.value ?: return
+        _porConfirmar.value = null
+        cerrarEnServidor(e.api, e.sesion)
+    }
+
+    /** Cierra una sesión que no se va a usar. Si no se llega al servidor, caduca sola. */
+    private fun cerrarEnServidor(api: ApiCliente, sesion: NuevaSesion) {
+        ambito.launch {
+            try {
+                api.cerrarSesion(sesion.token)
+            } catch (e: FalloApi) {
+                // Caducará sola.
+            }
+        }
+    }
+
+    private fun esLaGuardada(api: ApiCliente, cuenta: Cuenta) =
+        guarda.servidor == api.base.toString() && guarda.cuentaId == cuenta.id
 
     private suspend fun usarSesion(api: ApiCliente, sesion: NuevaSesion, soloMismaCuenta: Boolean) {
         val cuenta = api.yo(sesion.token)
-        val actual = _repo.value
-        val mismaCuenta = actual != null && guarda.servidor == api.base.toString() && guarda.cuentaId == cuenta.id
-        if (soloMismaCuenta && !mismaCuenta) {
-            runCatching { api.cerrarSesion(sesion.token) }
+        if (soloMismaCuenta && !(_repo.value != null && esLaGuardada(api, cuenta))) {
+            cerrarEnServidor(api, sesion)
             throw OtraCuenta()
         }
+        adoptar(api, sesion, cuenta)
+    }
+
+    private suspend fun adoptar(api: ApiCliente, sesion: NuevaSesion, cuenta: Cuenta) {
+        val actual = _repo.value
+        val mismaCuenta = esLaGuardada(api, cuenta)
         // La sesión nueva se guarda antes de cambiar nada: si no se puede guardar, todo sigue como estaba.
         guarda.guardar(api.base.toString(), sesion.token, cuenta.id)
         if (actual != null && mismaCuenta) {
             actual.renovarSesion(sesion.token)
         } else {
             actual?.cerrarSesion() // borra la copia vieja antes de abrir la nueva
+            if (!mismaCuenta) {
+                FotosVehiculo.olvidarTodas(app)
+                olvidarElegido()
+            }
             abrir(api, sesion.token, cuenta.id)
         }
         sincronizar()
@@ -154,7 +226,16 @@ class Contenedor(private val app: Application) {
 
     fun sincronizar() {
         val r = _repo.value ?: return
-        ambito.launch { r.sincronizar() }
+        ambito.launch { sincronizar(r) }
+    }
+
+    private suspend fun sincronizar(r: Repositorio) {
+        r.sincronizar()
+        // Las fotos de los vehículos que ya no están no se quedan en el móvil.
+        val vista = r.vista.value
+        if (_repo.value === r && vista.sincronizadoEn != null) {
+            FotosVehiculo.podar(app, vista.datos.vehiculos.filter { it.fotoUrl != null }.map { it.id }.toSet())
+        }
     }
 
     private val _fallo = MutableStateFlow<String?>(null)
@@ -182,7 +263,7 @@ class Contenedor(private val app: Application) {
                 return@launch
             }
             despues()
-            r.sincronizar()
+            sincronizar(r)
         }
     }
 
@@ -221,18 +302,31 @@ class Contenedor(private val app: Application) {
 
     /** Foto del vehículo para la tarjeta: de la caché o, si no está, del servidor. `null` si no tiene o no se puede. */
     suspend fun foto(v: Vehiculo): Bitmap? {
+        if (v.fotoUrl == null) return null
         val cambiadaEn = v.fotoCambiadaEn ?: return null
         val r = _repo.value ?: return null
         val bytes = FotosVehiculo.leer(app, v.id, cambiadaEn) ?: try {
-            r.bajarFoto(v)?.also { FotosVehiculo.guardar(app, v.id, cambiadaEn, it) }
+            r.bajarFoto(v)?.also { bajada ->
+                // Mientras bajaba se pudo salir o entrar con otra cuenta: la foto no se queda en el móvil.
+                if (_repo.value !== r) return null
+                FotosVehiculo.guardar(app, v.id, cambiadaEn, bajada)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             // Sin conexión o dirección caducada: se ve sin foto y la próxima sincronización trae otra dirección.
             null
         } ?: return null
-        return FotosVehiculo.imagen(bytes)
+        if (_repo.value !== r) {
+            FotosVehiculo.olvidar(app, v.id)
+            return null
+        }
+        // Un archivo que no se puede abrir se borra, para volver a bajarlo la próxima vez.
+        return FotosVehiculo.imagen(bytes) ?: null.also { FotosVehiculo.olvidar(app, v.id) }
     }
+
+    /** El vehículo se ha quedado sin foto (quizá quitada desde otro sitio): tampoco se queda en el móvil. */
+    suspend fun olvidarFoto(vehiculoId: String) = FotosVehiculo.olvidar(app, vehiculoId)
 
     fun olvidarRechazados() {
         val r = _repo.value ?: return
@@ -267,7 +361,11 @@ class Contenedor(private val app: Application) {
         guarda.olvidarToken()
         // La copia se borra antes de volver a la pantalla de entrar, para que una sesión nueva no la vea.
         ambito.launch {
-            r.cerrarSesion { if (_repo.value === r) _repo.value = null }
+            r.cerrarSesion {
+                if (_repo.value === r) _repo.value = null
+                // Otra vez: alguna pudo terminar de bajar mientras se borraba la copia.
+                FotosVehiculo.olvidarTodas(app)
+            }
         }
     }
 }

@@ -263,10 +263,12 @@ public struct Copia: Codable, Equatable, Sendable {
             guard let i = avisos.firstIndex(where: { $0.id == id }), avisos[i].seRepite,
                   avisos[i].cadaDistancia == nil || h.odometro != nil
             else { return }
+            let unidad = avisos[i].unidadDistancia
+            let km = h.odometro.map { Distancia.convertir($0, de: h.unidadDistancia ?? unidad, a: unidad) }
             avisos[i].ultimaFecha = h.fecha
-            avisos[i].ultimoOdometro = h.odometro
+            avisos[i].ultimoOdometro = km
             avisos[i].proximaFecha = avisos[i].cadaMeses.map { h.fecha.sumandoMeses($0) }
-            avisos[i].proximoOdometro = avisos[i].cadaDistancia.flatMap { c in h.odometro.map { $0 + c } }
+            avisos[i].proximoOdometro = avisos[i].cadaDistancia.flatMap { c in km.map { $0 + c } }
         }
     }
 

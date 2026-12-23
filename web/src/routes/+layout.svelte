@@ -7,16 +7,36 @@
 
   let { children } = $props();
 
+  let iniciando = $state(false);
+
+  async function iniciar() {
+    if (iniciando) return;
+    iniciando = true;
+    await sesion.iniciar();
+    iniciando = false;
+  }
+
   onMount(() => {
-    void sesion.cargar();
+    void iniciar();
     // Al volver a la pestaña: pudo apuntarse algo en el móvil, y las fotos llevan una dirección que caduca.
-    const alVolver = () => document.visibilityState === 'visible' && void sesion.cargar();
+    const alVolver = () => document.visibilityState === 'visible' && void (sesion.hayCuentas === null ? iniciar() : sesion.cargar());
     document.addEventListener('visibilitychange', alVolver);
     return () => document.removeEventListener('visibilitychange', alVolver);
   });
 </script>
 
-{#if !sesion.token}
+{#if sesion.hayCuentas === null}
+  <div class="contenido">
+    {#if sesion.error}
+      <p class="error" role="alert">
+        {sesion.error}
+        <button class="enlace" onclick={iniciar}>Reintentar</button>
+      </p>
+    {:else}
+      <p class="suave">Cargando…</p>
+    {/if}
+  </div>
+{:else if !sesion.token}
   <Acceso />
 {:else}
   <div class="ventana">

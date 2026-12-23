@@ -56,7 +56,7 @@ siguiente (último usado: 34).
 15. **Sesiones de la web y de las apps**: cookie `HttpOnly` + `SameSite` con protección CSRF para la web; tokens
     cortos que se renuevan en las apps; llaves de acceso (passkeys) y OIDC opcional. Hoy hay un solo tipo de
     sesión: token `Bearer` de 30 días.
-19. **App de Home Assistant** ([`home-assistant/`](../home-assistant/systauto/DOCS.md)). La 0.4.0 está publicada e instalada
+19. **App de Home Assistant** ([`home-assistant/`](../home-assistant/systauto/DOCS.md)). La 0.5.0 está publicada e instalada
     en un Home Assistant de verdad (22-dic), con un móvil Android conectado por Tailscale. Falta:
     conectar un móvil por HTTPS, y medir la
     memoria en una Raspberry Pi 4 (en un PC, unos 85-110 MB en reposo).
@@ -65,7 +65,8 @@ siguiente (último usado: 34).
     (pidiendo la actual y cerrando las demás sesiones) y una vía de recuperación para el administrador que exija
     acceso a la máquina (en Home Assistant, desde el ingress), nunca por el puerto de la API.
 32. **Entrar con un QR**: hecho en el servidor, la web y las dos apps (`servidor/src/vincular.rs`). Falta probarlo con un
-    móvil de verdad (la foto de Android a distintas distancias y pantallas; el escáner del iPhone solo está compilado) y
+    móvil de verdad (la foto de Android a distintas distancias y pantallas; el escáner del iPhone solo está compilado;
+    confirmar la cuenta y el servidor, también solo compilado) y
     ver y cerrar desde la web las sesiones abiertas en otros móviles, que hoy no se puede.
 33. **Entrar con Google y con Apple** (pedido por Javier el 22-dic). No evita escribir la dirección del servidor: eso lo hace
     el QR. En la web no vale para una instalación en casa: Google exige para sus clientes web HTTPS y un dominio público,

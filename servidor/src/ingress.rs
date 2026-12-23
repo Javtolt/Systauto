@@ -10,7 +10,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
 use axum::body::Bytes;
 use axum::extract::{ConnectInfo, Request, State};
-use axum::http::{StatusCode, header};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -56,6 +56,8 @@ fn pagina(web: Bytes) -> impl IntoResponse {
         [
             (header::CONTENT_TYPE, "text/html; charset=utf-8"),
             (header::CACHE_CONTROL, "no-store"),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+            (header::REFERRER_POLICY, "no-referrer"),
             (
                 header::CONTENT_SECURITY_POLICY,
                 // La propia página solo deja correr su código, por su huella (`web/vite.config.ts`): por eso aquí se
@@ -68,8 +70,14 @@ fn pagina(web: Bytes) -> impl IntoResponse {
     )
 }
 
-async fn ver_estado(State(estado): State<Estado>) -> Result<Json<Value>, ErrorApi> {
-    Ok(Json(json!({ "hay_cuentas": cuentas::hay_cuentas(&estado).await? })))
+/// `quien` es el usuario de Home Assistant que tiene la página abierta, según la cabecera que pone su proxy (y que
+/// quita si la manda el navegador). La web lo usa para no dejar abierta la sesión de Systauto cuando, en la misma
+/// pestaña, entra en Home Assistant otra persona. No da permiso para nada.
+async fn ver_estado(State(estado): State<Estado>, cabeceras: HeaderMap) -> Result<Json<Value>, ErrorApi> {
+    let quien = cabeceras.get("x-remote-user-id").and_then(|v| v.to_str().ok());
+    Ok(Json(
+        json!({ "hay_cuentas": cuentas::hay_cuentas(&estado).await?, "quien": quien }),
+    ))
 }
 
 async fn crear_cuenta(

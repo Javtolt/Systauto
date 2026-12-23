@@ -1,5 +1,6 @@
-// Sesión y datos de la web. El token se guarda solo mientras dure la pestaña: la página comparte origen con Home
-// Assistant, y quien use después ese mismo navegador no debe encontrarse la sesión abierta.
+// Sesión y datos de la web. El token se guarda solo mientras dure la pestaña y junto al usuario de Home Assistant que
+// la tenía abierta: la página comparte origen con Home Assistant, y quien entre después en ese mismo navegador, aunque
+// sea en la misma pestaña, no debe encontrarse la sesión abierta.
 import * as api from './api.ts';
 import { hoyLocal } from './calculos.ts';
 import type { Datos } from './modelos.ts';
@@ -8,8 +9,23 @@ const CLAVE = 'systauto.token';
 /** Id del último vehículo que se miró. No es un secreto: se recuerda en el navegador. */
 export const CLAVE_ELEGIDO = 'systauto.elegido';
 
+/** Lo guardado por esta pestaña. Hasta la 0.5.0 era solo el token, sin saber de quién. */
+function leerGuardada(): { token: string; quien: string | null } | null {
+  const texto = sessionStorage.getItem(CLAVE);
+  if (!texto) return null;
+  try {
+    const { token, quien } = JSON.parse(texto);
+    if (typeof token === 'string') return { token, quien: typeof quien === 'string' ? quien : null };
+  } catch {
+    // Formato antiguo.
+  }
+  return { token: texto, quien: null };
+}
+
 class Sesion {
-  token = $state<string | null>(sessionStorage.getItem(CLAVE));
+  token = $state<string | null>(null);
+  /** `null` hasta que el servidor responde; mientras tanto no se sabe si la sesión guardada vale. */
+  hayCuentas = $state<boolean | null>(null);
   datos = $state.raw<Datos | null>(null);
   hoy = $state(hoyLocal());
   error = $state('');
@@ -17,9 +33,34 @@ class Sesion {
   private cargando: string | null = null;
   private enCurso: Promise<void> = Promise.resolve();
 
+  private quien: string | null = null;
+
+  /** Al abrir la página: recupera la sesión de esta pestaña solo si sigue siendo la misma persona. */
+  async iniciar(): Promise<void> {
+    this.error = '';
+    let estado;
+    try {
+      estado = await api.estado();
+    } catch (e) {
+      this.error = e instanceof api.ErrorApi ? e.message : 'Algo ha fallado. Recarga la página.';
+      return;
+    }
+    this.quien = estado.quien;
+    const guardada = leerGuardada();
+    if (guardada && estado.quien !== null && guardada.quien === estado.quien) {
+      this.token = guardada.token;
+    } else if (guardada) {
+      sessionStorage.removeItem(CLAVE);
+      void api.salir(guardada.token).catch(() => {});
+    }
+    this.hayCuentas = estado.hay_cuentas;
+    await this.cargar();
+  }
+
   async entrar(email: string, contrasena: string): Promise<void> {
     const token = await api.entrar(email, contrasena);
-    sessionStorage.setItem(CLAVE, token);
+    // Sin saber quién es, la sesión dura lo que la página.
+    if (this.quien !== null) sessionStorage.setItem(CLAVE, JSON.stringify({ token, quien: this.quien }));
     this.token = token;
     await this.cargar();
   }
@@ -50,11 +91,7 @@ class Sesion {
     }
   }
 
-  /** Última anulación. Un código nuevo la espera: si llegara después, se llevaría por delante el nuevo. */
-  private anulacion: Promise<void> = Promise.resolve();
-
-  async pedirCodigo(): Promise<api.Vinculo> {
-    await this.anulacion;
+  pedirCodigo(): Promise<api.Vinculo> {
     return this.conToken(api.crearVinculo);
   }
 
@@ -80,8 +117,8 @@ class Sesion {
   }
 
   /** Si falla no pasa nada: el código caduca solo. */
-  anularCodigo(): void {
-    if (this.token) this.anulacion = api.anularVinculo(this.token).catch(() => {});
+  anularCodigo(codigo: string): void {
+    if (this.token) void api.anularVinculo(this.token, codigo).catch(() => {});
   }
 
   /** Cierra la sesión también en el servidor; si no se llega a él, al menos se olvida aquí. */

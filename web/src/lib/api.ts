@@ -43,8 +43,8 @@ const credenciales = (email: string, contrasena: string): RequestInit => ({
   body: JSON.stringify({ email, contrasena })
 });
 
-export const hayCuentas = async (): Promise<boolean> =>
-  (await pedir<{ hay_cuentas: boolean }>('estado')).hay_cuentas;
+/** `quien` es el usuario de Home Assistant que tiene abierta la página, si Home Assistant lo dice. */
+export const estado = (): Promise<{ hay_cuentas: boolean; quien: string | null }> => pedir('estado');
 
 export const crearPrimeraCuenta = (email: string, contrasena: string): Promise<Cuenta> =>
   pedir('cuentas', credenciales(email, contrasena));
@@ -62,24 +62,37 @@ export interface Vinculo {
 
 export const crearVinculo = (token: string): Promise<Vinculo> => pedir('api/vinculos', { method: 'POST' }, token);
 
-export const anularVinculo = (token: string): Promise<void> => pedir('api/vinculos', { method: 'DELETE' }, token);
+/** Anula ese código y no otro que se haya pedido después. */
+export const anularVinculo = (token: string, codigo: string): Promise<void> =>
+  pedir('api/vinculos', { method: 'DELETE', body: JSON.stringify({ codigo }) }, token);
 
 export type Recurso = 'vehiculos' | 'registros' | 'avisos';
 
 export const cambiar = (token: string, recurso: Recurso, id: string, datos: object): Promise<void> =>
   pedir(`api/${recurso}/${id}`, { method: 'PUT', body: JSON.stringify(datos) }, token);
 
+/** Si lo guardado tiene todo lo de `datos` igual. */
+const coincide = (guardado: Record<string, unknown>, datos: object): boolean =>
+  Object.entries(datos).every(([campo, valor]) => (guardado[campo] ?? null) === (valor ?? null));
+
 /**
- * Da de alta algo con su `id` ya puesto: repetirlo no lo duplica. Pero el servidor no cambia lo que ya existe, así que
- * en un reintento (se perdió la respuesta y quizá se ha corregido algo) se manda también como cambio.
- * Los registros y los avisos cuelgan de su vehículo.
+ * Da de alta algo con su `id` ya puesto: repetirlo no lo duplica, pero el servidor tampoco cambia lo que ya existe y
+ * devuelve cómo está. `anteriores` es lo que se mandó en intentos de los que se perdió la respuesta: si lo guardado es
+ * uno de ellos, se pone al día con lo corregido después; si no es ninguno, alguien lo ha cambiado en otro sitio
+ * mientras tanto y no se pisa. Los registros y los avisos cuelgan de su vehículo.
  */
 export async function crear(
-  token: string, recurso: Recurso, id: string, datos: object, reintento: boolean, vehiculo?: string
+  token: string, recurso: Recurso, id: string, datos: object, anteriores: object[], vehiculo?: string
 ): Promise<void> {
   const ruta = vehiculo ? `api/vehiculos/${vehiculo}/${recurso}` : `api/${recurso}`;
-  await pedir(ruta, { method: 'POST', body: JSON.stringify({ id, ...datos }) }, token);
-  if (reintento) await cambiar(token, recurso, id, datos);
+  const guardado = await pedir<Record<string, unknown>>(
+    ruta, { method: 'POST', body: JSON.stringify({ id, ...datos }) }, token
+  );
+  if (!anteriores.length || coincide(guardado, datos)) return;
+  if (!anteriores.some((d) => coincide(guardado, d))) {
+    throw new ErrorApi('Ya se había guardado y se ha cambiado en otro sitio. Recarga la página para ver cómo está.', false, 409);
+  }
+  await cambiar(token, recurso, id, datos);
 }
 
 export const borrar = (token: string, recurso: Recurso, id: string): Promise<void> =>
