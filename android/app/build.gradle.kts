@@ -12,7 +12,8 @@ android {
         applicationId = "io.github.javtolt.systauto"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
+        // Google Play no admite repetir número: la CI pone el suyo, que siempre sube.
+        versionCode = System.getenv("SYSTAUTO_NUMERO_VERSION")?.toInt() ?: 1
         versionName = "0.1.0"
         // Solo para las capturas de las tiendas (androidTest/Capturas.kt), no hay más pruebas en el móvil.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -20,6 +21,8 @@ android {
 
     buildTypes {
         release {
+            // Sin firmar: la firma .github/workflows/tienda-android.yml en un trabajo aparte, para que ni Gradle ni las
+            // dependencias lleguen a ver la clave.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

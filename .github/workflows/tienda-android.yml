@@ -1,0 +1,72 @@
+name: Tienda Android
+
+# Genera el .aab firmado para Google Play. Solo a mano y desde `main` («Run workflow»). No publica nada: deja el
+# archivo como artefacto y se sube en Play Console. Son dos trabajos para que la clave solo la vea el que firma, que
+# no ejecuta Gradle ni dependencias. Secretos, en el entorno `tiendas` de GitHub (limitado a `main`, para que ningún
+# otro workflow llegue a ellos; la clave se crea con android/crear-clave-subida.sh): ANDROID_CLAVE_SUBIDA (archivo
+# .p12 en base64) y ANDROID_CLAVE_SUBIDA_CONTRASENA.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: tienda-android
+
+permissions:
+  contents: read
+
+jobs:
+  compilar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+      - run: ./gradlew -p nucleo test --no-daemon
+      - run: ./gradlew :app:bundleRelease --no-daemon
+        env:
+          SYSTAUTO_NUMERO_VERSION: ${{ github.run_number }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sin-firmar
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 1
+
+  firmar:
+    needs: compilar
+    runs-on: ubuntu-latest
+    environment: tiendas
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: sin-firmar
+      - name: Firmar
+        env:
+          CLAVE: ${{ secrets.ANDROID_CLAVE_SUBIDA }}
+          CONTRASENA: ${{ secrets.ANDROID_CLAVE_SUBIDA_CONTRASENA }}
+        run: |
+          if [ -z "$CLAVE" ] || [ -z "$CONTRASENA" ]; then
+            echo "::error::Faltan los secretos de la firma en el entorno «tiendas» (ver docs/tiendas.md)"; exit 1
+          fi
+          (umask 077 && printf '%s' "$CLAVE" | base64 -d > "$RUNNER_TEMP/subida.p12")
+          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -storetype PKCS12 -keystore "$RUNNER_TEMP/subida.p12" \
+            -storepass:env CONTRASENA -signedjar systauto.aab app-release.aab subida
+          jarsigner -verify systauto.aab | grep 'jar verified'
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/subida.p12"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: systauto-play-${{ github.run_number }}
+          path: systauto.aab
+          if-no-files-found: error
+          retention-days: 30

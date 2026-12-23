@@ -41,6 +41,8 @@ docker run --rm --network host -e SYSTAUTO_PRUEBA_SERVIDOR=http://127.0.0.1:8090
 La interfaz solo compila en un Mac. En cada PR que toque `ios/`, el workflow **iPhone** (`.github/workflows/ios.yml`)
 pasa las pruebas y compila la app para el simulador; con la etiqueta «compilar» se repite, también en borrador.
 
+Para TestFlight, el workflow **Tienda iPhone** la firma y la sube, sin Mac ([pasos](../docs/tiendas.md#subir-una-versión)).
+
 ## Qué falta
 
 En [`docs/TRASPASO.md`](../docs/TRASPASO.md), puntos 22 y 23.

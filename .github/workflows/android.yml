@@ -40,6 +40,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
       - run: ./gradlew -p nucleo test --no-daemon
       - run: ./gradlew :app:assembleDebug :app:lintDebug --no-daemon
+      # La versión de publicación (R8 y recursos reducidos), sin firmar: que no falle el día de subirla.
+      - run: ./gradlew :app:bundleRelease --no-daemon
       # APK de depuración para probarla en un móvil (dura 7 días).
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

@@ -83,19 +83,19 @@ matrículas sin vocales, que no existen en España.
   | Información personal → Dirección de correo | Sí | Funcionalidad de la app, gestión de la cuenta | No |
   | Información financiera → Historial de compras (gastos y repostajes) | No | Funcionalidad de la app | No |
   | Mensajes y contenido → Otro contenido generado por el usuario (vehículos, matrícula, bastidor, km, notas) | Sí | Funcionalidad de la app | No |
+  | Fotos y vídeos → Fotos (la del vehículo) | No | Funcionalidad de la app | No |
   | Información y rendimiento de la app → Diagnósticos (ML Kit) | Sí | Analíticas | No |
   | Identificadores del dispositivo u otros (ID por instalación de ML Kit) | Sí | Analíticas | No |
 
-  Cifrado en tránsito: sí (solo HTTPS). Los usuarios pueden pedir que se borren sus datos: sí, en cuanto exista
-  borrar la cuenta (ver «Lo que falta»). Las fotos de tickets **no** se declaran porque no salen del móvil. La foto
-  del vehículo (PR 11) sí saldrá: al llegar a la app, añadir «Fotos y vídeos → Fotos».
+  Cifrado en tránsito: sí (solo HTTPS). Los usuarios pueden pedir que se borren sus datos: sí, desde la app y en
+  [`borrar-cuenta.md`](borrar-cuenta.md). Las fotos de tickets **no** se declaran porque no salen del móvil.
 
 ## App Store: formularios
 
 - **Privacidad de la app** (definición de Apple: datos a los que el desarrollador o terceros pueden acceder). Con
   servidor propio el desarrollador no ve nada, pero como habrá versión alojada se declara lo mismo que en Play,
   **vinculado a la identidad y sin rastreo**: Información de contacto → Correo; Compras → Historial de compras;
-  Contenido del usuario → Otro contenido del usuario. Todo con el fin «Funcionalidad de la app». En iPhone no hay
+  Contenido del usuario → Fotos o vídeos (la del vehículo) y Otro contenido del usuario. Todo con el fin «Funcionalidad de la app». En iPhone no hay
   ML Kit (se usa Vision, dentro del teléfono), así que no hay diagnósticos.
 - **Clasificación por edades**: todo «Ninguno»; sin contenido generado sin filtrar visible para desconocidos.
   Resultado esperado: 4+.
@@ -103,23 +103,52 @@ matrículas sin vocales, que no existen en España.
 - **Información para la revisión**: servidor de demostración, cuenta de prueba y una nota: «Systauto se conecta a
   un servidor que instala el propio usuario. Para la revisión hemos dejado uno de demostración».
 
+## Subir una versión
+
+Las dos subidas son a mano, desde `main`, en *Actions → Run workflow*. Ninguna envía nada a revisión ni lo publica.
+El número de versión interno lo pone la CI; el que ve el usuario está en `android/app/build.gradle.kts`
+(`versionName`) y en el proyecto de Xcode (`MARKETING_VERSION`).
+
+**Solo la primera vez, el sitio de las claves**: en GitHub, *Settings → Environments → New environment*, llamarlo
+`tiendas` y, en *Deployment branches and tags*, elegir *Selected branches and tags* y añadir solo `main`. Todos los
+secretos de abajo van en *Environment secrets* de ese entorno, **nunca** en los del repositorio: así solo los reciben
+los dos trabajos que firman, y solo desde `main`.
+
+**Android** (`tienda-android.yml`):
+
+1. Solo la primera vez: ejecutar `android/crear-clave-subida.sh` en el ordenador del mantenedor y guardar los secretos
+   `ANDROID_CLAVE_SUBIDA` y `ANDROID_CLAVE_SUBIDA_CONTRASENA` en el entorno `tiendas`.
+2. Lanzar el workflow, descargar el artefacto `systauto-play-N` y descomprimirlo.
+3. Subir el `.aab` en Play Console → *Prueba interna* → *Crear versión*.
+
+**iPhone** (`tienda-ios.yml`):
+
+1. Solo la primera vez: registrar el App ID `io.github.javtolt.systauto` en Apple Developer, crear la app en App
+   Store Connect y crear en *Usuarios y acceso → Integraciones* una clave de la API con acceso «Administrador» (Apple
+   lo exige para firmar sin un Mac). Secretos del entorno `tiendas`: `APPLE_EQUIPO`, `APPLE_API_CLAVE`, `APPLE_API_CLAVE_ID` y
+   `APPLE_API_EMISOR`.
+2. Lanzar el workflow: firma en la nube de Apple y sube la versión a TestFlight.
+
+| | Quién la instala | Revisión | Servidor de demostración |
+| --- | --- | --- | --- |
+| Prueba interna de Play | hasta 100 correos que se elijan | no la habitual | no hace falta |
+| TestFlight interno | hasta 100 usuarios de la cuenta de App Store Connect | no | no hace falta |
+| Prueba cerrada, TestFlight externo y publicación | más gente | sí | sí |
+
+La versión de las tiendas **solo se conecta por HTTPS**, también en estas pruebas. Con un servidor en
+`http://` hay que ponerle HTTPS antes (punto 19 del [traspaso](TRASPASO.md)).
+
+**Antes de cambiar la versión de depuración por la de la tienda en Android**: llevan otra firma, así que hay que
+desinstalar la primera, y eso **borra lo que no se haya mandado al servidor**. Con la app vieja y conexión, abrir
+*Ajustes*, sincronizar y comprobar que ya no pone «cambio(s) sin mandar». Solo entonces, desinstalar.
+
 ## Lo que falta para publicar
 
-Bloquea la publicación:
-
-1. **Borrar la cuenta desde la app** y desde una página web. La app de Android deja crear cuenta, y Google Play y
-   Apple exigen que también se pueda borrar (ya era una decisión del 11-dic: «borrar todo desde la app»). Queda
-   resuelto al fusionar la PR 5 (servidor), las 9 y 10 (Ajustes → Borrar cuenta) y la 13 (página pública
-   [`borrar-cuenta.md`](borrar-cuenta.md), cuya URL ya está en «Seguridad de los datos» de Play).
+1. **Primera subida** a la prueba interna y a TestFlight interno (necesita los secretos de arriba).
 2. **Servidor de demostración** público con HTTPS y una cuenta de prueba con datos de ejemplo (sin matrículas
    reales), para las revisiones de Google y Apple. La contraseña va en el formulario de la tienda, nunca al repo.
-3. **Prueba cerrada en Google Play**: la cuenta de desarrollador es personal, así que una app nueva necesita 12
-   personas apuntadas a una prueba cerrada durante 14 días seguidos antes de poder ir a producción.
-4. **Firma de Android**: crear la clave de subida (la guarda el mantenedor fuera del repo y en los secretos de
-   GitHub), activar la firma de apps de Play y un workflow que genere el `.aab` firmado.
-5. **iPhone**: cambiar `PRODUCT_BUNDLE_IDENTIFIER` a `io.github.javtolt.systauto`, registrar ese App ID en Apple
-   Developer, crear la app en App Store Connect, firmar y subir a TestFlight desde la CI (no hay Mac).
-6. **Icono de iPhone** (1024 × 1024, sin transparencia). Android ya tiene el del diseño E.
-7. **Capturas de iPhone** del diseño E (6,9", 1320 × 2868 como mínimo). Las de Google Play ya están.
-8. **Probar las dos apps en un móvil real** antes de la prueba cerrada y de TestFlight.
-9. **Política de privacidad en `main`**: la dirección pública solo existe al fusionar esta PR.
+   En Play desbloquea «Datos de inicio de sesión» y «Público objetivo».
+3. **Prueba cerrada en Google Play**: una cuenta personal creada después del 13-nov-2023 necesita 12 personas
+   apuntadas a una prueba cerrada durante 14 días seguidos antes de poder ir a producción.
+4. **Capturas de iPhone** (6,9", 1320 × 2868) y ficha de la App Store.
+5. **Probar las dos apps en un móvil real**. La de iPhone no la ha visto nadie todavía.

@@ -96,6 +96,9 @@ mueve o renombra algo importante.
   prueba y emulador). La prueba que recorre la app está en `android/app/src/androidTest/`.
 - `.github/workflows/android.yml`: pruebas del núcleo, compilación, lint y APK de depuración, una vez por PR que toque
   `android/` (etiqueta «compilar» para repetir, también en borrador).
+- `.github/workflows/tienda-android.yml` y `tienda-ios.yml`: versiones firmadas para Google Play (deja el `.aab`) y
+  TestFlight (la sube), a mano desde `main`. `android/crear-clave-subida.sh` crea la clave de Android;
+  `ios/ExportOptions.plist`, cómo se firma en iPhone. Pasos en [tiendas.md](tiendas.md#subir-una-versión).
 - `.github/workflows/app-ha.yml`: imagen de la app de Home Assistant: prueba en las PR y publicación a mano desde `main`.
   `.github/scripts/etiqueta-libre.sh` para la publicación si esa versión ya existe.
 - `.github/workflows/web.yml`: tipos, pruebas y compilación de la web, una vez por PR que toque `web/`.
