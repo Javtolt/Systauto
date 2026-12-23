@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.6.0
+
+- **Importar el historial** de un vehículo desde un Excel (.xlsx), un CSV o LubeLogger: botón «Importar» en «Historial».
+  Antes de guardar se ve qué se ha entendido de cada fila y cuáles ya estaban, y luego se puede deshacer entero.
+
 ## 0.5.0
 
 - Desde la web ya se puede **añadir, cambiar y borrar**: vehículos (con su foto), historial y avisos. Pulsa una fila para
